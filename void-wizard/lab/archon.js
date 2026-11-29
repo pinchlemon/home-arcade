@@ -325,6 +325,11 @@ LAB.shelf('archon', 'Archon', (game) => {
     return Gd;
   }
   LAB.archonGuards = () => G;   // the defenders, for other shelves (and tests)
+  // its meshes and state, for the Surfaces shelf: the eye's sphere, the rings, each defender's rings, how red, hit or not
+  LAB.archonLook = () => A && game.bossHook === hook ? {
+    core: A.core, rings: A.rings.map(R => R.g.children[0]), red: A.red, flash: A.flashT > 0,
+    guards: G.map(Gd => ({ rings: Gd.spin.children.filter(m => m.isMesh), red: Gd.red, flash: Gd.flash > 0.5 }))
+  } : null;
   const rush = { holder: null, set: new Set(), count: 0, after: 0, last: 0 };   // who's rushing the passer this hold
   const stats = LAB.archonStats = { sacks: 0, swats: 0, breaks: 0, orbHits: 0, steals: 0, rescues: 0, pulses: 0, shatters: 0 };   // counts, for tests
 
