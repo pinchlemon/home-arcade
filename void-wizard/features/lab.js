@@ -52,7 +52,7 @@ feature('lab', ({ game, on }) => {
       ['Defenders', 'archon.guards archon.guardSpeed archon.guardReach archon.guardRing archon.guardHp archon.guardBack archon.shield'],
       ['Rush the passer', 'archon.rush archon.rushAfter archon.rushMax archon.rushNear archon.rushFar archon.rushSpeed'],
       ['Solid life', 'archon.solidLife archon.solidHp archon.stealDmg archon.stealTime archon.heal']]],
-    ['surfaces', 'Surfaces', [['Made of', 'surfaces.solid surfaces.archon surfaces.guards'], ['Look', 'surfaces.scale surfaces.bright']]],
+    ['surfaces', 'Surfaces', [['Made of', 'surfaces.solid surfaces.archon surfaces.guards'], ['Ferrofluid', 'surfaces.ferroCore surfaces.ferroGuards surfaces.spikes'], ['Look', 'surfaces.scale surfaces.bright']]],
     ['rules', 'Rules', [1, 2, 3, 4].map(n => ['Rule ' + n, `rules.when${n} rules.then${n} rules.for${n}`])],
     ['camera', 'Camera', [['Camera', 'camera.height camera.zoom camera.fov camera.lean camera.tilt camera.spin'],
       ['Right stick', 'camera.stick camera.stickY camera.invertX camera.invertY camera.lowClose camera.stickSpeed']]],
