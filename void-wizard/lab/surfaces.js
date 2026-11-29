@@ -39,52 +39,91 @@ LAB.shelf('surfaces', 'Surfaces', (game) => {
       gl_Position = projectionMatrix * viewMatrix * w;
     }`;
   // the part after the study: light it, tone it, and add the game's own red warning and white hit flash
+  // the part after the studies: bend where it looks (warp, swirl, flow), shade one or two materials (mixed in veins),
+  // light and tone it, then the odd stuff (hue turn, rainbow rim, banding, glow), and the game's red warning and hit flash
   const MAIN = `
     uniform float uScale, uBright, uTime, uRed, uFlash;
+    uniform float uWarp, uSwirl, uFlow, uHue, uRim, uBands, uGlow, uMix, uMixScale, uRes;
     in vec3 vObj; in vec3 vN; in vec3 vWorld;
     out vec4 fragColor;
+    vec3 shadeKind(int k, vec3 p, vec3 n, vec3 v, vec3 L, float ndl, float spec, vec3 env) {
+    #ifdef USE1
+      if (k == 1) {
+        OpalSpec os = opalSpec();   // black opal, its flashes widened (in the study's own ranges) so they show at game size
+        os.width = .5; os.spread = .9;
+        OpalDomain o = opalDomains(p, n, v, .35, L, os);
+        return o.fire * 10. + o.body * .6 + env * .06 + spec * .8;
+      }
+    #endif
+    #ifdef USE2
+      if (k == 2) {
+        DamascusEtch e = damascusEtch(p * .1, .012, 2.4);   // one twisted bar at the study's own layer spacing, a short stretch of it
+        DamascusEtchFinish f = damascusEtchFinish(e, damascusEtchSpec());
+        return f.albedo * (1. - f.metal) * (.25 + .75 * ndl) + f.albedo * f.metal * env * .95 + spec * (1. - f.rough) * .8;
+      }
+    #endif
+    #ifdef USE3
+      if (k == 3) {
+        float mu = abs(dot(n, v));
+        float nm = 180. + 720. * fbm(p * 1.6 + vec3(0., -uTime * .12, uTime * .05)) + 260. * (vObj.y / max(length(vObj), 1e-3) + 1.) * .5;
+        return soapFilmSpectrum(nm, mu) * 1.25 * (.35 + .65 * (1. - mu * .5)) + vec3(.02, .02, .03) + spec * .9;
+      }
+    #endif
+    #ifdef USE4
+      if (k == 4) {
+        vec3 q = p * .25 + vec3(.9, 0., .6);   // rings a little wider, the pith off to one side
+        Endgrain e = woodEndgrainVolume(q, max(length(fwidth(q)), 1e-4), woodEndgrainSpec());
+        WoodEndgrainLook w = woodEndgrainLook(e, n);
+        return w.albedo * (.3 + .7 * ndl) + spec * (1. - w.rough) * .35;
+      }
+    #endif
+      return vec3(0.);
+    }
+    vec3 hueTurn(vec3 c, float a) {   // turn the hue round the grey axis, keeping brightness
+      const vec3 k = vec3(.57735);
+      float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1. - ca);
+    }
     void main() {
       vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
       vec3 v = normalize(cameraPosition - vWorld), L = normalize(vec3(-.55, .8, .4));
+      float t = uTime, hot = 1. + uRes;   // resonance makes the strange parts stronger
       vec3 p = vObj * uScale;
+      // where it looks: flowing, swirling round the up axis, warped by noise
+      p.y += t * uFlow * hot;
+      float sa = uSwirl * hot * (length(p.xz) * .6 + sin(t * .5) * .5); p.xz = mat2(cos(sa), sin(sa), -sin(sa), cos(sa)) * p.xz;
+      if (uWarp > 0.) p += (vec3(fbm(p * .55 + t * .2), fbm(p * .55 + 7.3 - t * .17), fbm(p * .55 + 13.1 + t * .11)) - .5) * 2.4 * uWarp * hot;
       float ndl = max(dot(n, L), 0.), spec = pow(max(dot(reflect(-L, n), v), 0.), 48.);
       vec3 env = mix(vec3(.10, .09, .12), vec3(.95, .92, .88), smoothstep(-.3, .9, reflect(-v, n).y));
-      vec3 col;
-    #if KIND == 1
-      OpalSpec os = opalSpec();   // black opal, its flashes widened (in the study's own ranges) so they show at game size
-      os.width = .5; os.spread = .9;
-      OpalDomain o = opalDomains(p, n, v, .35, L, os);
-      col = o.fire * 10. + o.body * .6 + env * .06 + spec * .8;
-    #elif KIND == 2
-      DamascusEtch e = damascusEtch(p * .1, .012, 2.4);   // one twisted bar at the study's own layer spacing, a short stretch of it
-      DamascusEtchFinish f = damascusEtchFinish(e, damascusEtchSpec());
-      col = f.albedo * (1. - f.metal) * (.25 + .75 * ndl) + f.albedo * f.metal * env * .95 + spec * (1. - f.rough) * .8;
-    #elif KIND == 3
-      float mu = abs(dot(n, v));
-      float nm = 180. + 720. * fbm(p * 1.6 + vec3(0., -uTime * .12, uTime * .05)) + 260. * (vObj.y / max(length(vObj), 1e-3) + 1.) * .5;
-      col = soapFilmSpectrum(nm, mu) * 1.25 * (.35 + .65 * (1. - mu * .5)) + vec3(.02, .02, .03) + spec * .9;
-    #else
-      vec3 q = p * .25 + vec3(.9, 0., .6);   // rings a little wider, the pith off to one side
-      Endgrain e = woodEndgrainVolume(q, max(length(fwidth(q)), 1e-4), woodEndgrainSpec());
-      WoodEndgrainLook w = woodEndgrainLook(e, n);
-      col = w.albedo * (.3 + .7 * ndl) + spec * (1. - w.rough) * .35;
+      vec3 col = shadeKind(KIND, p, n, v, L, ndl, spec, env);
+    #if KIND2 > 0
+      // veins of a second material, along the noise's own contours
+      float m = smoothstep(.47, .53, fbm(p * uMixScale * .35 + 3.7 + t * .05));
+      col = mix(col, shadeKind(KIND2, p * 1.13 + 5., n, v, L, ndl, spec, env), m * uMix);
     #endif
       col *= uBright;
+      if (uHue != 0.) col = max(hueTurn(col, uHue + t * .0 ), 0.);
+      float fres = pow(1. - max(dot(n, v), 0.), 3.);
+      col += (.5 + .5 * cos(6.2832 * (fres * 1.6 + t * .1 + vec3(0., .33, .67)))) * fres * uRim * hot;   // a rainbow at the edges
+      col += col * uGlow * hot;
       col = mix(col, vec3(1., .16, .25) * max(max(col.r, col.g), col.b) * 1.2, uRed * .45);
       col = col / (1. + col);                 // keep highlights from clipping
       col = pow(col, vec3(1. / 2.2));
+      if (uBands > 1.) col = floor(col * uBands + .5) / uBands;   // poster bands
       col = mix(col, vec3(1.), uFlash);
       fragColor = vec4(col, 1.);
     }`;
   const mats = {};              // 'target:kind' -> material
-  function mat(target, kind) {
-    const key = target + ':' + kind;
+  const WEIRD = ['warp', 'swirl', 'flow', 'hue', 'rim', 'bands', 'glow', 'mix', 'mixScale'];
+  function mat(target, kind, kind2) {
+    const key = target + ':' + kind + ':' + kind2;
     if (mats[key]) return mats[key];
+    const uniforms = { uScale: { value: 1 }, uBright: { value: 1 }, uTime: { value: 0 }, uRed: { value: 0 }, uFlash: { value: 0 }, uRes: { value: 0 } };
+    for (const w of WEIRD) uniforms['u' + w[0].toUpperCase() + w.slice(1)] = { value: 0 };
+    const kinds = [...new Set([kind, kind2].filter(k => k > 0))];
     const m = new T.ShaderMaterial({
-      glslVersion: T.GLSL3,
-      uniforms: { uScale: { value: 1 }, uBright: { value: 1 }, uTime: { value: 0 }, uRed: { value: 0 }, uFlash: { value: 0 } },
-      vertexShader: VERT,
-      fragmentShader: '#define KIND ' + kind + '\n' + src['00_common.glsl'] + '\n' + src[FILES[kind]] + '\n' + MAIN,
+      glslVersion: T.GLSL3, uniforms, vertexShader: VERT,
+      fragmentShader: '#define KIND ' + kind + '\n#define KIND2 ' + kind2 + '\n' + kinds.map(k => '#define USE' + k + '\n').join('')
+        + src['00_common.glsl'] + '\n' + kinds.map(k => src[FILES[k]]).join('\n') + '\n' + MAIN,
       side: T.DoubleSide
     });
     m.extensions = { derivatives: true };
@@ -215,9 +254,14 @@ LAB.shelf('surfaces', 'Surfaces', (game) => {
     const look = LAB.archonLook ? LAB.archonLook() : null;
     const dt = Math.min(0.1, Math.max(0, time - (frame.t || time))); frame.t = time;
     ferroFrame(look, dt, time);
+    const k2 = get('mixWith', 0), res = Math.min(1, (game.orb.res || 0) / 5) * get('resReact', 0);
+    if (k2) load(FILES[k2]);
     const use = (target, extra, i) => {
       const k = ks[target]; if (!k || !ready(k)) return null;
-      const m = mat(target + (i == null ? '' : i), k); m.uniforms.uScale.value = SCALE[target] * scale; m.uniforms.uBright.value = bright; m.uniforms.uTime.value = time;
+      const kk = k2 && k2 !== k && ready(k2) ? k2 : 0;
+      const m = mat(target + (i == null ? '' : i), k, kk); m.uniforms.uScale.value = SCALE[target] * scale; m.uniforms.uBright.value = bright; m.uniforms.uTime.value = time;
+      for (const w of WEIRD) m.uniforms['u' + w[0].toUpperCase() + w.slice(1)].value = w === 'hue' ? get('hue', 0) * Math.PI / 180 : get(w, w === 'mix' ? 1 : w === 'mixScale' ? 1 : 0);
+      m.uniforms.uRes.value = res;
       m.uniforms.uRed.value = extra ? extra.red : 0; m.uniforms.uFlash.value = extra && extra.flash ? 0.85 : 0;
       return m;
     };
@@ -238,6 +282,17 @@ LAB.shelf('surfaces', 'Surfaces', (game) => {
     { id: 'ferroCore', label: 'Ferrofluid eye', help: 'The Archon\'s eye becomes magnetic fluid: spikes rise as it warns, stand tall as it attacks, go smooth in the opening', kind: 'onoff', value: 0, frame, apply: () => frame(true) },
     { id: 'ferroGuards', label: 'Ferrofluid defenders', help: 'The defenders\' eyeballs become magnetic fluid: spikes stand up when they go for a pass, rush or hold the Solid', kind: 'onoff', value: 0, frame, apply: () => frame(true) },
     { id: 'spikes', label: 'Spike size', help: 'How tall the ferrofluid spikes get', min: 0.2, max: 2.5, step: 0.05, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'warp', label: 'Warp', help: 'Bends the pattern with drifting noise: melting, smeared, molten', min: 0, max: 2, step: 0.05, value: 0, dice: true, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'swirl', label: 'Swirl', help: 'Twists the pattern round the middle, more further out', min: -3, max: 3, step: 0.1, value: 0, dice: true, fmt: (x) => x.toFixed(1) },
+    { id: 'flow', label: 'Flow', help: 'The pattern slides upward through the thing, like it\'s flowing', min: -2, max: 2, step: 0.05, value: 0, dice: true, fmt: (x) => x.toFixed(2) },
+    { id: 'hue', label: 'Hue turn', help: 'Turns every colour round the colour wheel (wood goes green, opal goes gold)', min: -180, max: 180, step: 5, value: 0, dice: true, fmt: (x) => x + '°' },
+    { id: 'rim', label: 'Rainbow rim', help: 'A shifting rainbow on the edges, like oil on water', min: 0, max: 2, step: 0.05, value: 0, dice: true, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'glow', label: 'Glow', help: 'Makes it shine with its own light', min: 0, max: 3, step: 0.05, value: 0, dice: true, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'bands', label: 'Poster bands', help: 'Flattens the colours into a few bands, like a print (OFF is smooth)', min: 0, max: 8, step: 1, value: 0, dice: true, fmt: (x) => (x > 1 ? x + ' BANDS' : 'OFF') },
+    { id: 'mixWith', label: 'Veins of', help: 'Runs veins of a second material through the first (opal veins in steel, soap in wood...)', min: 0, max: 4, step: 1, value: 0, dice: true, fmt: (x) => KINDS[x], frame, apply: () => frame(true) },
+    { id: 'mix', label: 'Veins strength', help: 'How much of the second material shows in the veins', min: 0, max: 1, step: 0.05, value: 1, dice: true, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'mixScale', label: 'Vein size', help: 'Bigger numbers make thinner, busier veins', min: 0.2, max: 4, step: 0.1, value: 1, dice: true, fmt: (x) => x.toFixed(1) + '×' },
+    { id: 'resReact', label: 'Reacts to resonance', help: 'Resonance on the Solid makes the warp, swirl, flow, rim and glow stronger: it gets stranger as a chain builds', min: 0, max: 2, step: 0.05, value: 0, dice: true, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'scale', label: 'Pattern size', help: 'Bigger numbers pack the pattern tighter (more layers, smaller flashes)', min: 0.25, max: 4, step: 0.05, value: 1, fmt: (x) => x.toFixed(2) + '×' },
     { id: 'bright', label: 'Brightness', help: 'How bright the surfaces are', min: 0.3, max: 2.5, step: 0.05, value: 1, fmt: (x) => Math.round(x * 100) + '%' }
   ];
