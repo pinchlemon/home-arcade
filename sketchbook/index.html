@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset=utf8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Sketchbook</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;600;700&display=swap">
+<script>(function(){var x0=null,y0=0;   // swipe in from the left edge: back to Hedron
+addEventListener('touchstart',function(e){var t=e.touches[0];x0=(e.touches.length===1&&t.clientX<18)?t.clientX:null;y0=t.clientY;},{passive:true,capture:true});
+addEventListener('touchend',function(e){if(x0===null)return;var t=e.changedTouches[0];if(t.clientX-x0>90&&Math.abs(t.clientY-y0)<80)location.href='../';x0=null;},{passive:true,capture:true});
+})();</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(){});});</script>
+<link rel="stylesheet" href="sketchbook.css">
+</head><body>
+<canvas id="c"></canvas>
+<div id="ui"></div>
+<script src="../lib/three.min.js"></script>
+<script src="host.js"></script>
+<script type="module" src="sketchbook.js"></script>
+</body></html>

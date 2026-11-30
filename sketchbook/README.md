@@ -1,0 +1,52 @@
+# Sketchbook
+
+A style sandbox inside Hedron, apart from the games: a place to try visual styles until one feels like hers. Opened from **Art › Sketchbook** (X on the controller). Its colour is Art's pink.
+
+The idea: a look comes out of how a thing plays and out of making lots of small things fast, not out of a settings screen. So the Sketchbook is a book of small **playable studies**, a shared shelf of **ingredients** (knobs), **constraint cards** with a dice roll, and a **style journal**.
+
+## Parts
+
+- `index.html`, `sketchbook.css`, `sketchbook.js`: the frame. Renderer, input (controller, touch, keys), the top bar, the card chips and the panel (Study, Looks, Knobs, Cards, Journal). The panel's lists are paged to fit; the page never scrolls.
+- `host.js`: a small stand-in for the Void Wizard Lab (`void-wizard/features/lab.js`). It gives `LAB.shelf`, `LAB.get`, `LAB.game` and `FEATURES.on`, so the Lab's own shelf files load here **unchanged**: `void-wizard/lab/look.js` (Look, Echo, Colour, Tone, Screen), `effects.js` (Glow, Print; Moments is hidden here) and `ps1.js` (PS1). A knob's value comes from three layers, strongest first: **card** (locked while the card is in play), **tweak** (turned by hand, kept per study and look), **look** (the study's recipe), then the knob's normal value.
+- `kit/`: the Sketchbook's own ingredients, written as Lab shelves:
+  - `stage.js`: Stage (Resolution, Shading TOON/UNLIT/SOFT, Toon bands, Lights THREE/ONE/NONE, Outline as an inverted hull, Animation steps, Sky) and Camera (Distance, Height, Lens). `KIT.mesh(geometry, colour, opts)` makes a thing these knobs reach; `KIT.adopt(model, colourOf)` hands a loaded model to them.
+  - `ink.js`: Ink & palette, a screen stage (`LAB.screen.add`): 2 to 6 colours from a palette by lightness, dither, Sobel ink edges, Boil, Paper.
+  - `wizard.js`: `KIT.wizard(scene)`, the rigged `void-wizard/models/void_wizard.glb` (Idle, Run, Throw) as a walking character, with Robe, Speed, Snappiness, Hop, Bounce and Lean knobs. Its tassels only follow the animation here (the Lab's pendulums aren't brought over yet).
+- `studies/<id>.js`, listed in `studies.json`: one file per study.
+- `cards.json`: the constraint cards.
+- `journal.js`: the journal, in IndexedDB on the phone (database `hedron-sketchbook`). Settings kept in `localStorage` `ha.sketch`.
+
+## A study
+
+One character, one small space, one interaction, one idea. It only counts when it's playable.
+
+```js
+SKETCH.study({
+  id: 'look-swap', name: 'Look swap', idea: 'One line: the idea this study is about',
+  looks: [{ name: 'Toon + bloom', how: 'What makes this look, in plain words', recipe: { 'stage.bands': 3, 'glow.bloom': 1.2 } }],
+  build(kit) {   // kit: { THREE, scene, follow(object), shake(amount) }
+    const W = KIT.wizard(kit.scene); kit.follow(W.root);
+    return { frame(dt, input, camYaw) { W.update(dt, input, camYaw); }, act() { W.act(); }, hop() { W.hop(); } };
+  }
+});
+```
+
+Make things with `KIT.mesh` so Stage knobs reach them. A study's `how` lines are how she learns what makes each look; keep them true to the recipe.
+
+## Ingredients
+
+A new technique becomes a shelf in `kit/<id>.js` (the Lab's toy format: `{ id, label, help, min, max, step, value, fmt, apply, frame }`) once a **second** study wants it; until then it can live in the study. Add the file to `SHELF_FILES` and `SHELF_ORDER` in `sketchbook.js` and to `PRE` in `sw.js`. A screen effect is a stage: `LAB.screen.add({ active(), render(renderer, fromRT, toRT, now) })` returning true when it drew into `toRT`.
+
+## Cards
+
+`{ id, name, hint, set: { knob: value } }` is enforced (those knobs are locked while it's in play); without `set` it's a prompt, shown on screen as a challenge. Dice deals two cards that don't fight over the same knob.
+
+## Journal
+
+Select, P or the screen button keeps a snapshot: a JPEG (480 px wide), the look, the cards, the tweaks, and the recipe (every knob that isn't normal, with readable labels). Notes are added in the Journal tab; Load brings a snapshot's look back; the top line counts the knobs used most across the journal.
+
+## Next
+
+- Sync: push journal entries to `sketchbook/journal/` (screenshot, recipe and note) from Settings › Sync.
+- Harvest: a study's recipe and the ingredients it uses saved as a style kit that a game (Void Wizard's Lab first) can load.
+- More studies, from links and clips she sends.
