@@ -2,8 +2,8 @@
 // (youtube.com/watch?v=qlfh_rv6khY): the head is steered, and every joint behind it only keeps its distance from the
 // one in front (a distance constraint) and may not bend more than Bend from it (an angle constraint). That alone gives
 // a snake, an eel or a noodle. The body is a tube drawn around the joints each frame, its width following a Shape.
-// Legs (0 to 3 pairs) each plant a foot and only step when it has fallen Step away from where it wants to be, and
-// never while the leg beside it or diagonal to it is stepping; a two-bone IK bends the knee. Wiggle swings the head
+// Legs (0 to 3 pairs, kit/legs.js) each plant a foot and step when it has fallen Step away from where it wants to
+// be, never while the leg across the body or next to it on the same side is stepping. Wiggle swings the head
 // side to side as it moves, so the body slithers.
 // KIT.creature(scene) -> C: C.update(dt, input, camYaw), C.lunge(), C.rear(), C.grow(), C.head (Vector3), C.joints, C.radius(i).
 (() => {
@@ -42,15 +42,10 @@
     const eye = (s) => { const w = KIT.mesh(new T.SphereGeometry(1, 10, 8), 0xffffff, { glow: 1, outline: false }), p = KIT.mesh(new T.SphereGeometry(0.55, 8, 6), 0x000000, { glow: 1, outline: false });
       p.position.set(0, 0.1, 0.6); w.add(p); w.userData.side = s; eyes.add(w); return w; };
     const E = [eye(-1), eye(1)];
-    // legs: two bones and a toe each, made when Legs asks for them
-    const bone = () => { const m = KIT.mesh(new T.CylinderGeometry(1, 0.8, 1, 6).translate(0, 0.5, 0), 0xffffff); scene.add(m); return m; };
+    // legs (kit/legs.js), made when Legs asks for them: pairs, left then right
     function legsFor(n) {
-      while (C.legs.length < n * 2) {
-        const side = C.legs.length % 2 ? 1 : -1;
-        C.legs.push({ side, pair: Math.floor(C.legs.length / 2), foot: null, from: new T.Vector3(), to: new T.Vector3(), t: -1, up: bone(), low: bone(), toe: (() => { const m = KIT.mesh(new T.SphereGeometry(1, 6, 4), 0xffffff); scene.add(m); return m; })() });
-        KIT.refreshHulls();
-      }
-      C.legs.forEach((L, i) => { const on = i < n * 2; L.up.visible = L.low.visible = L.toe.visible = on; L.on = on; });
+      while (C.legs.length < n * 2) { const L = KIT.leg(scene); L.side = C.legs.length % 2 ? 1 : -1; L.pair = Math.floor(C.legs.length / 2); C.legs.push(L); }
+      C.legs.forEach((L, i) => L.show(i < n * 2));
     }
     const count = () => Math.min(MAXJ, Math.round(v('creature.length', 24)) + C.grown);
     C.radius = (i) => v('creature.width', 0.25) * profile(i / Math.max(1, count() - 1), v('creature.shape', 0), i);
@@ -59,10 +54,6 @@
     C.rear = () => { C.rearT = 0.6; };
     const FWD = new T.Vector3(), dir = new T.Vector3(), tmp = new T.Vector3(), side = new T.Vector3(), up = new T.Vector3(0, 1, 0), U = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
     const colA = new T.Color(), colB = new T.Color(), c3 = new T.Color();
-    function place(m, a, b, r) {   // a bone mesh from point a to point b
-      tmp.subVectors(b, a); const L = tmp.length(); if (L < 1e-5) return;
-      m.position.copy(a); m.quaternion.setFromUnitVectors(Y, tmp.multiplyScalar(1 / L)); m.scale.set(r, L, r);
-    }
     C.update = (dt, input, camYaw) => {
       const n = count(), sp0 = v('creature.speed', 3), turn = v('creature.turn', 4), spacing = v('creature.spacing', 0.2), bend = (v('creature.bend', 30) * Math.PI) / 180;
       // steering: the stick turned to follow the camera, at most Turn radians a second
@@ -123,8 +114,9 @@
       for (const e of E) { e.scale.setScalar(er); e.position.set(e.userData.side * r0 * 0.55, ey + r0 * flat * 0.55, r0 * 0.25); e.rotation.y = e.userData.side * 0.5; }
       // legs
       const nl = v('creature.legs', 0); legsFor(nl);
-      // a step lasts less the faster it goes, and aims where the body will be when the foot lands (plus half a Step ahead)
+      // a step lasts less the faster it goes; it lands 0.6 of a Step ahead, so it stays down a while before the next
       const legLen = v('creature.legLen', 0.45), step = v('creature.step', 0.35), stepT = Math.max(0.07, Math.min(0.2, (0.45 * legLen) / Math.max(0.3, C.speed)));
+      let dirty = false;
       for (let li = 0; li < C.legs.length; li++) {
         const L = C.legs[li]; if (!L.on) continue;
         const ji = Math.min(n - 1, Math.round(HIPS[nl][L.pair] * (n - 1)));   // where along the body this pair sits
@@ -133,37 +125,13 @@
         const hip = new T.Vector3(p.x + side.x * rad * 0.8, rad * flat * 0.9 + C.lift * Math.max(0, 1 - ji / 5), p.z + side.z * rad * 0.8);
         const out = rad * 0.8 + legLen * 0.6, fw = legLen * 0.15;   // a bent leg: the foot well inside its reach
         const rest = new T.Vector3(p.x + side.x * out + dir.x * fw, 0, p.z + side.z * out + dir.z * fw);
-        if (!L.foot) L.foot = rest.clone();
-        L.rest = rest; L.hip = hip;
-        // land 0.6 of a Step ahead of where the foot wants to be (and so of where it would step again): it then stays down
-        // while the body moves that and a whole Step further
-        const lead = step * 0.6;
-        if (L.t >= 0) {   // stepping: an arc from where it was to where it wants to be, which keeps moving with the body
-          L.to.copy(rest).addScaledVector(dir, lead);
-          L.t += dt / stepT; const k = Math.min(1, L.t), e = k * k * (3 - 2 * k);
-          L.foot.lerpVectors(L.from, L.to, e); L.foot.y = Math.sin(k * Math.PI) * legLen * 0.35;
-          if (k >= 1) { L.t = -1; L.down = 0; }
-        } else {
-          const far = L.foot.distanceTo(rest), busy = (j) => C.legs[j] && C.legs[j].on && C.legs[j].t >= 0;
-          // the leg across the body and the next one along this side wait for each other; a foot left far behind goes anyway
-          const free = !busy(li ^ 1) && !busy(li + 2) && !busy(li - 2);
-          const reach = L.foot.distanceTo(hip) > legLen * 1.1;   // the leg can't reach it: step now
-          L.down = (L.down || 0) + dt;
-          const rested = L.down > stepT * 0.75;   // a foot that just landed stays down a moment
-          if ((rested && ((far > step && free) || far > step * 1.8)) || reach) { L.from.copy(L.foot); L.to.copy(rest).addScaledVector(dir, lead); L.t = 0; }
-        }
-        // two-bone IK: the knee sits up and out from the line between hip and foot
-        const a = legLen * 0.6, b = legLen * 0.6;
-        tmp.subVectors(L.foot, hip); let d = tmp.length(); const dn = tmp.clone().normalize();
-        d = Math.min(d, a + b - 1e-3);
-        const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
-        U.copy(side).add(up).normalize(); U.addScaledVector(dn, -U.dot(dn)).normalize();
-        const knee = hip.clone().addScaledVector(dn, x).addScaledVector(U, h);
-        const w = rad * 0.22 + 0.01;
-        place(L.up, hip, knee, w); place(L.low, knee, L.foot, w * 0.8); L.toe.position.copy(L.foot); L.toe.position.y += w * 0.8; L.toe.scale.setScalar(w * 1.3);
-        for (const m of [L.up, L.low, L.toe]) m.userData.col.copy(colA);
+        // the leg across the body and the next one along this side wait for each other
+        const busy = (j) => C.legs[j] && C.legs[j].on && C.legs[j].t >= 0;
+        const o = { hip, rest, dir, step, stepT, lead: step * 0.6, lift: legLen * 0.35, reach: legLen * 1.1, free: !busy(li ^ 1) && !busy(li + 2) && !busy(li - 2),
+          a: legLen * 0.6, b: legLen * 0.6, pole: U.copy(side).add(up).normalize().clone(), width: rad * 0.22 + 0.01, colour: colA };
+        L.plan(dt, o); L.pose(o); if (L.dirty) { dirty = true; L.dirty = false; }
       }
-      if (nl && C.legs.some(L => L.on && L.up.material.color.getHex() !== colA.getHex())) KIT.restyle();
+      if (dirty) KIT.restyle();
       C.target.position.set(J[0].x, C.lift * 0.5, J[0].z);
     };
     (KIT.creatures = KIT.creatures || []).push(C);   // for tests
