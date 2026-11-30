@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset=utf8>
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Phone pad</title>
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Phone pad: this phone's controller drives a game on a computer (engine/padlink.js). Dark plate, one accent (Arcade orange). */
+[hidden]{display:none!important}
+:root{--acc:#ff5a1f;--text:#e9e9f0;--dim:#8a8aa0;--plate:#141418;--ok:#7dff6a;--bad:#ff6a6a;color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--text);font-family:Saira,system-ui,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+body{display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+.plate{background:var(--plate);border-radius:14px;padding:18px 20px;width:min(560px,92vw);box-sizing:border-box;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+h1{margin:0;font-size:15px;letter-spacing:2px;color:var(--acc)}
+#st{font-size:20px;font-weight:700;min-height:1.4em}#st.ok{color:var(--ok)}#st.bad{color:var(--bad)}
+#sub{font-size:13px;color:var(--dim);min-height:1.3em}
+.row{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+input{width:150px;height:44px;border-radius:10px;background:#000;border:1px solid rgba(255,255,255,.25);color:var(--text);font:700 20px Saira,system-ui,sans-serif;text-align:center;letter-spacing:3px;text-transform:lowercase}
+button{height:46px;padding:0 22px;border-radius:23px;border:0;background:#000;color:#fff;font:700 15px Saira,system-ui,sans-serif;letter-spacing:1px;box-shadow:0 0 0 2px var(--acc)}
+button:active{background:var(--acc);color:#000}
+#pad{display:grid;grid-template-columns:repeat(9,auto);gap:5px;justify-content:center}
+#pad span{min-width:26px;height:24px;line-height:24px;padding:0 4px;border-radius:12px;background:#000;color:var(--dim);font-size:11px;font-weight:700}
+#pad span.on{background:var(--acc);color:#000}
+.sticks{display:flex;gap:18px;justify-content:center}.stick{width:44px;height:44px;border-radius:50%;background:#000;position:relative}.stick i{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--acc);left:16px;top:16px}
+</style></head><body>
+<div class="plate">
+  <h1>PHONE PAD</h1>
+  <div id="st">Starting…</div>
+  <div id="sub"></div>
+  <div class="row" id="ask" hidden><input id="code" maxlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="code"><button id="go">CONNECT</button></div>
+  <div class="row" id="tap" hidden><button id="go2">CONNECT</button></div>
+  <div id="pad"></div>
+  <div class="sticks"><div class="stick"><i id="s0"></i></div><div class="stick"><i id="s1"></i></div></div>
+</div>
+<script src="../engine/padlink.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const NAMES = ['A', 'B', 'X', 'Y', 'L1', 'R1', 'L2', 'R2', 'VIEW', 'MENU', 'L3', 'R3', '↑', '↓', '←', '→', 'HOME'];
+  const cells = NAMES.map((n) => { const s = document.createElement('span'); s.textContent = n; $('pad').appendChild(s); return s; });
+  const say = (t, cls, sub) => { $('st').textContent = t; $('st').className = cls || ''; if (sub != null) $('sub').textContent = sub; };
+  const nonce = PADLINK.code(6);
+  let code = (new URLSearchParams(location.search).get('c') || '').toLowerCase(), inbox = null, pc = null, dc = null, attempt = 0, live = false, seq = 0, sentAt = 0, last = '', wake = null;
+
+  function pad() { const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of l) if (g && g.connected) return g; return null; }
+  async function keepAwake() { try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {} }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && live) keepAwake(); });
+
+  async function connect() {
+    $('ask').hidden = $('tap').hidden = true; keepAwake();
+    if (!inbox) { inbox = PADLINK.relay().sub(PADLINK.topic(code, nonce), onAnswer); say('Finding the computer…', '', 'code ' + code); await inbox.ready; }
+    tryOnce();
+  }
+  async function tryOnce() {
+    if (live) return;
+    const n = ++attempt; if (pc) try { pc.close(); } catch (e) {}
+    const me = pc = new RTCPeerConnection({ iceServers: PADLINK.ICE });
+    const ch = me.createDataChannel('pad', { ordered: false, maxRetransmits: 0 }); ch.binaryType = 'arraybuffer';
+    ch.onopen = () => { if (me !== pc) return; dc = ch; live = true; say('Connected', 'ok', 'Play on the computer. Keep this page open.'); };
+    ch.onclose = () => { if (me !== pc) return; live = false; dc = null; say('Lost the computer', 'bad', 'Trying again…'); setTimeout(tryOnce, 1000); };
+    ch.onmessage = (e) => { if (typeof e.data === 'string' && e.data[0] === 'p') try { ch.send(e.data); } catch (err) {} };   // echo pings, so the computer can show the delay
+    try {
+      await me.setLocalDescription(await me.createOffer());
+      await PADLINK.gathered(me);
+      if (me !== pc) return;
+      await PADLINK.relay().pub(PADLINK.topic(code), { t: 'offer', from: nonce, n, sdp: await PADLINK.pack(me.localDescription.sdp) });
+    } catch (e) { say('No internet for the handshake', 'bad', 'Both devices need to be online to find each other.'); }
+    setTimeout(() => { if (!live && me === pc) { if (n > 1) say('Still looking…', '', 'Is Void Wizard open on the computer with the code ' + code + '?'); tryOnce(); } }, 8000);
+  }
+  async function onAnswer(m) {
+    if (m.t !== 'answer' || m.n !== attempt || !pc || pc.signalingState !== 'have-local-offer') return;
+    try { say('Connecting…', '', 'code ' + code); await pc.setRemoteDescription({ type: 'answer', sdp: await PADLINK.unpack(m.sdp) }); } catch (e) {}
+  }
+
+  function tick() {
+    const g = pad();
+    if (g) {
+      cells.forEach((c, i) => c.classList.toggle('on', !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5))));
+      $('s0').style.transform = 'translate(' + (g.axes[0] || 0) * 16 + 'px,' + (g.axes[1] || 0) * 16 + 'px)';
+      $('s1').style.transform = 'translate(' + (g.axes[2] || 0) * 16 + 'px,' + (g.axes[3] || 0) * 16 + 'px)';
+      if (live && dc && dc.readyState === 'open') {
+        const b = PADLINK.encode(seq, g), key = Array.prototype.slice.call(b, 2).join(','), now = performance.now();
+        if (key !== last || now - sentAt > 100) { try { dc.send(b); seq = (seq + 1) & 0xffff; sentAt = now; last = key; } catch (e) {} }
+      }
+    } else if (live) $('sub').textContent = 'Press any button on the controller (iPhone shows it to the page after a press).';
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  $('go').onclick = () => { code = $('code').value.trim().toLowerCase(); if (code.length >= 4) connect(); };
+  $('go2').onclick = connect;
+  if (code) { say('Ready', '', 'Tap CONNECT (keeps the screen on), then play on the computer.'); $('tap').hidden = false; }
+  else { say('Type the code', '', 'It is on the computer: the PHONE PAD button in Void Wizard.'); $('ask').hidden = false; }
+})();
+</script>
+</body></html>
