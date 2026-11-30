@@ -143,6 +143,8 @@
       set('pal', pi);
       if (P) { if (P[1]) P[1].forEach((c, i) => u['pal' + i].value.setHex(c));
         else { const c = game.solid.color; u.pal0.value.setHex(0x000000); u.pal1.value.copy(c).multiplyScalar(0.35); u.pal2.value.copy(c); u.pal3.value.setHex(0xffffff); } }
+      // things drawn into the picture first, so every screen effect works on them too (the Aura meter's IN GAME style)
+      for (const s of pre) if (s.active()) s.render(r, m.scene, now);
       // this file's own shader (only while one of its knobs is on), then any other stages, then the screen
       let src = m.scene;
       const ran = mine();
@@ -160,10 +162,12 @@
   const knobs = [];
   // other files add stages after this shader: LAB.screen.add({ active(), render(renderer, fromRT, toRT, now) -> true if it drew into toRT, size(w, h) })
   const stages = [];
+  // LAB.screen.addPre({ active(), render(renderer, sceneRT, now) }): draws over the finished 3D picture before any effect
+  const pre = [];
   const mine = () => knobs.some(([id, normal]) => (LAB.get(id) ?? normal) !== normal && !id.endsWith('Speed') && !id.endsWith('Size')) || pulse > 0.001;
-  LAB.screen = { add(s) { stages.push(s); if (made && w) s.size && s.size(w, h); }, sync: () => sync(), get size() { return { w, h }; } };
+  LAB.screen = { add(s) { stages.push(s); if (made && w) s.size && s.size(w, h); }, addPre(s) { pre.push(s); sync(); }, sync: () => sync(), get size() { return { w, h }; } };
   function sync() {
-    const any = mine() || stages.some(s => s.active());
+    const any = mine() || stages.some(s => s.active()) || pre.some(s => s.active());
     if (any && game.post !== post) fresh = true;
     game.post = any ? post : null;
   }
