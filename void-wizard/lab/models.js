@@ -46,6 +46,7 @@ LAB.shelf('models', 'Models', (game) => {
         o.material = n === 'M_Tripo_Robe' ? toon(col.robe.clone().multiplyScalar(1.45), { vertexColors: true })   // its baked shading is darker than the drawn robe's
           : n === 'M_Tripo_Color' ? toon(new T.Color(1.2, 1.2, 1.2), { vertexColors: true })
           : n === 'M_Wizard_Robe' ? toon(col.robe) : n === 'M_Wizard_Hem' ? toon(col.hem)
+          : n === 'M_Wizard_Horn' ? toon(0xcdb08a) : n === 'M_Wizard_Rope' ? toon(0xa8845a) : n === 'M_Wizard_Tassel' ? toon(0xe8782c) : n === 'M_Wizard_Charm' ? toon(0xeadfb8)
           : n === 'M_Wizard_Eye' ? new T.MeshBasicMaterial({ color: 0xfff6e0, skinning: true })
           : n === 'M_Wizard_Void' ? new T.MeshBasicMaterial({ color: 0x000000, skinning: true }) : toon(0x1a1822);
         o.frustumCulled = false; o.castShadow = false;
@@ -83,7 +84,7 @@ LAB.shelf('models', 'Models', (game) => {
     }
   }
   return [
-    { id: 'wizard', label: 'Wizard model', help: 'Every wizard becomes a rigged model with Idle, Run and Throw animations. SIMPLE: hand-made, sleeves and a floppy hood tip. HORNED: ram horns, floating gloves, big boots', min: 0, max: 2, step: 1, value: 0, dice: false,
+    { id: 'wizard', label: 'Wizard model', help: 'Every wizard becomes a rigged model with Idle, Run and Throw animations. SIMPLE: hand-made: horns, sleeves, a rope belt with a medallion and pouches, a tasselled hem and a floppy hood tip with a tassel. HORNED: ram horns, floating gloves, big boots', min: 0, max: 2, step: 1, value: 0, dice: false,
       fmt: (x) => ['OFF', 'SIMPLE', 'HORNED'][x], apply: (v) => { if (v) load(v); else for (const W of game.ALL) undress(W); }, frame },
     { id: 'speed', label: 'Animation speed', help: 'How fast the model\'s animations play', min: 0.4, max: 2, step: 0.05, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'windup', label: 'Wind up while charging', help: 'Holding a charge holds the throw\'s wind-up pose', kind: 'onoff', value: 1 }
