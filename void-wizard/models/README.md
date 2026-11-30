@@ -7,3 +7,13 @@ Materials: `M_Wizard_Robe` is white, so the game can tint it per wizard (set its
 Made in Blender 5.2 through the Blender MCP, following the skill pack in `.claude/skills` (blender-director → character-artist, lowpoly-style, rigging, animation, export-pipeline). The Blender file is `source/void_wizard.blend`; the action clips are kept as muted NLA tracks and exported as glTF animations (NLA tracks mode, +Y up). It faces -Y in Blender, which is +Z in three.js, the way the game's wizards face.
 
 Not used by the game yet. Load it with `lib/three-examples/GLTFLoader.js` (three r128).
+
+## void_wizard_tripo.glb (HORNED)
+
+An AI-made model from Tripo (horns, floating gloves, big boots, fringed poncho, hood tip with a tassel), made game-ready in Blender:
+- Its 64 pieces were cut from about 2 million triangles to 12,800, each by how big it is.
+- Its 192 texture images were baked into vertex colours (`COLOR_0`), so no textures load.
+- The robe and hood's blue became grey (`M_Tripo_Robe`) so the game can tint them. Everything else is `M_Tripo_Color`, in its own colours.
+- Stood up to face +Z (three.js) at 1.36 m tall.
+- Rigged with 8 bones: `root`, `spine`, `head` (with the horns and face), `hood_tip`, the floating `L_hand`/`R_hand` (moved, not swung), and `L_foot`/`R_foot` (they step in the Run). Same `Idle`, `Run` and `Throw` animations as the simple wizard.
+- Its scene in `source/void_wizard.blend` is `Tripo`.

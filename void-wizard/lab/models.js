@@ -4,18 +4,21 @@
 //   robe and hood inside the wizard's body, so the game's own lean, bob, squash, tip-over and turning still move it;
 //   each wizard keeps its robe colour (the hood's) and hem colour (the robe's hem). Idle while standing, Run while
 //   moving (faster the faster it goes), the Throw's wind-up held while charging, and the Throw on every throw and pass.
-// The loader (lib/three-examples/GLTFLoader.js) and the model are fetched the first time it's switched on; each wizard
+//   Two models: SIMPLE (void_wizard.glb, made by hand in Blender) and HORNED (void_wizard_tripo.glb: an AI-made Tripo
+//   model cut down from about 2 million triangles to 12,800, its textures baked into vertex colours, rigged with floating
+//   gloves and stepping boots). On both the robe and hood take the wizard's colour; the rest keeps its own.
+// The loader (lib/three-examples/GLTFLoader.js) and each model are fetched the first time they're picked; each wizard
 // gets its own copy (parsed from the same file) with its own animation mixer.
 LAB.shelf('models', 'Models', (game) => {
   const T = game.THREE;
   const get = (k, d) => { const v = LAB.get('models.' + k); return v == null ? d : v; };
-  let loader = null, buf = null, failed = false, asked = false;
-  function load() {
-    if (asked) return; asked = true;
-    const s = document.createElement('script'); s.src = '../lib/three-examples/GLTFLoader.js';
-    s.onload = () => { loader = new T.GLTFLoader(); fetch('models/void_wizard.glb').then(r => r.arrayBuffer()).then(b => { buf = b; }).catch(() => { failed = true; }); };
-    s.onerror = () => { failed = true; };
-    document.body.appendChild(s);
+  const FILES = { 1: 'models/void_wizard.glb', 2: 'models/void_wizard_tripo.glb' };
+  const bufs = {};   // model number -> its file's bytes, once fetched
+  let loader = null, asked = false;
+  function load(k) {
+    if (!asked) { asked = true; const s = document.createElement('script'); s.src = '../lib/three-examples/GLTFLoader.js'; s.onload = () => { loader = new T.GLTFLoader(); }; document.body.appendChild(s); }
+    if (k && !(k in bufs)) { bufs[k] = null; fetch(FILES[k]).then(r => r.arrayBuffer()).then(b => { bufs[k] = b; }).catch(() => { delete bufs[k]; }); }
+    return loader && bufs[k];
   }
   // the wizard's own drawn parts (the robe, its black cap, the neck with the hood): hidden while the model stands in
   function ownParts(W) {
@@ -29,16 +32,20 @@ LAB.shelf('models', 'Models', (game) => {
     if (c && b) for (let i = 0; i < b.length / 3; i++) { const y = b[i * 3 + 1]; if (y > 0.006 && y < 0.05) { hem = new T.Color(c.getX(i), c.getY(i), c.getZ(i)); break; } }
     return { robe: robe ? robe.color.clone() : new T.Color(0xdddddd), hem: hem || new T.Color(0x555566), grad: robe && robe.gradientMap };
   }
-  function dress(W) {   // parse a copy of the model for this wizard
-    if (W.labModel || W.labModelBusy || !buf) return;
-    W.labModelBusy = true;
+  function dress(W, k) {   // parse a copy of model k for this wizard
+    if (W.labModel && W.labModel.k !== k) undress(W);
+    if (W.labModel || W.labModelBusy) return;
+    const buf = bufs[k]; W.labModelBusy = true;
     loader.parse(buf.slice(0), '', (g) => {
-      const M = { root: g.scene, mixer: new T.AnimationMixer(g.scene), acts: {} };
+      if (get('wizard', 0) !== k) { W.labModelBusy = false; return; }   // changed while it was loading
+      const M = { root: g.scene, mixer: new T.AnimationMixer(g.scene), acts: {}, k };
       const col = colours(W);
       g.scene.traverse(o => {
         if (!o.isMesh) return;
         const n = o.material.name, toon = (hex, extra) => new T.MeshToonMaterial(Object.assign({ color: hex, gradientMap: col.grad, skinning: true }, extra || {}));
-        o.material = n === 'M_Wizard_Robe' ? toon(col.robe) : n === 'M_Wizard_Hem' ? toon(col.hem)
+        o.material = n === 'M_Tripo_Robe' ? toon(col.robe.clone().multiplyScalar(1.45), { vertexColors: true })   // its baked shading is darker than the drawn robe's
+          : n === 'M_Tripo_Color' ? toon(new T.Color(1.2, 1.2, 1.2), { vertexColors: true })
+          : n === 'M_Wizard_Robe' ? toon(col.robe) : n === 'M_Wizard_Hem' ? toon(col.hem)
           : n === 'M_Wizard_Eye' ? new T.MeshBasicMaterial({ color: 0xfff6e0, skinning: true })
           : n === 'M_Wizard_Void' ? new T.MeshBasicMaterial({ color: 0x000000, skinning: true }) : toon(0x1a1822);
         o.frustumCulled = false; o.castShadow = false;
@@ -48,7 +55,7 @@ LAB.shelf('models', 'Models', (game) => {
       const th = M.acts.Throw; th.setLoop(T.LoopOnce, 1); th.clampWhenFinished = false;
       M.throwT = 0; M.wind = 0;
       W.body.add(g.scene); W.labModel = M; W.labModelBusy = false;
-    }, () => { W.labModelBusy = false; failed = true; });
+    }, () => { W.labModelBusy = false; });
   }
   function undress(W) { if (W.labModel) { W.body.remove(W.labModel.root); W.labModel = null; } for (const p of ownParts(W)) p.visible = true; }
   const throwing = (W) => { const M = W.labModel; if (!M) return; const th = M.acts.Throw; th.reset(); th.setEffectiveWeight(1); th.time = 0.22; th.play(); M.throwT = 0.55; };
@@ -56,11 +63,11 @@ LAB.shelf('models', 'Models', (game) => {
   window.FEATURES.on('pass', (W) => { if (get('wizard', 0)) throwing(W); }, 'lab');
 
   function frame(dt) {
-    if (!get('wizard', 0)) return;
-    load(); if (!buf) return;
+    const k = get('wizard', 0); if (!k) return;
+    if (!load(k)) return;
     const sp = get('speed', 1);
     for (const W of game.ALL) {
-      dress(W);
+      dress(W, k);
       const M = W.labModel; if (!M) continue;
       for (const p of ownParts(W)) p.visible = false;
       M.root.visible = W.root.visible;
@@ -76,8 +83,8 @@ LAB.shelf('models', 'Models', (game) => {
     }
   }
   return [
-    { id: 'wizard', label: 'Wizard model', help: 'Every wizard becomes the rigged Blender model: sleeves and hands, a hood tip that flops, and Idle, Run and Throw animations', kind: 'onoff', value: 0, dice: false,
-      apply: (v) => { if (v) load(); else for (const W of game.ALL) undress(W); }, frame },
+    { id: 'wizard', label: 'Wizard model', help: 'Every wizard becomes a rigged model with Idle, Run and Throw animations. SIMPLE: hand-made, sleeves and a floppy hood tip. HORNED: ram horns, floating gloves, big boots', min: 0, max: 2, step: 1, value: 0, dice: false,
+      fmt: (x) => ['OFF', 'SIMPLE', 'HORNED'][x], apply: (v) => { if (v) load(v); else for (const W of game.ALL) undress(W); }, frame },
     { id: 'speed', label: 'Animation speed', help: 'How fast the model\'s animations play', min: 0.4, max: 2, step: 0.05, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'windup', label: 'Wind up while charging', help: 'Holding a charge holds the throw\'s wind-up pose', kind: 'onoff', value: 1 }
   ];
