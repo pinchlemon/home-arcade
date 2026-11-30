@@ -135,18 +135,22 @@
         const rest = new T.Vector3(p.x + side.x * out + dir.x * fw, 0, p.z + side.z * out + dir.z * fw);
         if (!L.foot) L.foot = rest.clone();
         L.rest = rest; L.hip = hip;
-        const lead = C.speed * stepT + step * 0.5;
+        // land 0.6 of a Step ahead of where the foot wants to be (and so of where it would step again): it then stays down
+        // while the body moves that and a whole Step further
+        const lead = step * 0.6;
         if (L.t >= 0) {   // stepping: an arc from where it was to where it wants to be, which keeps moving with the body
           L.to.copy(rest).addScaledVector(dir, lead);
           L.t += dt / stepT; const k = Math.min(1, L.t), e = k * k * (3 - 2 * k);
           L.foot.lerpVectors(L.from, L.to, e); L.foot.y = Math.sin(k * Math.PI) * legLen * 0.35;
-          if (k >= 1) L.t = -1;
+          if (k >= 1) { L.t = -1; L.down = 0; }
         } else {
           const far = L.foot.distanceTo(rest), busy = (j) => C.legs[j] && C.legs[j].on && C.legs[j].t >= 0;
           // the leg across the body and the next one along this side wait for each other; a foot left far behind goes anyway
           const free = !busy(li ^ 1) && !busy(li + 2) && !busy(li - 2);
-          const reach = L.foot.distanceTo(hip) > legLen * 1.05;   // the leg can't reach it: step now
-          if ((far > step && free) || far > Math.max(step * 1.8, legLen * 0.9) || reach) { L.from.copy(L.foot); L.to.copy(rest).addScaledVector(dir, lead); L.t = 0; }
+          const reach = L.foot.distanceTo(hip) > legLen * 1.1;   // the leg can't reach it: step now
+          L.down = (L.down || 0) + dt;
+          const rested = L.down > stepT * 0.75;   // a foot that just landed stays down a moment
+          if ((rested && ((far > step && free) || far > step * 1.8)) || reach) { L.from.copy(L.foot); L.to.copy(rest).addScaledVector(dir, lead); L.t = 0; }
         }
         // two-bone IK: the knee sits up and out from the line between hip and foot
         const a = legLen * 0.6, b = legLen * 0.6;
