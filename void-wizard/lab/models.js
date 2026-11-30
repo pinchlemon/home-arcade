@@ -243,7 +243,7 @@ LAB.shelf('models', 'Models', (game) => {
     { id: 'wizard', label: 'Wizard model', help: 'Every wizard becomes a rigged model with Idle, Run and Throw animations. SIMPLE: hand-made: horns, sleeves, a rope belt with a medallion and pouches, a tasselled hem and a floppy hood tip with a tassel. HORNED: ram horns, floating gloves, big boots', min: 0, max: 2, step: 1, value: 0, dice: false,
       fmt: (x) => ['OFF', 'SIMPLE', 'HORNED'][x], apply: (v) => { if (v) load(v); else for (const W of game.ALL) undress(W); }, frame },
     { id: 'speed', label: 'Animation speed', help: 'How fast the model\'s animations play', min: 0.4, max: 2, step: 0.05, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
-    { id: 'swing', label: 'Swing', help: 'The tassels and the belt charms each have their own physics: gravity, momentum, and they rest on the robe. Swing is how hard the wizard's running, stopping and turning pushes them (0: they only follow the animation)', min: 0, max: 2, step: 0.05, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'swing', label: 'Swing', help: 'The tassels and the belt charms each have their own physics: gravity, momentum, and they rest on the robe. Swing is how hard running, stopping and turning push them (0: they only follow the animation)', min: 0, max: 2, step: 0.05, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'drag', label: 'Air drag', help: 'How fast the tassels and charms stop swinging', min: 0, max: 0.4, step: 0.01, value: 0.06, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'windup', label: 'Wind up while charging', help: 'Holding a charge holds the throw\'s wind-up pose', kind: 'onoff', value: 1 }
   ];
