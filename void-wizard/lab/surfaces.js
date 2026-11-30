@@ -14,7 +14,7 @@
 // defenders' eyeballs become a black mirror of magnetic fluid whose spikes rise with the "field": the Archon's is
 // low and slow when it's calm, rises through a warning, stands tallest while it attacks, and goes flat and smooth in
 // the opening (its tell: smooth = hit it now); a defender's stands up when it goes for a pass, rushes or holds the
-// Solid. The spikes lean toward the Solid and keep clear of the iris. A high-detail sphere, shaped on the graphics
+// Solid. The spikes lean toward the Solid and cover the whole eye up to the iris's edge; under the iris and pupil the fluid sinks so they show. A high-detail sphere, shaped on the graphics
 // card every frame, in place of the plain eyeball.
 LAB.shelf('surfaces', 'Surfaces', (game) => {
   const T = game.THREE;
@@ -143,6 +143,7 @@ LAB.shelf('surfaces', 'Surfaces', (game) => {
     uniform float uField, uAmp, uPitch, uTime;
     uniform vec3 uLean;    // toward the Solid, in the sphere's own space, its length how far the spikes lean
     uniform vec3 uFront;   // the eye's front: no spikes over the iris
+    uniform float uIris;   // how far the iris reaches round the eye (1 - the cosine of its angle)
     out vec3 vN; out vec3 vWorld; out float vTip;
     // the study's peak lattice on one face of a cube, seen from the sphere's centre
     float faceW(vec2 uv, float off) { return ferrofluid_wave(uv / uPitch + vec2(off, off * .7) + vec2(sin(uTime * .3 + off), cos(uTime * .23 + off)) * .08); }
@@ -150,14 +151,16 @@ LAB.shelf('surfaces', 'Surfaces', (game) => {
       vec3 a = abs(d), w = pow(a, vec3(8.)); w /= w.x + w.y + w.z;
       float wv = w.x * faceW(d.yz / a.x, 1.3) + w.y * faceW(d.zx / a.y, 2.9) + w.z * faceW(d.xy / a.z, 5.1);
       float P = ferrofluid_profile(wv, 1.4, .08);
-      float clear = smoothstep(.72, .9, 1. - dot(d, uFront));   // keep off the iris
+      float clear = smoothstep(uIris, uIris + .07, 1. - dot(d, uFront));   // spikes right up to the iris's edge, none over it
       tip = P * clear;
       return uAmp * uField * (P - .22) * clear;
     }
     vec3 shape(vec3 d, out float tip) {
       float h = spikes(d, tip);
       vec3 lean = uLean - d * dot(uLean, d);                    // the lean, along the surface
-      return d * (1. + max(h, -.08)) + lean * max(h, 0.) * 1.5;
+      // over the iris and pupil the fluid sinks just under them, so they show through; everywhere else it covers the eye
+      float under = 1. - smoothstep(uIris - .015, uIris + .005, 1. - dot(d, uFront));
+      return d * (1. + max(h, -.03) - under * .045) + lean * max(h, 0.) * 1.5;
     }
     void main() {
       vec3 d = normalize(position);
@@ -191,7 +194,7 @@ LAB.shelf('surfaces', 'Surfaces', (game) => {
   function ferroMat() {
     const m = new T.ShaderMaterial({
       glslVersion: T.GLSL3,
-      uniforms: { uField: { value: 0 }, uAmp: { value: 0.35 }, uPitch: { value: 0.42 }, uTime: { value: 0 }, uLean: { value: new T.Vector3() }, uFront: { value: new T.Vector3(0, 0, 1) },
+      uniforms: { uField: { value: 0 }, uAmp: { value: 0.35 }, uPitch: { value: 0.42 }, uTime: { value: 0 }, uLean: { value: new T.Vector3() }, uFront: { value: new T.Vector3(0, 0, 1) }, uIris: { value: 0.2 },
         uRed: { value: 0 }, uFlash: { value: 0 } },
       vertexShader: src['00_common.glsl'] + '\n' + src[FERRO] + '\n' + FERRO_VERT,
       fragmentShader: FERRO_FRAG
@@ -201,13 +204,16 @@ LAB.shelf('surfaces', 'Surfaces', (game) => {
   // a fluid eyeball in place of a plain one: made once per eye, shown or hidden after
   function ferroOn(eye, radius, on) {
     if (!eye) return null;
+    // an eye that's a group (a defender's: ball, iris, pupil) keeps its iris and pupil: only the ball is swapped
+    const ball = eye.isGroup ? eye.children[0] : eye;
     if (on && !eye.userData.ferro) {
       if (!ferroGeo) ferroGeo = new T.IcosahedronGeometry(1, 30);
       const f = new T.Mesh(ferroGeo, ferroMat()); f.scale.setScalar(radius); f.userData.field = 0;
-      eye.parent.add(f); f.position.copy(eye.position); eye.userData.ferro = f;
+      if (eye.isGroup) eye.add(f); else { eye.parent.add(f); f.position.copy(eye.position); }
+      eye.userData.ferro = f;
     }
     const f = eye.userData.ferro; if (!f) return null;
-    f.visible = on; eye.visible = !on;
+    f.visible = on; ball.visible = !on;
     return on ? f : null;
   }
   const fv = new T.Vector3(), fq = new T.Vector3();
@@ -230,7 +236,7 @@ LAB.shelf('surfaces', 'Surfaces', (game) => {
       else if (st === 'strike') goal = 1.35;                                 // standing tall while it attacks
       else if (st === 'recover') goal = 0;                                   // the opening: flat and smooth
       else if (st === 'dying') goal = 1.8 + Math.sin(time * 30) * 0.4;
-      core.material.uniforms.uAmp.value = 0.34 * big; core.material.uniforms.uPitch.value = 0.42;
+      core.material.uniforms.uAmp.value = 0.34 * big; core.material.uniforms.uPitch.value = 0.42; core.material.uniforms.uIris.value = 0.2;   // iris 0.6 on a sphere of 1
       drive(core, goal, look.red, look.flash);
     }
     // the defenders' eyeballs
@@ -238,7 +244,7 @@ LAB.shelf('surfaces', 'Surfaces', (game) => {
       const f = ferroOn(g.eye, 0.42, !!(ok && get('ferroGuards', 0)));
       if (!f) continue;
       const goal = g.stun ? 0 : g.hold ? 1.5 : (g.chase || g.rush) ? 1.15 : 0.2 + Math.sin(time * 2.3 + f.id) * 0.05;
-      f.material.uniforms.uAmp.value = 0.4 * big; f.material.uniforms.uPitch.value = 0.5;
+      f.material.uniforms.uAmp.value = 0.4 * big; f.material.uniforms.uPitch.value = 0.5; f.material.uniforms.uIris.value = 0.18;   // iris 0.24 on an eye of 0.42
       drive(f, goal, g.red, g.flash);
     }
   }
