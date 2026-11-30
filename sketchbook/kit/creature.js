@@ -123,23 +123,30 @@
       for (const e of E) { e.scale.setScalar(er); e.position.set(e.userData.side * r0 * 0.55, ey + r0 * flat * 0.55, r0 * 0.25); e.rotation.y = e.userData.side * 0.5; }
       // legs
       const nl = v('creature.legs', 0); legsFor(nl);
-      const legLen = v('creature.legLen', 0.45), step = v('creature.step', 0.35), stepT = 0.16;
+      // a step lasts less the faster it goes, and aims where the body will be when the foot lands (plus half a Step ahead)
+      const legLen = v('creature.legLen', 0.45), step = v('creature.step', 0.35), stepT = Math.max(0.07, Math.min(0.2, (0.45 * legLen) / Math.max(0.3, C.speed)));
       for (let li = 0; li < C.legs.length; li++) {
         const L = C.legs[li]; if (!L.on) continue;
         const ji = Math.min(n - 1, Math.round(HIPS[nl][L.pair] * (n - 1)));   // where along the body this pair sits
         const p = J[ji], q = J[Math.max(0, ji - 1)], rad = C.radius(ji);
         dir.set(q.x - p.x, 0, q.z - p.z); if (dir.lengthSq() < 1e-8) dir.copy(fwd); dir.normalize(); side.crossVectors(up, dir).normalize().multiplyScalar(-L.side);
         const hip = new T.Vector3(p.x + side.x * rad * 0.8, rad * flat * 0.9 + C.lift * Math.max(0, 1 - ji / 5), p.z + side.z * rad * 0.8);
-        const rest = new T.Vector3(p.x + side.x * (rad + legLen * 0.75) + dir.x * legLen * 0.25, 0, p.z + side.z * (rad + legLen * 0.75) + dir.z * legLen * 0.25);
+        const out = rad * 0.8 + legLen * 0.6, fw = legLen * 0.15;   // a bent leg: the foot well inside its reach
+        const rest = new T.Vector3(p.x + side.x * out + dir.x * fw, 0, p.z + side.z * out + dir.z * fw);
         if (!L.foot) L.foot = rest.clone();
-        if (L.t >= 0) {   // stepping: an arc from where it was to where it wants to be
-          L.t += dt / stepT; const k = Math.min(1, L.t);
-          L.foot.lerpVectors(L.from, L.to, k); L.foot.y = Math.sin(k * Math.PI) * legLen * 0.35;
+        L.rest = rest; L.hip = hip;
+        const lead = C.speed * stepT + step * 0.5;
+        if (L.t >= 0) {   // stepping: an arc from where it was to where it wants to be, which keeps moving with the body
+          L.to.copy(rest).addScaledVector(dir, lead);
+          L.t += dt / stepT; const k = Math.min(1, L.t), e = k * k * (3 - 2 * k);
+          L.foot.lerpVectors(L.from, L.to, e); L.foot.y = Math.sin(k * Math.PI) * legLen * 0.35;
           if (k >= 1) L.t = -1;
-        } else if (L.foot.distanceTo(rest) > step) {
-          const busy = (j) => C.legs[j] && C.legs[j].on && C.legs[j].t >= 0;
-          const beside = li ^ 1, behind = li + 2, ahead = li - 2;   // the leg across the body, and its neighbours on this side
-          if (!busy(beside) && !busy(behind) && !busy(ahead)) { L.from.copy(L.foot); L.to.copy(rest).addScaledVector(dir, step * 0.5); L.t = 0; }
+        } else {
+          const far = L.foot.distanceTo(rest), busy = (j) => C.legs[j] && C.legs[j].on && C.legs[j].t >= 0;
+          // the leg across the body and the next one along this side wait for each other; a foot left far behind goes anyway
+          const free = !busy(li ^ 1) && !busy(li + 2) && !busy(li - 2);
+          const reach = L.foot.distanceTo(hip) > legLen * 1.05;   // the leg can't reach it: step now
+          if ((far > step && free) || far > Math.max(step * 1.8, legLen * 0.9) || reach) { L.from.copy(L.foot); L.to.copy(rest).addScaledVector(dir, lead); L.t = 0; }
         }
         // two-bone IK: the knee sits up and out from the line between hip and foot
         const a = legLen * 0.6, b = legLen * 0.6;
@@ -155,6 +162,7 @@
       if (nl && C.legs.some(L => L.on && L.up.material.color.getHex() !== colA.getHex())) KIT.restyle();
       C.target.position.set(J[0].x, C.lift * 0.5, J[0].z);
     };
+    (KIT.creatures = KIT.creatures || []).push(C);   // for tests
     return C;
   };
   LAB.shelf('creature', 'Creature', () => [

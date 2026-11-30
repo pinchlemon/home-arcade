@@ -11,7 +11,7 @@ SKETCH.study({
     { name: 'Snake', how: '30 joints, no legs; the head wiggles side to side as it goes and the chain turns that into a slither. Bands every few joints.',
       recipe: { 'stage.outline': 0.02, 'stage.sky': 5, 'creature.length': 30, 'creature.wiggle': 0.5, 'creature.wiggleHz': 1.4, 'creature.skin': 0, 'creature.pattern': 4, 'view.dist': 7 } },
     { name: 'Salamander', how: 'A big head, thin neck, fat belly and long tail (the Shape), two pairs of legs that each step when their foot falls behind, a small wiggle.',
-      recipe: { 'stage.outline': 0.02, 'stage.sky': 1, 'creature.shape': 1, 'creature.legs': 2, 'creature.length': 26, 'creature.width': 0.32, 'creature.bend': 24, 'creature.wiggle': 0.25, 'creature.wiggleHz': 1.8,
+      recipe: { 'stage.outline': 0.02, 'stage.sky': 1, 'creature.shape': 1, 'creature.legs': 2, 'creature.legLen': 0.55, 'creature.length': 26, 'creature.width': 0.32, 'creature.bend': 24, 'creature.wiggle': 0.25, 'creature.wiggleHz': 1.8,
         'creature.speed': 2.5, 'creature.skin': 1, 'creature.pattern': 3, 'view.dist': 6 } },
     { name: 'Noodle', how: '60 joints close together that may bend a lot: it piles up and coils. Toxic stripes on a black sky, fading into fog.',
       recipe: { 'stage.sky': 3, 'ps1.fog': 0.5, 'tone.sat': 0.4, 'view.dist': 9, 'creature.length': 60, 'creature.spacing': 0.12, 'creature.bend': 60, 'creature.width': 0.14, 'creature.speed': 4, 'creature.wiggle': 0.8, 'creature.wiggleHz': 2,
