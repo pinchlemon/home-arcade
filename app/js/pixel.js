@@ -180,12 +180,12 @@ export function renameIcon(name, label) {
 
 // where icons show: each time a built-in icon is drawn, the screen it is on is noted (main.js says which screen that is)
 const USED_ON = Object.fromEntries(Object.entries({
-  back: 'Studio editor,Art viewer,New sprite,Sprite editor',
+  back: 'Studio editor,Art viewer,New sprite,Sprite editor,Phone pad',
   boxSelect: 'Sprite editor',
   changes: 'Settings',
   check: 'Sprite editor',
   code: 'Arcade,Studio',
-  controller: 'Studio,Studio editor,Settings',
+  controller: 'Studio,Studio editor,Settings,Phone pad',
   cut: 'Sprite editor,Studio editor',
   display: 'Studio editor,Art,Sprite editor,Settings',
   dots: 'Sprite editor',
@@ -210,7 +210,7 @@ const USED_ON = Object.fromEntries(Object.entries({
   group: 'Sprite editor',
   history: 'Settings',
   invert: 'Sprite editor',
-  key: 'Settings',
+  key: 'Settings,Phone pad',
   lasso: 'Sprite editor',
   left: 'Arcade,Studio,Studio editor,Art,Sprite editor,Sound',
   lock: 'Sprite editor',

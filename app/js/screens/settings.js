@@ -6,6 +6,7 @@ import { syncGroup, unseenCount, pushAll } from './sync.js';
 import * as input from '../input.js';
 import * as snd from '../sound.js';
 import { hardUpdate, buildDate } from '../update.js';
+import { openPhonePad } from './phonePad.js';
 import { BUILD as CODE_BUILD } from '../build.js';
 
 const YELLOW = '#ffd23f';
@@ -36,10 +37,11 @@ export default {
     const num = (k, label, sub, min, max) => srow(label, sub, stepper(String(st[k]), A(() => put({ [k]: Math.max(min, st[k] - 1) })), A(() => put({ [k]: Math.min(max, st[k] + 1) })), label));
     const cyc = (k, label, sub, list) => { const i = Math.max(0, list.indexOf(st[k])); return srow(label, sub, stepper(st[k], A(() => put({ [k]: list[(i + list.length - 1) % list.length] })), A(() => put({ [k]: list[(i + 1) % list.length] })), label)); };
     const sy = S.getSync(), pad = input.padConnected();
-    let title, sub, a, b, rows;
+    let title, sub, a, b, c = '', rows;
     if (g === 'controller') {
       title = pad ? input.padName() : 'No controller'; sub = pad ? 'Connected' : 'Press any button';
       a = plateBtn('controller', 'Test', A(() => openTester(app)));
+      c = plateBtn('controller', 'Phone pad', A(() => openPhonePad(app)));   // this phone as the controller of a game on a computer
       b = plateBtn('controller', 'Rumble', A(() => { if (!input.rumble(300, 1, true)) app.toast(pad ? 'Vibration is not supported here' : 'No controller connected'); }));
       rows = cyc('labels', 'Button labels', 'Match your controller', ['XBOX', 'PS', 'SWITCH']) + tog('rumble', 'Vibration', 'Rumble on hits') + num('deadzone', 'Stick deadzone', 'Ignore small stick drift', 0, 9) + tog('swapAB', 'Swap A and B', 'Use B to jump and confirm');
     } else if (g === 'sync') {
@@ -68,7 +70,7 @@ export default {
         + cyc('spriteBg', 'Art background', 'Shown behind sprites', SPRITE_BGS);
     }
     const name = (GROUPS.find(x => x[0] === g) || GROUPS[0])[1];
-    const right = `<span class="cap acc">${esc(name)}</span><span class="title clamp2">${esc(title)}</span><span class="sub">${esc(sub)}</span><div class="actions">${a}${b}</div>`;
+    const right = `<span class="cap acc">${esc(name)}</span><span class="title clamp2">${esc(title)}</span><span class="sub">${esc(sub)}</span><div class="actions">${a}${b}${c}</div>`;
     const body = `<div class="group">
       <div class="plate bar">
         <div role="tablist" aria-label="Settings groups" style="display:flex;align-items:center;gap:4px">
