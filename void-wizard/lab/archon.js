@@ -359,6 +359,18 @@ LAB.shelf('archon', 'Archon', (game) => {
     lifeEl.innerHTML = 'SOLID ' + Array.from({ length: life.max }, (_, i) => `<i class="${i < n ? '' : 'off'}${lost && i >= n && i < n + lost ? ' hit' : ''}"></i>`).join('');
   }
   function resetLife() { life.max = Math.round(get('solidHp', 10)); life.hp = life.max; life.shown = ''; drawLife(); }
+  // for the Spells shelf: heal the Solid, hurt a defender (and break it at 0, as a hard throw does)
+  LAB.archonHeal = (n) => { if (!lifeOn() || life.hp >= life.max) return 0; const was = life.hp; life.hp = Math.min(life.max, life.hp + n); drawLife(); return life.hp - was; };
+  LAB.archonHurtGuard = (Gd, n, px, pz, push) => {
+    if (!Gd.up) return;
+    Gd.hp -= n; Gd.stunT = Math.max(Gd.stunT, 1.6); Gd.flash = 1;
+    const dx = Gd.pos.x - px, dz = Gd.pos.z - pz, d = Math.hypot(dx, dz) || 1; Gd.vel.set(dx / d * (push || 6), 0, dz / d * (push || 6));
+    if (Gd.hp <= 0) {
+      if (Gd.hold) letGo(Gd); Gd.up = false; Gd.backT = get('guardBack', 12); stats.breaks++; tv.set(Gd.pos.x, Gd.y, Gd.pos.z);
+      game.fxSphere(tv, 0xfff0c0, 3, 0.4); game.sparkBurst(tv, 40, 6, 0.8, 3, 0xffe0a0);
+      Gd.g.visible = false; Gd.sh.visible = false; Gd.ringFx.visible = false;
+    }
+  };
   window.FEATURES.on('catch', (W, caught) => { if (lifeOn() && caught && life.hp < life.max) { life.hp = Math.min(life.max, life.hp + get('heal', 0.5)); drawLife(); } }, 'lab');
   function shatter() {
     const o = game.orb; stats.shatters++;
@@ -456,7 +468,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     const used = new Set();
     if (chaser) used.add(chaser);
     // rushing the passer: decided once per hold, from how close the holder is to the Archon
-    if (holder && get('rush', 1)) {
+    if (holder && get('rush', 1) && !(LAB.calmT > game.time)) {   // (the Spells shelf's Menace calms them)
       if (rush.holder !== holder || o.heldFor < rush.last) {   // a new hold
         const dd = Math.hypot(holder.pos.x - D.pos.x, holder.pos.z - D.pos.z), near = get('rushNear', 10) * s, far = Math.max(near + 1, get('rushFar', 28) * s);
         const p = clamp((far - dd) / (far - near), 0, 1), max = get('rushMax', 2);

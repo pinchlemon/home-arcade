@@ -1,6 +1,10 @@
-// Lab shelf: Abilities. Each solid's special, used by whoever holds it, paid for with the Solid's resonance.
-//   L1 (or V): a tap is the small ability (3 resonance), holding it is the big one (5). The dodecahedron's Pentacle is
-//   the Match shelf's.
+// Lab shelf: Abilities. Specials paid for with the Solid's resonance, used by whoever holds it.
+//   From: SOLID gives each solid its own two (below); WIZARD gives each wizard their own two, made by the Spells shelf
+//   (lab/spells.js, with effects from vfx.lab): Blue Comet Pass / Rift, Red Ember Shot / Meteor, Green Mend / Ward,
+//   Purple Menace / Black Hole, Gold Thunder / Holy Smite.
+//   Buttons: L1 (or V) is the small ability (3 resonance), L2 (or B) the big one (5). Big on HOLD L1 goes back to a tap
+//   of L1 for small and a hold for big. While you hold the Solid, L1 and L2 are taken from the game (no tackle or dive).
+//   The dodecahedron's Pentacle is the Match shelf's.
 //   Tetrahedron  Ignite: the next hit sets the demon Burning.   Blast: the next hit explodes and leaves it Exposed.
 //   Cube         Build: three blocks in front of you (again on the same spot stacks them).   Wall: one long wall.
 //                Blocks stop the demon, its spit and its breath; your throws go through.
@@ -93,6 +97,7 @@ LAB.shelf('abilities', 'Abilities', (game) => {
   function inside(b, x, y, z, r) { if (y > b.y0 + b.h + r || y < b.y0 - r) return false; const [lx, lz] = local(b, x, z); return Math.abs(lx) < b.hw + r && Math.abs(lz) < b.hd + r; }
   // does the straight line from a to b cross any block (on the ground plan, below the block's top)?
   LAB.blocked = (a, b) => {
+    if (on() && LAB.spellBlocked && LAB.spellBlocked(a, b)) return true;   // the Spells shelf's Ward
     if (!on() || !blocks.length) return false;
     for (const k of blocks) {
       if (k.y0 > 1.2) continue;
@@ -259,7 +264,18 @@ LAB.shelf('abilities', 'Abilities', (game) => {
   const ABIL = {
     tetrahedron: ['IGNITE', 'BLAST'], cube: ['BUILD', 'WALL'], octahedron: ['THREAD', 'GUST'], icosahedron: ['FREEZE', 'd20']
   };
+  const byWizard = () => get('by', 1) === 1 && !!LAB.spells;
+  const namesFor = (Y) => byWizard() ? LAB.spells.names(Y) : ABIL[game.solid.name];
   function use(Y, big) {
+    if (byWizard()) {   // the wizard's own: the Spells shelf
+      const N = LAB.spells.names(Y); if (!N) return;
+      const cost = big ? get('big', 5) : get('small', 3), at = V3(Y.pos.x, Y.y + 2.4, Y.pos.z);
+      if ((o.res || 0) < cost) { pop((big ? N[1] : N[0]) + ' · RESONANCE ' + (o.res || 0) + ' / ' + cost, at, '#ffffff'); return; }
+      const r = roll(game.solid.name), why = LAB.spells.use(Y, big, r);
+      if (why) { pop(why, at, '#ffffff'); return; }   // it can't be used now (and costs nothing)
+      o.res = (o.res || 0) - cost; say(r, V3(Y.pos.x, Y.y, Y.pos.z), '#ffffff'); game.rumble(Y, 0.4, 0.6, 180);
+      return;
+    }
     const name = game.solid.name, A = ABIL[name]; if (!A) return;
     const cost = big ? get('big', 5) : get('small', 3), at = V3(Y.pos.x, Y.y + 2.4, Y.pos.z), col = css(game.solid.col);
     if ((o.res || 0) < cost) { pop((big ? A[1] : A[0]) + ' · RESONANCE ' + (o.res || 0) + ' / ' + cost, at, '#ffffff'); return; }
@@ -273,18 +289,29 @@ LAB.shelf('abilities', 'Abilities', (game) => {
     else if (name === 'icosahedron') freezeIt(Y, r);
     game.rumble(Y, 0.4, 0.6, 180);
   }
+  let skipping = false;
   function tickButton() {
     const Y = game.you; if (!Y) return;
-    if (LAB.get('swords.on')) { st.l1 = false; return; }   // Swords mode has no abilities
+    if (LAB.get('swords.on')) { st.l1 = false; if (skipping) { LAB.skip('abilities', null); skipping = false; } return; }   // Swords mode has no abilities
     const holding = o.state === 'held' && o.holder === Y && Y.downT <= 0 && !game.blockPad;
+    const l2 = get('bigOn', 0) === 0;
+    // while you hold the Solid, L1 and L2 are the abilities': the game doesn't also tackle or dive with them
+    const want = holding && !!namesFor(Y);
+    if (want !== skipping) { LAB.skip('abilities', want ? (l2 ? [4, 6] : [4]) : null); skipping = want; }
     const down = LAB.btn(Y, 'ability', 4) || game.keys.has('KeyV');
+    const down2 = l2 && (LAB.btn(Y, 'abilityBig', 6) || game.keys.has('KeyB'));
     const now = performance.now() / 1000;
     if (down && !st.l1) { st.l1T = now; st.fired = false; }
-    if (holding && ABIL[game.solid.name]) {
-      if (down && !st.fired && now - st.l1T >= get('hold', 0.3)) { st.fired = true; use(Y, true); }
-      if (!down && st.l1 && !st.fired) use(Y, false);
+    if (holding && namesFor(Y)) {
+      if (l2) {   // L1 small, L2 big
+        if (down && !st.l1) use(Y, false);
+        if (down2 && !st.l2) use(Y, true);
+      } else {     // tap L1 small, hold L1 big
+        if (down && !st.fired && now - st.l1T >= get('hold', 0.3)) { st.fired = true; use(Y, true); }
+        if (!down && st.l1 && !st.fired) use(Y, false);
+      }
     }
-    st.l1 = down;
+    st.l1 = down; st.l2 = down2;
   }
 
   // ---------------------------------------------------------------- every frame
@@ -294,6 +321,7 @@ LAB.shelf('abilities', 'Abilities', (game) => {
     if (live() && !wasAlive) reset();   // a new demon starts clean
     wasAlive = live();
     tickButton(); tickBlocks(dt); tickThread(dt); tickRoll(dt); tickLift(dt); tickConfuse(dt);
+    if (byWizard()) LAB.spells.tick(dt); else if (LAB.spells && LAB.spells.plays.length) LAB.spells.off();
     if (st.armed && (o.state === 'ground' || (o.state === 'air' && o.touched && !near(o.p, 3)))) {   // Blast goes off where it lands, Ignite fizzles
       if (st.armed.kind === 'blast' && o.state === 'air' && st.armed.by !== o.holder && o.last) boom(o.p, st.armed);
       st.armed = null;
@@ -309,10 +337,11 @@ LAB.shelf('abilities', 'Abilities', (game) => {
     if (st.frozenT > 0 && live() && Math.random() < 0.8) { const ps = game.demonParts(), q = ps[Math.floor(Math.random() * ps.length)]; game.spark(V3(q.x, q.y + q.r * 0.5, q.z), V3((Math.random() - .5) * 0.5, 0.3, (Math.random() - .5) * 0.5), 0.8, 0.5, Math.random() < 0.5 ? 0xe4f4ff : 0x9fd8ff, 0.5); }
     if (st.exposeT > 0 && live() && Math.random() < 0.3) { const h = head(); game.fxRing(h.x, h.z, 0xffffff, 2.2 * (D.scale || 1) / 2, 0.3); }
     // the line at the bottom: what you can do now, and how the demon is
-    const Y = game.you, A = ABIL[game.solid.name], holding = Y && o.state === 'held' && o.holder === Y;
+    const Y = game.you, A = Y && namesFor(Y), holding = Y && o.state === 'held' && o.holder === Y;
     const parts = [];
-    const AB = LAB.btnName('ability', 4, Y);   // the button the Controls shelf has it on
-    if (holding && A && AB && !LAB.get('swords.on')) { const r = o.res || 0; parts.push(`${AB} ${A[0]}${r >= get('small', 3) ? '' : ' (' + get('small', 3) + ')'} · HOLD ${A[1]}${r >= get('big', 5) ? '' : ' (' + get('big', 5) + ')'}`); }
+    const AB = LAB.btnName('ability', 4, Y), AB2 = get('bigOn', 0) === 0 ? LAB.btnName('abilityBig', 6, Y) : 'HOLD ' + AB;   // the buttons the Controls shelf has them on
+    if (holding && A && AB && !LAB.get('swords.on')) { const r = o.res || 0; parts.push(`${AB} ${A[0]}${r >= get('small', 3) ? '' : ' (' + get('small', 3) + ')'} · ${AB2} ${A[1]}${r >= get('big', 5) ? '' : ' (' + get('big', 5) + ')'}`); }
+    if (byWizard() && LAB.spells.status) { const x = LAB.spells.status(); if (x) parts.push(x); }
     const c = []; if (st.burnT > 0) c.push('BURNING'); if (st.exposeT > 0) c.push('EXPOSED'); if (st.frozenT > 0) c.push('FROZEN'); if (st.confuseT > 0) c.push('CONFUSED ' + Math.ceil(st.confuseT));
     if (c.length && live()) parts.push('DEMON: ' + c.join(' · '));
     if (st.armed) parts.push(st.armed.kind === 'blast' ? 'BLAST READY' : 'IGNITE READY'); if (st.thread) parts.push('THREAD READY');
@@ -324,15 +353,19 @@ LAB.shelf('abilities', 'Abilities', (game) => {
   function off() {
     for (const b of [...blocks]) dropBlock(b);
     reset(); st.lift = 0; st.thread = null; st.threadTo = null; st.roll = null; d20El.style.display = 'none'; statusEl.style.display = 'none';
+    if (skipping) { LAB.skip('abilities', null); skipping = false; }
+    if (LAB.spells) LAB.spells.off();
     if (game.legGroup) game.legGroup.position.y = 0;
   }
   return [
-    { id: 'on', label: 'Abilities', help: 'Each solid\'s special on L1: tap for the small one (3 resonance), hold for the big one (5)', kind: 'onoff', value: 0, dice: false,
+    { id: 'on', label: 'Abilities', help: 'Specials while you hold the Solid: L1 the small one (3 resonance), L2 the big one (5)', kind: 'onoff', value: 0, dice: false,
       frame: (dt) => tick(dt), apply: (v) => { if (!v) off(); } },
+    { id: 'by', label: 'Abilities from', help: 'SOLID: each solid has its own two. WIZARD: each wizard has their own two (the Spells shelf: Blue Comet Pass / Rift, Red Ember Shot / Meteor, Green Mend / Ward, Purple Menace / Black Hole, Gold Thunder / Holy Smite)', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['SOLID', 'WIZARD'][x] },
+    { id: 'bigOn', label: 'Big ability on', help: 'L2: L1 is the small ability and L2 the big one. HOLD L1: tap L1 for small, hold it for big', min: 0, max: 1, step: 1, value: 0, dice: false, fmt: (x) => ['L2', 'HOLD L1'][x] },
     { id: 'dice', label: 'Dice', help: 'Every ability rolls its solid\'s die: higher is stronger, the top face is a critical', kind: 'onoff', value: 1, dice: false },
-    { id: 'small', label: 'Small costs', help: 'Resonance for a tap of L1', min: 1, max: 5, step: 1, value: 3, dice: false },
-    { id: 'big', label: 'Big costs', help: 'Resonance for holding L1', min: 1, max: 5, step: 1, value: 5, dice: false },
-    { id: 'hold', label: 'Hold for big', help: 'How long you hold L1 for the big ability', min: 0.15, max: 1, step: 0.05, value: 0.3, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
+    { id: 'small', label: 'Small costs', help: 'Resonance for the small ability', min: 1, max: 5, step: 1, value: 3, dice: false },
+    { id: 'big', label: 'Big costs', help: 'Resonance for the big ability', min: 1, max: 5, step: 1, value: 5, dice: false },
+    { id: 'hold', label: 'Hold for big', help: 'How long you hold L1 for the big ability (Big ability on HOLD L1)', min: 0.15, max: 1, step: 0.05, value: 0.3, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'burn', label: 'Burn', help: 'Ignite\'s damage a second (for 5 seconds)', min: 1, max: 15, step: 1, value: 4, dice: false },
     { id: 'blast', label: 'Blast', help: 'Blast\'s extra damage', min: 5, max: 80, step: 5, value: 25, dice: false },
     { id: 'blockTime', label: 'Blocks last', help: 'Seconds a Build block stays', min: 3, max: 30, step: 1, value: 12, dice: false, fmt: (x) => x + ' S' },
