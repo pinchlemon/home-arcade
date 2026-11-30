@@ -4,6 +4,7 @@
 SKETCH.study({
   id: 'look-swap',
   name: 'Look swap',
+  actName: 'Kick',
   idea: 'Same wizard, same courtyard, four looks. Swap and watch what each recipe changes.',
   looks: [
     { name: 'Toon + bloom', how: 'Three toon bands, a thin ink hull, lanterns brighter than white and a bloom pass that only catches them.',

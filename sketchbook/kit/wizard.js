@@ -3,7 +3,9 @@
 // Its materials are handed to the Stage (KIT.adopt), so Shading, Outline and the rest reach it.
 // Knobs (shelf Wizard): Robe colour, Speed, Snappiness (how fast it gets up to speed and turns), Hop, Bounce (squash and
 // stretch on landing and starting), Lean (tips into turns and runs).
-// Not yet: the tassels' pendulum physics from the Lab's Models shelf; here they only follow the animation.
+// Springs (kit/spring.js): turning to face the stick is a spring (Springs › Turning), and every dangle_ bone (the hem
+// fringe, the charms) and the hood tip hang from springs (Tassels, Hood): the tip of each piece chases where the
+// animation puts it, in the world, so it trails behind when the wizard sets off, stops or turns.
 (() => {
   const game = LAB.game, T = game.THREE;
   const v = (id, d) => LAB.get(id) ?? d;
@@ -26,7 +28,7 @@
   // KIT.wizard(scene, { x, z }) -> a wizard: call W.update(dt, input, camYaw) each frame; W.act() and W.hop() for the buttons
   KIT.wizard = (scene, at = {}) => {
     const W = { root: new T.Group(), body: new T.Group(), pos: new T.Vector3(at.x || 0, 0, at.z || 0), vel: new T.Vector3(), y: 0, vy: 0, yaw: at.yaw || 0,
-      grounded: true, squash: 0, lean: 0, model: null, mixer: null, acts: {}, animT: 0, throwT: 0, radius: 0.45, ready: null };
+      grounded: true, squash: 0, lean: 0, want: at.yaw || 0, yawS: new KIT.Spring(1, [at.yaw || 0]), hangs: [], model: null, mixer: null, acts: {}, animT: 0, throwT: 0, radius: 0.45, ready: null };
     W.root.add(W.body); scene.add(W.root); all.push(W);
     W.ready = Promise.all([loaderReady, file]).then(([, buf]) => new Promise((ok, no) => loader.parse(buf.slice(0), '', (g) => {
       g.scene.traverse(o => { if (o.isMesh) o.userData.matName = o.material.name; });
@@ -36,6 +38,8 @@
       for (const c of g.animations) W.acts[c.name] = W.mixer.clipAction(c);
       W.acts.Idle.play(); W.acts.Run.play(); W.acts.Run.setEffectiveWeight(0);
       const th = W.acts.Throw; th.setLoop(T.LoopOnce, 1); th.clampWhenFinished = false;
+      // the pieces that hang: each dangle_ bone (length from its vertices is unknown here, so a set length) and the hood tip
+      g.scene.traverse(o => { if (o.isBone && (o.name.startsWith('dangle_') || o.name === 'hood_tip')) W.hangs.push({ bone: o, hood: o.name === 'hood_tip', len: o.name === 'hood_tip' ? 0.3 : 0.12, s: null }); });
       KIT.refreshHulls(); ok(W);
     }, no)));
     W.act = () => { const th = W.acts.Throw; if (!th) return; th.reset(); th.setEffectiveWeight(1); th.time = 0.22; th.play(); W.throwT = 0.55; W.squash = -0.25; };
@@ -50,7 +54,11 @@
       W.vel.x += (tx - W.vel.x) * k; W.vel.z += (tz - W.vel.z) * k;
       W.pos.x += W.vel.x * dt; W.pos.z += W.vel.z * dt;
       const sp = Math.hypot(W.vel.x, W.vel.z);
-      if (mag > 0.1) { const want = Math.atan2(ix, iz); let d = want - W.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); W.yaw += d * (1 - Math.exp(-snapK * 1.4 * dt)); W.turn = d; } else W.turn = 0;
+      // turning: a spring chases the stick's direction (unwrapped, so it never spins the long way round)
+      if (mag > 0.1) W.want = Math.atan2(ix, iz);
+      const tw = W.yawS.y[0] + Math.atan2(Math.sin(W.want - W.yawS.y[0]), Math.cos(W.want - W.yawS.y[0]));
+      const [sF, sZ, sR] = KIT.spring('turn'); W.yaw = W.yawS.step(dt, [tw], sF, sZ, sR)[0];
+      W.turn = mag > 0.1 ? Math.atan2(Math.sin(tw - W.yaw), Math.cos(tw - W.yaw)) : 0;
       if (was < 0.5 && sp > 1.2) W.squash = Math.max(W.squash, 0.12 * v('wizard.bounce', 1));   // a little stretch setting off
       // hop
       if (!W.grounded) { W.vy -= 20 * dt; W.y += W.vy * dt; if (W.y <= 0) { W.y = 0; W.grounded = true; W.squash = -0.35 * v('wizard.bounce', 1); W.vy = 0; } }
@@ -72,13 +80,38 @@
       W.animT += dt;
       if (!step) { W.mixer.update(W.animT); W.animT = 0; }
       else if (W.animT >= step) { const n = Math.floor(W.animT / step) * step; W.mixer.update(n); W.animT -= n; }
+      hang(W, dt);
     };
     return W;
   };
+  // the hanging pieces: where the animation puts each tip (in the world), chased by a spring; the bone then turns to
+  // point at the spring's tip, at most Swing limit away from the animation's direction
+  const P = new T.Vector3(), D = new T.Vector3(), N = new T.Vector3(), Q = new T.Quaternion(), QP = new T.Quaternion(), QB = new T.Quaternion(), S = new T.Vector3();
+  function hang(W, dt) {
+    if (!W.hangs.length) return;
+    W.root.updateMatrixWorld(true);
+    const tas = KIT.spring('tassel'), hood = KIT.spring('hood'), lim = (v('wizard.swingMax', 70) * Math.PI) / 180;
+    for (const h of W.hangs) {
+      const b = h.bone; b.updateMatrixWorld(true);
+      b.matrixWorld.decompose(P, QB, S);
+      D.set(0, 1, 0).applyQuaternion(QB).normalize();   // glTF bones point along their own +Y
+      const L = h.len * S.y, tx = P.x + D.x * L, ty = P.y + D.y * L, tz = P.z + D.z * L;
+      if (!h.s) h.s = new KIT.Spring(3, [tx, ty, tz]);
+      const [f, z, r] = h.hood ? hood : tas, y = h.s.step(dt, [tx, ty, tz], f, z, r);
+      N.set(y[0] - P.x, y[1] - P.y, y[2] - P.z); if (N.lengthSq() < 1e-10) continue; N.normalize();
+      const ang = D.angleTo(N);
+      if (ang > lim) N.lerpVectors(D, N, lim / ang).normalize();   // not too far from the pose
+      Q.setFromUnitVectors(D, N);   // the turn, in the world
+      b.parent.getWorldQuaternion(QP);
+      b.quaternion.copy(QP.clone().invert().multiply(Q).multiply(QB));
+      b.updateMatrixWorld(true);
+    }
+  }
   LAB.shelf('wizard', 'Wizard', () => [
     { id: 'robe', label: 'Robe', help: 'Robe colour', min: 0, max: ROBES.length - 1, step: 1, value: 0, fmt: (x) => ROBES[x][0], apply: repaint },
     { id: 'speed', label: 'Speed', help: 'Top walking speed, metres a second', min: 1, max: 10, step: 0.5, value: 4.5 },
-    { id: 'snap', label: 'Snappiness', help: 'Low drifts like ice; high stops and turns at once', min: 2, max: 30, step: 1, value: 10 },
+    { id: 'snap', label: 'Snappiness', help: 'Low drifts like ice; high gets up to speed and stops at once', min: 2, max: 30, step: 1, value: 10 },
+    { id: 'swingMax', label: 'Swing limit', help: 'How far tassels and hood may swing from the pose', min: 10, max: 150, step: 10, value: 70, fmt: (x) => x + '°' },
     { id: 'hop', label: 'Hop', help: 'How high B hops', min: 2, max: 12, step: 0.5, value: 6 },
     { id: 'bounce', label: 'Bounce', help: 'Squash and stretch on landing and setting off', min: 0, max: 3, step: 0.25, value: 1 },
     { id: 'lean', label: 'Lean', help: 'Tips into runs and turns', min: 0, max: 3, step: 0.25, value: 1 }

@@ -46,9 +46,9 @@ window.SKETCH = { study: (def) => studies.push(def), resize };
 
 // ---------------------------------------------------------------- loading: the Lab's shelves, the kit, the studies
 const one = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.appendChild(s); });
-const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/wizard.js'];
+const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js'];
 // the order shelves show in the Knobs tab (Moments is left out: it answers to Void Wizard's fights)
-const SHELF_ORDER = ['stage', 'view', 'wizard', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
+const SHELF_ORDER = ['stage', 'view', 'wizard', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
 let DECK = [], study = null, run = null, lookAt = 0;
 
 async function boot() {
@@ -170,7 +170,7 @@ const stickUp = (e) => { if (e.pointerId !== stick.id) return; stick.id = null; 
 canvas.addEventListener('pointerup', stickUp); canvas.addEventListener('pointercancel', stickUp);
 
 // ---------------------------------------------------------------- the frame
-let last = performance.now(), follow = null, camYaw = 0, shakeAmt = 0;
+let camS = null, last = performance.now(), follow = null, camYaw = 0, shakeAmt = 0;
 const target = new T.Vector3(), lookV = new T.Vector3();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -190,7 +190,11 @@ function frame(now) {
   LAB.frame(dt);
   const d = LAB.get('view.dist'), p = LAB.get('view.pitch') * Math.PI / 180, fov = LAB.get('view.fov');
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  if (follow) { lookV.set(follow.position.x, follow.position.y * 0.5 + 0.8, follow.position.z); target.lerp(lookV, 1 - Math.exp(-6 * dt)); }
+  if (follow) {   // the camera's look point follows on a spring (Springs › Camera)
+    lookV.set(follow.position.x, follow.position.y * 0.5 + 0.8, follow.position.z);
+    if (!camS) camS = new KIT.Spring(3, [lookV.x, lookV.y, lookV.z]);
+    const [f, z, r] = KIT.spring('camera'), y = camS.step(dt, [lookV.x, lookV.y, lookV.z], f, z, r); target.set(y[0], y[1], y[2]);
+  }
   camera.position.set(target.x + Math.sin(camYaw) * Math.cos(p) * d, target.y + Math.sin(p) * d, target.z + Math.cos(camYaw) * Math.cos(p) * d);
   camera.lookAt(target);
   if (shakeAmt > 0.001) { camera.position.x += (Math.random() - 0.5) * shakeAmt; camera.position.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.exp(-10 * dt); }
@@ -221,7 +225,7 @@ ui.innerHTML = `
   </div>
   <div class="chips"></div>
   <div class="hint plate"></div>
-  <div class="acts"><button class="k" data-a="hop">${ICON('up')}Hop</button><button class="k big acc" data-a="act">${ICON('play', '#ff4fd8')}Kick</button></div>
+  <div class="acts"><button class="k" data-a="hop">${ICON('up')}Hop</button><button class="k big acc" data-a="act">${ICON('play', '#ff4fd8')}<span class="nm">Act</span></button></div>
   <div class="stick"><b></b></div>
   <div class="say plate"></div>
   <div class="panel plate" hidden></div>`;
@@ -244,10 +248,12 @@ function drawHud() {
   $('.chips').innerHTML = S.cards.map(id => DECK.find(c => c.id === id)).filter(Boolean)
     .map(c => `<button class="chip plate ${c.set ? '' : 'prompt'}" data-a="tab" data-v="3"><i>${c.set ? 'CARD' : 'PROMPT'}</i>${esc(c.name)}</button>`).join('');
   $('.acts').style.display = usedPad ? 'none' : '';
+  $('.acts [data-a=act] .nm').textContent = study.actName || 'Act';
+  $('.hint .act').textContent = study.actName || 'Act';
 }
 let hintGone = false;
 function hideHint() { if (hintGone) return; hintGone = true; $('.hint').style.opacity = 0; }
-$('.hint').innerHTML = `<b>Walk</b> stick, left half or WASD · <b>Kick</b> A or Space · <b>Hop</b> B or K<br><b>Look</b> L1/R1 or Q/E · <b>Dice</b> Y or R · <b>Snap</b> Select or P · <b>Panel</b> Start or Tab`;
+$('.hint').innerHTML = `<b>Walk</b> stick, left half or WASD · <b class="act">Act</b> A or Space · <b>Hop</b> B or K<br><b>Look</b> L1/R1 or Q/E · <b>Dice</b> Y or R · <b>Snap</b> Select or P · <b>Panel</b> Start or Tab`;
 setTimeout(hideHint, 9000);
 
 // ---------------------------------------------------------------- the panel: Study, Looks, Knobs, Cards, Journal
@@ -350,7 +356,7 @@ function drawPanel() {
     foot = `<button class="k" data-a="reset">${ICON('reset')}Clear tweaks</button>${pager(pg)}`;
   } else if (tab === 2) {
     const sh = shelfList()[shelfAt], t = list[sel];
-    info = t ? `<b>${esc(t.label)}</b><span>${esc(typeof t.help === 'function' ? t.help(LAB.get(t.id)) : t.help || '')}${t.id in LAB.layers.card ? ' · held by a card' : t.id in LAB.layers.tweak ? ' · tweaked (X puts it back)' : t.id in LAB.layers.look ? ' · set by this look' : ''}</span>` : `<b>${esc(sh.name)}</b><span>Nothing here is turned yet.</span>`;
+    info = t ? `${t.graph ? '<canvas class="graph" width="300" height="64"></canvas>' : ''}<b>${esc(t.label)}</b><span>${esc(typeof t.help === 'function' ? t.help(LAB.get(t.id)) : t.help || '')}${t.id in LAB.layers.card ? ' · held by a card' : t.id in LAB.layers.tweak ? ' · tweaked (X puts it back)' : t.id in LAB.layers.look ? ' · set by this look' : ''}</span>` : `<b>${esc(sh.name)}</b><span>Nothing here is turned yet.</span>`;
     bar = `<div class="bar"><button class="k ic" data-a="shelf" data-v="-1" aria-label="Shelf back">${ICON('left')}</button><span class="read">${esc(sh.name)} · ${shelfAt + 1}/${shelfList().length}</span><button class="k ic" data-a="shelf" data-v="1" aria-label="Shelf on">${ICON('right')}</button></div>`;
     const pg = page(list.length);
     body = list.slice(pg.from, pg.to).map((t2, j) => { const i = pg.from + j, v = LAB.get(t2.id), card = t2.id in LAB.layers.card, moved = v !== t2.value;
@@ -381,6 +387,8 @@ function drawPanel() {
       <button class="k ic" data-a="jpage" data-v="-1" ${p ? '' : 'disabled'}>${ICON('left')}</button><span class="read">${p + 1}/${pages}</span><button class="k ic" data-a="jpage" data-v="1" ${p < pages - 1 ? '' : 'disabled'}>${ICON('right')}</button>`;
   }
   el.innerHTML = `${tabs}<div class="info read">${info}</div>${bar}${tab === 4 ? body : `<div class="rows">${body}</div>`}<div class="foot">${foot}</div>`;
+  const gc = el.querySelector('canvas.graph'), gt = tab === 2 && rowsOf()[sel];
+  if (gc && gt && gt.graph) { gc.width = Math.max(120, gc.clientWidth); gt.graph(gc); }
   // fit the rows to the panel: the page never scrolls
   const box = el.querySelector('.rows');
   if (box) { const fit = Math.max(1, Math.floor((box.clientHeight - 8) / 46)); if (fit !== per) { per = fit; drawPanel(); } }

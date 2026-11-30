@@ -11,10 +11,16 @@ The idea: a look comes out of how a thing plays and out of making lots of small 
 - `kit/`: the Sketchbook's own ingredients, written as Lab shelves:
   - `stage.js`: Stage (Resolution, Shading TOON/UNLIT/SOFT, Toon bands, Lights THREE/ONE/NONE, Outline as an inverted hull, Animation steps, Sky) and Camera (Distance, Height, Lens). `KIT.mesh(geometry, colour, opts)` makes a thing these knobs reach; `KIT.adopt(model, colourOf)` hands a loaded model to them.
   - `ink.js`: Ink & palette, a screen stage (`LAB.screen.add`): 2 to 6 colours from a palette by lightness, dither, Sobel ink edges, Boil, Paper.
-  - `wizard.js`: `KIT.wizard(scene)`, the rigged `void-wizard/models/void_wizard.glb` (Idle, Run, Throw) as a walking character, with Robe, Speed, Snappiness, Hop, Bounce and Lean knobs. Its tassels only follow the animation here (the Lab's pendulums aren't brought over yet).
+  - `spring.js`: Springs, second-order motion from t3ssel8r's "Giving Personality to Procedural Animations using Math". `new KIT.Spring(n, start).step(dt, target, f, z, r)` for any n numbers; three knobs per group: speed (f, Hz), settle (z, damping) and kick (r, response; below 0 winds up the wrong way first). Groups: Tassels, Hood, Turning, Camera, Plants (`KIT.spring('tassel')` gives `[f, z, r]`). Picking one of its knobs in the Knobs tab draws its step response (a toy's `graph(canvas)`).
+  - `wizard.js`: `KIT.wizard(scene)`, the rigged `void-wizard/models/void_wizard.glb` (Idle, Run, Throw) as a walking character, with Robe, Speed, Snappiness, Swing limit, Hop, Bounce and Lean knobs. It turns on a spring (Turning), and its hanging pieces (every `dangle_` bone and the hood tip) chase their animated tips through the world on springs (Tassels, Hood), at most Swing limit from the pose. The camera's look point follows on a spring too (Camera).
 - `studies/<id>.js`, listed in `studies.json`: one file per study.
 - `cards.json`: the constraint cards.
 - `journal.js`: the journal, in IndexedDB on the phone (database `hedron-sketchbook`). Settings kept in `localStorage` `ha.sketch`.
+
+## Studies
+
+- **Look swap** (`look-swap.js`): a courtyard and a ball to kick, in four looks (Toon + bloom, PS1 wobble, Grainy lens, 2-colour ink).
+- **Spring wizard** (`spring-wizard.js`): a meadow of plants that lean away and spring back; A dashes. Its four looks are feels: Settled, Floaty, Snappy, Wind-up (kick below 0).
 
 ## A study
 
@@ -22,7 +28,7 @@ One character, one small space, one interaction, one idea. It only counts when i
 
 ```js
 SKETCH.study({
-  id: 'look-swap', name: 'Look swap', idea: 'One line: the idea this study is about',
+  id: 'look-swap', name: 'Look swap', actName: 'Kick', idea: 'One line: the idea this study is about',
   looks: [{ name: 'Toon + bloom', how: 'What makes this look, in plain words', recipe: { 'stage.bands': 3, 'glow.bloom': 1.2 } }],
   build(kit) {   // kit: { THREE, scene, follow(object), shake(amount) }
     const W = KIT.wizard(kit.scene); kit.follow(W.root);
