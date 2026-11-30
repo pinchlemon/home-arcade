@@ -18,7 +18,7 @@ LAB.shelf('controls', 'Controls', (game) => {
     ['throw', 'CATCH / THROW'], ['change', 'CHANGE PLAYER'], ['cancel', 'CANCEL THROW'],
     ['lock', 'LOCK ON'], ['higher', 'THROW HIGHER'], ['lower', 'THROW LOWER'],
     ['pass3', 'PASS △ (TETRA)'], ['pass2', 'PASS □ (CUBE)'], ['pass0', 'PASS ✕ (OCTA)'], ['pass1', 'PASS ○ (ICOSA)'], ['shoot', 'SHOOT'],
-    ['ability', 'ABILITY (TAP / HOLD)'], ['pentacle', 'PENTACLE'], ['power', 'POWER UP SWORD'], ['swing', 'SWING SWORD'],
+    ['ability', 'SMALL ABILITY'], ['abilityBig', 'BIG ABILITY'], ['pentacle', 'PENTACLE'], ['power', 'POWER UP SWORD'], ['swing', 'SWING SWORD'],
     ['camReset', 'RESET CAMERA']
   ];
   const JOB = (v) => JOBS[Math.max(0, Math.min(JOBS.length - 1, Math.round(v || 0)))][0];
@@ -33,7 +33,7 @@ LAB.shelf('controls', 'Controls', (game) => {
     const jump = !sports || g('ball.jump'), lock = !!g('ball.lock'), arcBy = !!g('ball.arcBy');
     const W = ctx === 'w';
     // (without the Solid, the specials don't apply)
-    const l1 = () => { const p = []; if (!W) return sports ? 'nothing' : 'tackle'; if (swords) p.push('power up sword'); else if (abil) p.push('ability'); if (match) p.push('pentacle (dodeca)'); if (sports && W && !arcBy && !swords) p.push('throw higher'); if (!sports) p.push('tackle'); return p.join(' · ') || 'nothing'; };
+    const l1 = () => { const p = []; if (!W) return sports ? 'nothing' : 'tackle'; if (swords) p.push('power up sword'); else if (abil) p.push(g('abilities.bigOn') === 1 ? 'ability (tap / hold)' : 'small ability'); if (match) p.push('pentacle (dodeca)'); if (sports && W && !arcBy && !swords) p.push('throw higher'); if (!sports) p.push('tackle'); return p.join(' · ') || 'nothing'; };
     const r1 = () => { if (W && swords) return 'swing sword'; if (W && madden) return 'shoot'; if (lock) return 'lock on'; if (sports) return W && !arcBy ? 'throw lower' : 'nothing'; return 'run'; };
     switch (b) {
       case 0: return W && madden ? 'pass ✕ (octa)' : jump ? 'jump' : W ? 'cancel throw' : 'nothing';
@@ -42,7 +42,7 @@ LAB.shelf('controls', 'Controls', (game) => {
       case 3: return W && madden ? 'pass △ (tetra)' : 'change player';
       case 4: return l1();
       case 5: return r1();
-      case 6: return sports ? 'tackle' : 'dive / crouch';
+      case 6: return W && abil && !swords && !g('abilities.bigOn') ? 'big ability' : sports ? 'tackle' : 'dive / crouch';
       case 7: return sports ? 'run' : W ? 'throw' : 'catch';
       case 10: return 'run';
       case 11: return 'reset camera';
