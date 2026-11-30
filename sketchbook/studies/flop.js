@@ -15,7 +15,7 @@ SKETCH.study({
     { name: 'Moon', how: 'A third of the weight: slow arcs, long jumps, falls that take forever. Black sky, one hard light.',
       recipe: { 'stage.sky': 3, 'stage.lights': 1, 'flop.weight': 0.35, 'flop.jump': 4, 'flop.stepRate': 1.4, 'flop.speed': 1.8, 'flop.getUp': 2.5, 'view.dist': 7 } },
     { name: 'Wind-up toys', how: 'Full muscle and balance, short quick steps, no clumsiness, held on twos and cut to three riso colours: tin toys.',
-      recipe: { 'stage.outline': 0.025, 'stage.sky': 2, 'stage.twos': 12, 'flop.muscle': 1, 'flop.balance': 1, 'flop.stride': 0.22, 'flop.stepRate': 4.5, 'flop.clumsy': 0, 'flop.hat': 0.8,
+      recipe: { 'stage.outline': 0.025, 'stage.sky': 2, 'stage.twos': 12, 'flop.muscle': 1, 'flop.balance': 1, 'flop.stepRate': 4.5, 'flop.clumsy': 0, 'flop.hat': 0.8,
         'ink.n': 3, 'ink.pal': 1, 'ink.paper': 0.4, 'view.dist': 6.5 } }
   ],
   build(kit) {
@@ -62,8 +62,7 @@ SKETCH.study({
           if (yd < 1.4 && yd > 0.4 && Math.random() < dt * 0.35) { o.heading = Math.atan2(yx, yz); o.dive(); }
         }
         KIT.flopStep(dt, live, world);
-        KIT.flopDraw(live);
-        for (const B of balls) B.m.position.copy(B.p);
+        KIT.flopDraw(live, balls);
       },
       act() { you.dive(); kit.shake(0.06); },
       hop() { you.jump(); }

@@ -29,11 +29,15 @@
   KIT.flop = (scene, at = {}) => {
     const s = v('flop.size', 1), h0 = at.yaw || 0;
     const F = { root: new T.Vector3(at.x || 0, 0, at.z || 0), rv: new T.Vector3(), heading: h0, phase: 0, downT: 0, rise: 1, input: { x: 0, z: 0 }, hit: 0, colour: at.colour ?? 0,
-      p: [], q: [], r: [], len: [], hat: [], hatQ: [], parts: {}, target: new T.Object3D(), isFlop: true };
+      p: [], q: [], r: [], len: [], hat: [], hatQ: [], parts: {}, target: new T.Object3D(), isFlop: true, rootPrev: new T.Vector3(), want: new T.Vector3() };
     const f = new T.Vector3(Math.sin(h0), 0, Math.cos(h0)), sd = new T.Vector3(Math.cos(h0), 0, -Math.sin(h0));
     for (const [, x, y, z, r] of PTS) { const w = F.root.clone().addScaledVector(sd, x * s).addScaledVector(Y, y * s).addScaledVector(f, z * s); F.p.push(w); F.q.push(w.clone()); F.r.push(r * s); }
     for (const [a, b] of STICKS) F.len.push(F.p[IX[a]].distanceTo(F.p[IX[b]]));
+    F.pr = F.p.map(x => x.clone()); F.rootPrev.copy(F.root);
+    // each foot: where it stands (planted), and where a swing started
+    F.feet = [IX.lFoot, IX.rFoot].map((i) => ({ i, plant: new T.Vector3(F.p[i].x, 0.11 * s, F.p[i].z), from: new T.Vector3(), sw: false }));
     for (let i = 0; i < 4; i++) { const w = F.p[0].clone(); w.y += 0.18 * s + i * 0.16 * s; F.hat.push(w); F.hatQ.push(w.clone()); }
+    F.hatPr = F.hat.map(x => x.clone());
     // drawing: spheres at the points, tubes between them, a face, eyes and a hat
     const M = KIT.mesh, robe = () => COLOURS[F.colour % COLOURS.length][1];
     F.balls = PTS.map(([n], i) => { const m = M(new T.SphereGeometry(1, 14, 10), robe()); m.scale.setScalar(F.r[i]); scene.add(m); return m; });
@@ -52,17 +56,36 @@
     return F;
   };
 
-  // the pose's target for each point, around the root (with the walk cycle)
-  const targets = (F, out) => {
+  // the pose's target for each point, around the root. Feet: planted where they landed while the other swings
+  // (no skating); a swinging foot arcs from where it lifted to half a stride ahead of its hip.
+  const FW = new T.Vector3(), SD = new T.Vector3(), H = new T.Vector3();
+  const targets = (F, out, dt) => {
     const s = v('flop.size', 1), sp = Math.hypot(F.rv.x, F.rv.z), top = v('flop.speed', 2.5), k = Math.min(1, sp / Math.max(0.5, top));
-    const stride = v('flop.stride', 0.45) * k, ph = F.phase, f = tmp.set(Math.sin(F.heading), 0, Math.cos(F.heading)), sd = tmp2.set(Math.cos(F.heading), 0, -Math.sin(F.heading));
+    // a stride matched to the speed: a planted foot stays down half a cycle while the body passes over it, so it lands
+    // half that distance ahead (Stride scales it: over 1 overreaches, under 1 the feet slide a little)
+    const rate = v('flop.stepRate', 2.2), stride = Math.max(0.12, sp / (2 * rate)) * v('flop.stride', 1) / s, ph = F.phase, f = FW.set(Math.sin(F.heading), 0, Math.cos(F.heading)), sd = SD.set(Math.cos(F.heading), 0, -Math.sin(F.heading));
     const at = (i, x, y, z) => out[i].copy(F.root).addScaledVector(sd, x * s).addScaledVector(Y, y * s).addScaledVector(f, z * s);
-    const sn = Math.sin(ph), lift = 0.22 * k;
+    const sn = Math.sin(ph);
     for (let i = 0; i < PTS.length; i++) at(i, PTS[i][1], PTS[i][2], PTS[i][3]);
-    at(IX.pelvis, 0, 0.68 + 0.03 * Math.abs(Math.sin(ph * 2)) * k, 0);
-    at(IX.chest, 0, 1.08, 0.12 * k); at(IX.head, 0, 1.42, 0.16 * k);
-    at(IX.lFoot, 0.13, 0.11 + Math.max(0, Math.cos(ph)) * lift, stride * sn); at(IX.rFoot, -0.13, 0.11 + Math.max(0, -Math.cos(ph)) * lift, -stride * sn);
-    at(IX.lKnee, 0.13, 0.4, 0.12 + stride * sn * 0.5); at(IX.rKnee, -0.13, 0.4, 0.12 - stride * sn * 0.5);
+    at(IX.pelvis, 0, 0.68 - 0.1 * k + 0.03 * Math.abs(Math.sin(ph * 2)) * k, 0);   // knees bend as it walks, so the legs can reach
+    at(IX.chest, 0, 1.08 - 0.08 * k, 0.12 * k); at(IX.head, 0, 1.42 - 0.08 * k, 0.16 * k);
+    const moving = sp > 0.25 && F.downT <= 0;
+    F.feet.forEach((ft, j) => {
+      const x = j ? -0.13 : 0.13, a = Math.atan2(Math.sin(ph + j * Math.PI), Math.cos(ph + j * Math.PI));   // this foot's own phase, -pi..pi
+      H.copy(F.root).addScaledVector(sd, x * s); H.y = 0.11 * s;   // under its hip
+      const o = out[ft.i];
+      if (moving && Math.abs(a) < Math.PI / 2) {   // swinging (half of each cycle)
+        if (!ft.sw) { ft.sw = true; ft.from.copy(F.p[ft.i]); ft.from.y = 0.11 * s; }
+        const u = (a + Math.PI / 2) / Math.PI, e = u * u * (3 - 2 * u);
+        o.copy(H).addScaledVector(f, stride * 0.5 * s); o.lerpVectors(ft.from, o, e); o.y = 0.11 * s + Math.sin(u * Math.PI) * 0.24 * s * Math.max(0.4, k);
+      } else {
+        if (ft.sw) { ft.sw = false; ft.plant.set(F.p[ft.i].x, 0.11 * s, F.p[ft.i].z); }   // it plants where it actually came down
+        if (!moving) ft.plant.lerp(H, 1 - Math.exp(-5 * dt));   // standing: shuffle back under the hip
+        o.copy(ft.plant);
+      }
+    });
+    // knees between hip and foot, a little forward; hands swing against the feet
+    for (const [kn, ft, x] of [[IX.lKnee, IX.lFoot, 0.13], [IX.rKnee, IX.rFoot, -0.13]]) { out[kn].copy(F.root).addScaledVector(sd, x * s); out[kn].y = 0.68 * s; out[kn].lerp(out[ft], 0.55).addScaledVector(f, 0.12 * s); out[kn].y += 0.06 * s; }
     at(IX.lHand, 0.36, 0.76, 0.06 - stride * sn * 0.7); at(IX.rHand, -0.36, 0.76, 0.06 + stride * sn * 0.7);
   };
   const TGT = PTS.map(() => new T.Vector3());
@@ -73,38 +96,53 @@
   KIT.flopStep = (dt, flops, world = {}) => {
     acc = Math.min(acc + dt, 0.1);
     const g = -18 * v('flop.weight', 1), muscle = v('flop.muscle', 0.6), bal = v('flop.balance', 0.7), stretch = v('flop.stretch', 1), clumsy = v('flop.clumsy', 0.2), top = v('flop.speed', 2.5);
-    // the roots move with the input (once a frame)
+    // once a frame: falling, getting up, clumsiness, and which way the input wants to go
     for (const F of flops) {
       F.downT -= dt; if (F.diving) F.diving -= dt;
       const down = F.downT > 0, pel = F.p[IX.pelvis];
-      if (down) { F.rise = 0; F.root.x += (pel.x - F.root.x) * 0.3; F.root.z += (pel.z - F.root.z) * 0.3; F.rv.multiplyScalar(0.8); }
+      if (down) F.rise = 0;
       else {
+        if (F.rise === 0) for (const ft of F.feet) { ft.plant.set(F.p[ft.i].x, 0.11 * v('flop.size', 1), F.p[ft.i].z); ft.sw = false; }   // standing up where the feet are
         F.rise = Math.min(1, F.rise + dt / 0.6);   // muscles come back over 0.6 s
-        const k = 1 - Math.exp(-6 * dt); F.rv.x += (F.input.x * top - F.rv.x) * k; F.rv.z += (F.input.z * top - F.rv.z) * k;
-        F.root.addScaledVector(F.rv, dt);
-        // a leash: the root can't run off without the body (into a wall, say)
-        const dx = F.root.x - pel.x, dz = F.root.z - pel.z, d = Math.hypot(dx, dz); if (d > 0.6) { F.root.x = pel.x + dx / d * 0.6; F.root.z = pel.z + dz / d * 0.6; }
-        if (Math.hypot(F.input.x, F.input.z) > 0.15) { let a = Math.atan2(F.input.x, F.input.z) - F.heading; a = Math.atan2(Math.sin(a), Math.cos(a)); F.heading += a * (1 - Math.exp(-8 * dt)); }
-        const spd = Math.hypot(F.rv.x, F.rv.z); F.phase += dt * v('flop.stepRate', 2.2) * Math.PI * 2 * Math.min(1.3, spd / Math.max(0.5, top));
         // knocked over: leaning over more than about 60 degrees, or hit hard; not while still getting up
         const hd = F.p[IX.head], lean = (hd.y - pel.y) / (hd.distanceTo(pel) || 1);
         if (F.rise >= 1 && (lean < 0.5 || F.hit > 0.22)) F.downT = v('flop.getUp', 1.4);
         // clumsiness: a little shove now and then
         if (Math.random() < clumsy * dt * 1.5) { const a = Math.random() * 6.28, c = F.q[IX.chest]; c.x -= Math.sin(a) * 0.012 * clumsy; c.z -= Math.cos(a) * 0.012 * clumsy; }
       }
+      F.want.set(F.input.x * top, 0, F.input.z * top);
       F.hit = 0;
     }
+    const move = (F) => {   // the root, its heading and the walk cycle, one fixed step
+      const pel = F.p[IX.pelvis];
+      F.rootPrev.copy(F.root);
+      if (F.downT > 0) { F.root.x += (pel.x - F.root.x) * 0.05; F.root.z += (pel.z - F.root.z) * 0.05; F.rv.multiplyScalar(0.97); return; }
+      const k = 1 - Math.exp(-6 * STEP); F.rv.x += (F.want.x - F.rv.x) * k; F.rv.z += (F.want.z - F.rv.z) * k;
+      F.root.addScaledVector(F.rv, STEP);
+      // a leash: the root can't run off without the body (into a wall, say)
+      const dx = F.root.x - pel.x, dz = F.root.z - pel.z, d = Math.hypot(dx, dz); if (d > 0.6) { F.root.x = pel.x + dx / d * 0.6; F.root.z = pel.z + dz / d * 0.6; }
+      if (F.want.lengthSq() > 0.02) { let a = Math.atan2(F.want.x, F.want.z) - F.heading; a = Math.atan2(Math.sin(a), Math.cos(a)); F.heading += a * (1 - Math.exp(-8 * STEP)); }
+      const spd = Math.hypot(F.rv.x, F.rv.z); F.phase += STEP * v('flop.stepRate', 2.2) * Math.PI * 2 * Math.min(1.3, spd / Math.max(0.5, top));
+    };
     while (acc >= STEP) {
       acc -= STEP;
       for (const F of flops) {
+        move(F);
+        for (let i = 0; i < F.p.length; i++) F.pr[i].copy(F.p[i]);
+        for (let i = 0; i < F.hat.length; i++) F.hatPr[i].copy(F.hat[i]);
         // lying there: almost no muscle; getting up: the muscles come back, helped at first (or weak ones never would)
         const m = F.downT > 0 ? muscle * 0.03 : muscle * F.rise + (1 - F.rise) * 0.8;
-        targets(F, TGT);
+        targets(F, TGT, STEP);
         for (let i = 0; i < F.p.length; i++) {
           const p = F.p[i], q = F.q[i], vx = (p.x - q.x) * 0.995, vy = (p.y - q.y) * 0.995, vz = (p.z - q.z) * 0.995;
           q.copy(p); p.x += vx; p.y += vy + g * STEP * STEP; p.z += vz;
-          const [k, b] = PULL[PTS[i][0]], kk = 1 - Math.exp(-k * m * (b ? bal : 1) * STEP);
-          p.lerp(TGT[i], kk);
+          const nm = PTS[i][0], [k, b] = PULL[nm], swing = (nm === 'lFoot' && F.feet[0].sw) || (nm === 'rFoot' && F.feet[1].sw);
+          p.lerp(TGT[i], 1 - Math.exp(-k * (swing ? 2.5 : 1) * m * (b ? bal : 1) * STEP));
+        }
+        // a planted foot on the ground holds where it is (shoes that grip), as long as there are muscles to stand on
+        if (F.downT <= 0) for (const ft of F.feet) {
+          const p = F.p[ft.i], q = F.q[ft.i];
+          if (!ft.sw && p.y < F.r[ft.i] + 0.03) { const g = 0.6 * F.rise; p.x += (ft.plant.x - p.x) * g; p.z += (ft.plant.z - p.z) * g; q.x += (p.x - q.x) * g; q.z += (p.z - q.z) * g; }
         }
         // the hat: a chain standing up from the head, on its own stiffness
         const hs = v('flop.hat', 0.3), s = v('flop.size', 1), up = tmp.subVectors(F.p[IX.head], F.p[IX.chest]).normalize();
@@ -129,8 +167,9 @@
           const d = tmp.subVectors(B.p, F.p[i]), L = d.length(), m = B.r + F.r[i]; if (L < m && L > 1e-6) { const k = (m - L) / L; B.p.addScaledVector(d, k * 0.7); F.p[i].addScaledVector(d, -k * 0.3); }
         }
       }
-      for (const B of world.balls || []) { const vx = (B.p.x - B.q.x) * 0.998, vy = B.p.y - B.q.y, vz = (B.p.z - B.q.z) * 0.998; B.q.copy(B.p); B.p.x += vx; B.p.y += vy + g * 0.6 * STEP * STEP; B.p.z += vz; collide(B.p, B.q, B.r, world, 0.02, 0.7); }
+      for (const B of world.balls || []) { (B.pr = B.pr || B.p.clone()).copy(B.p); const vx = (B.p.x - B.q.x) * 0.998, vy = B.p.y - B.q.y, vz = (B.p.z - B.q.z) * 0.998; B.q.copy(B.p); B.p.x += vx; B.p.y += vy + g * 0.6 * STEP * STEP; B.p.z += vz; collide(B.p, B.q, B.r, world, 0.02, 0.7); }
     }
+    KIT.flopAlpha = acc / STEP;   // how far between the last two steps this frame is drawn
   };
   function bump(A, B) {
     if (Math.abs(A.p[IX.pelvis].x - B.p[IX.pelvis].x) > 2 || Math.abs(A.p[IX.pelvis].z - B.p[IX.pelvis].z) > 2) return;
@@ -152,23 +191,33 @@
       if (d < r && d > 1e-6) { const k = (r - d) / d; p.x += dx * k; p.y += dy * k; p.z += dz * k; if (dy > 0) { q.x += (p.x - q.x) * fr; q.z += (p.z - q.z) * fr; } }
     }
   }
-  // drawing, once a frame
-  KIT.flopDraw = (flops) => {
+  // drawing, once a frame, between the last two physics steps (so motion is even at any frame rate)
+  const DP = PTS.map(() => new T.Vector3()), DH = [0, 1, 2, 3].map(() => new T.Vector3()), UP = new T.Vector3(), FWD = new T.Vector3(), SIDE = new T.Vector3();
+  KIT.flopDraw = (flops, balls) => {
+    const al = Math.min(1, KIT.flopAlpha ?? 1), sz = v('flop.size', 1);
+    for (const B of balls || []) if (B.pr) B.m.position.lerpVectors(B.pr, B.p, al);
     for (const F of flops) {
       const col = COLOURS[F.colour % COLOURS.length][1];
-      F.balls.forEach((m, i) => { m.position.copy(F.p[i]); m.scale.setScalar(F.r[i]); });
-      DRAW.forEach(([a, b, r], i) => place(F.tubes[i], F.p[IX[a]], F.p[IX[b]], r * v('flop.size', 1)));
-      for (let i = 0; i < 3; i++) place(F.hatM[i], F.hat[i], F.hat[i + 1], 1);
-      F.hatM.forEach((m, i) => { m.scale.x = m.scale.z = v('flop.size', 1); });
-      const head = F.p[IX.head], up = tmp.subVectors(head, F.p[IX.chest]).normalize();
-      F.brim.position.copy(F.hat[0]); F.brim.quaternion.setFromUnitVectors(Y, up); F.brim.scale.setScalar(v('flop.size', 1));
-      // the face looks the way the body faces: forward from the hips' sideways line, kept level-ish
-      const side = tmp2.subVectors(F.p[IX.lKnee], F.p[IX.rKnee]); side.addScaledVector(up, -side.dot(up)).normalize();
-      const fwd = new T.Vector3().crossVectors(side, up).normalize(), r = F.r[IX.head];
-      F.face.position.copy(head); F.face.quaternion.setFromUnitVectors(Y, fwd); F.face.scale.setScalar(r * 1.02);
-      F.eyes.forEach((e, k) => { e.position.copy(head).addScaledVector(fwd, r * 0.95).addScaledVector(side, (k ? 1 : -1) * r * 0.35).addScaledVector(up, r * 0.1); e.scale.setScalar(r * 0.14); });
+      for (let i = 0; i < DP.length; i++) DP[i].lerpVectors(F.pr[i], F.p[i], al);
+      for (let i = 0; i < 4; i++) DH[i].lerpVectors(F.hatPr[i], F.hat[i], al);
+      F.balls.forEach((m, i) => { m.position.copy(DP[i]); m.scale.setScalar(F.r[i]); });
+      DRAW.forEach(([a, b, r], i) => place(F.tubes[i], DP[IX[a]], DP[IX[b]], r * sz));
+      for (let i = 0; i < 3; i++) place(F.hatM[i], DH[i], DH[i + 1], 1);
+      F.hatM.forEach((m) => { m.scale.x = m.scale.z = sz; });
+      const head = DP[IX.head]; UP.subVectors(head, DP[IX.chest]).normalize();
+      F.brim.position.copy(DH[0]); F.brim.quaternion.setFromUnitVectors(Y, UP); F.brim.scale.setScalar(sz);
+      // the face looks where it walks (its heading), tipped with the body; lying down, along the body instead
+      FWD.set(Math.sin(F.heading), 0, Math.cos(F.heading));
+      if (F.downT > 0) FWD.subVectors(DP[IX.chest], DP[IX.pelvis]).add(FWD.set(Math.sin(F.heading), 0, Math.cos(F.heading)).multiplyScalar(0.3));
+      FWD.addScaledVector(UP, -FWD.dot(UP)); if (FWD.lengthSq() < 1e-6) FWD.set(0, 0, 1); FWD.normalize();
+      if (!F.fwdS) F.fwdS = FWD.clone(); F.fwdS.lerp(FWD, 0.25).normalize();   // and turns smoothly
+      SIDE.crossVectors(UP, F.fwdS).normalize();
+      const r = F.r[IX.head];
+      F.face.position.copy(head); F.face.quaternion.setFromUnitVectors(Y, F.fwdS); F.face.scale.setScalar(r * 1.02);
+      F.eyes.forEach((e, k) => { e.position.copy(head).addScaledVector(F.fwdS, r * 0.95).addScaledVector(SIDE, (k ? 1 : -1) * r * 0.35).addScaledVector(UP, r * 0.1); e.scale.setScalar(r * 0.14); });
       for (const m of [...F.balls, ...F.tubes, ...F.hatM, F.brim]) if (m.userData.col.getHex() !== col) { m.userData.col.setHex(col); F.dirty = true; }
-      F.target.position.copy(F.p[IX.pelvis]);
+      // the camera follows the root (where it means to be), at the body's height: no shake from every wobble
+      F.target.position.lerpVectors(F.rootPrev, F.root, al); F.target.position.y = DP[IX.pelvis].y;
     }
     if (flops.some(F => F.dirty)) { flops.forEach(F => { F.dirty = false; }); KIT.restyle(); }
   };
@@ -179,7 +228,7 @@
     { id: 'stretch', label: 'Stretch', help: 'Below 1 the limbs are rubbery and stretch', min: 0.1, max: 1, step: 0.05, value: 1 },
     { id: 'weight', label: 'Weight', help: 'Gravity: low floats like the moon', min: 0.2, max: 2, step: 0.05, value: 1 },
     { id: 'speed', label: 'Speed', help: 'Metres a second', min: 0.5, max: 6, step: 0.25, value: 2.5 },
-    { id: 'stride', label: 'Stride', help: 'How far the feet swing', min: 0.1, max: 1, step: 0.05, value: 0.45 },
+    { id: 'stride', label: 'Stride', help: '1 matches the steps to the speed; under 1 the feet shuffle and slide, over 1 they overreach', min: 0.3, max: 2, step: 0.05, value: 1 },
     { id: 'stepRate', label: 'Step rate', help: 'Steps a second at full speed', min: 0.5, max: 5, step: 0.1, value: 2.2 },
     { id: 'jump', label: 'Jump', help: 'How hard B jumps', min: 1, max: 12, step: 0.5, value: 5.5 },
     { id: 'clumsy', label: 'Clumsy', help: 'Little random shoves', min: 0, max: 1, step: 0.05, value: 0.2 },
