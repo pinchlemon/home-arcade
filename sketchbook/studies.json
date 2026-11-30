@@ -3,6 +3,7 @@
   "studies": [
     { "id": "look-swap", "file": "look-swap.js" },
     { "id": "spring-wizard", "file": "spring-wizard.js" },
-    { "id": "chain-creature", "file": "chain-creature.js" }
+    { "id": "chain-creature", "file": "chain-creature.js" },
+    { "id": "spider-walk", "file": "spider-walk.js" }
   ]
 }

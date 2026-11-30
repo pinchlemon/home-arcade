@@ -46,9 +46,9 @@ window.SKETCH = { study: (def) => studies.push(def), resize };
 
 // ---------------------------------------------------------------- loading: the Lab's shelves, the kit, the studies
 const one = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.appendChild(s); });
-const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js', 'kit/creature.js'];
+const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js', 'kit/legs.js', 'kit/creature.js', 'kit/spider.js'];
 // the order shelves show in the Knobs tab (Moments is left out: it answers to Void Wizard's fights)
-const SHELF_ORDER = ['stage', 'view', 'wizard', 'creature', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
+const SHELF_ORDER = ['stage', 'view', 'wizard', 'creature', 'spider', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
 let DECK = [], study = null, run = null, lookAt = 0;
 
 async function boot() {
