@@ -92,6 +92,8 @@ body{background:transparent}
 .safe-probe{position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top);visibility:hidden;pointer-events:none}
 
 /* shorter phones: tighten the spacing so the tab bar always fits */
+/* three buttons beside the shape (Settings > Controller): shorter, so they fit */
+.emblem-info .actions:has(>.btn:nth-child(3)){gap:5px;margin-top:4px}.emblem-info .actions:has(>.btn:nth-child(3))>.btn{height:36px}
 @media (max-height:820px){.screen-tabs{gap:14px}.emblem{height:208px}.emblem-info{padding:10px 0}.emblem-info .actions{gap:6px;margin-top:4px}.emblem-info .btn{height:42px}}
 @media (max-height:720px){.emblem{height:198px}.emblem .well-lg{transform:scale(.9)}.setrow{height:56px}}
 
