@@ -1,0 +1,1 @@
+These skills are the Blender skill pack from https://github.com/arjun988/blender-skills (MIT, see LICENSE-blender-skills), copied unchanged. They guide Blender work done through the Blender MCP (modeling, rigging, animation, export). Start with `blender-director`. The pack's own setup notes (BlenderMCP addon, `.mcp.json`) are in its repository.
