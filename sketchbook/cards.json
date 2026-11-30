@@ -1,0 +1,23 @@
+{
+  "about": "Constraint cards. A card with 'set' is enforced: those knobs are locked to its values while it's in play. A card without 'set' is a prompt: a challenge for you, shown on screen.",
+  "cards": [
+    { "id": "three-colours", "name": "3 colours only", "hint": "Everything in three colours of one palette", "set": { "ink.n": 3 } },
+    { "id": "two-colours", "name": "2 colours", "hint": "Paper and ink, nothing else", "set": { "ink.n": 2 } },
+    { "id": "240p", "name": "240p", "hint": "240 lines, blown up", "set": { "stage.res": 3 } },
+    { "id": "120p", "name": "120p", "hint": "Chunky: 120 lines", "set": { "stage.res": 5 } },
+    { "id": "one-light", "name": "One light", "hint": "A single key light, no fill or sky", "set": { "stage.lights": 1 } },
+    { "id": "no-textures", "name": "No textures", "hint": "Flat colour only: no shading, no grain, no paper", "set": { "stage.shade": 1, "screen.grain": 0, "ink.paper": 0, "print.dots": 0 } },
+    { "id": "wobbles", "name": "Everything wobbles", "hint": "Corners shimmer and lines boil", "set": { "ps1.wobble": 1.2, "ink.boil": 1, "ink.edge": 1 } },
+    { "id": "on-twos", "name": "On twos", "hint": "Animation held for 1/12 s, like hand-drawn", "set": { "stage.twos": 12 } },
+    { "id": "black-white", "name": "Black and white", "hint": "No colour at all", "set": { "tone.sat": -1 } },
+    { "id": "fog", "name": "Thick fog", "hint": "Far things vanish into black", "set": { "ps1.fog": 0.9 } },
+    { "id": "thick-lines", "name": "Thick lines", "hint": "A fat black outline on everything", "set": { "stage.outline": 0.06 } },
+    { "id": "tiny-world", "name": "Tiny world", "hint": "Long lens and tilt-shift: a model on a table", "set": { "view.fov": 16, "view.dist": 26, "view.pitch": 50, "glow.tilt": 2 } },
+    { "id": "silly-walk", "name": "Silly walk", "hint": "Prompt: make the walk ridiculous. Snappiness, Bounce and Lean are a start" },
+    { "id": "heavy", "name": "Make it feel heavy", "hint": "Prompt: slow to start, slow to stop, a thud on landing" },
+    { "id": "odd-camera", "name": "A camera you'd never use", "hint": "Prompt: put the camera somewhere wrong, then make it work" },
+    { "id": "painting", "name": "Steal from a painting", "hint": "Prompt: pick a painting you like and match its colours" },
+    { "id": "night", "name": "Night time", "hint": "Prompt: only the lanterns light the yard" },
+    { "id": "one-colour-pop", "name": "One colour pops", "hint": "Prompt: everything grey except one thing" }
+  ]
+}

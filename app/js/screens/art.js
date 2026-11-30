@@ -104,8 +104,23 @@ function state(app) {
 function setFolder(app, fi) { const F = state(app).F; const f = F.list[(fi + F.list.length) % F.list.length]; app.ui.artFolder = f.id; app.ui.artSel = f.items[0] && f.items[0].id; app.saveUI(); app.render(); }
 function setSel(app, i) { const s = state(app); const it = s.f.items[Math.max(0, Math.min(s.f.items.length - 1, i))]; if (it) { app.ui.artSel = it.id; app.saveUI(); app.render(); } }
 
+// the Sketchbook (sketchbook/): the style sandbox, apart from the games. Opened from every Art page; X on the controller.
+export function openSketchbook() {
+  try { sessionStorage.setItem('ha.return', 'app/'); sessionStorage.setItem('ha.pad', [...(navigator.getGamepads ? navigator.getGamepads() : [])].some(x => x && x.connected) ? '1' : '0'); } catch (e) {}
+  location.href = '../sketchbook/';
+}
+const withSketch = (r) => {
+  const b = plateBtn('books', 'Sketchbook', A(openSketchbook));
+  const m = /<div class="actions">[\s\S]*<\/div>\s*$/.test(r.right);   // after the page's own buttons
+  r.right = m ? r.right.replace(/<\/div>\s*$/, b + '</div>') : r.right + `<div class="actions">${b}</div>`;
+  return r;
+};
+
 export default {
-  render(app) {
+  render(app) { return withSketch(renderArt(app)); },
+  pad(app, input) { if (input.pressed('x')) { openSketchbook(); return; } padArt(app, input); }
+};
+const renderArt = (app) => {
     const s = state(app);
     if (s.off) return notReady(app, s.g, 'sprites', 'Art');
     if (!s.F) return { right: `<span class="cap acc">Art</span><span class="title clamp2">${esc(s.g.name)}</span><span class="sub">Loading…</span>`, body: `<div class="group">${emptyRow('sprites', 'Loading art…')}</div>` };
@@ -139,16 +154,15 @@ export default {
       ${rowHtml || emptyRow('folder', 'This folder is empty.')}
     </div>`;
     return { right, body };
-  },
-  pad(app, input) {
+};
+function padArt(app, input) {
     const s = state(app); if (!s || s.off || !s.F) return;
     if (input.pressed('down')) setSel(app, s.si + 1);
     else if (input.pressed('up')) setSel(app, s.si - 1);
     else if (input.pressed('right')) setFolder(app, s.fi + 1);
     else if (input.pressed('left')) setFolder(app, s.fi - 1);
     else if (input.pressed('a') && s.it) (s.it.kind === 'player' ? drawPlayer(app, s.g, s.F) : s.it.kind === 'tile' ? drawTile(app, s.g, s.it, s.F) : openViewer(app, s.g, s.it, s.F));
-  }
-};
+}
 
 // ---------------------------------------------------------------- the viewer: big, crisp pixels; sheets animate
 function openViewer(app, g, it, F) {
