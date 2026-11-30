@@ -58,7 +58,7 @@ feature('lab', ({ game, on }) => {
     ['rules', 'Rules', [1, 2, 3, 4].map(n => ['Rule ' + n, `rules.when${n} rules.then${n} rules.for${n}`])],
     ['camera', 'Camera', [['Camera', 'camera.height camera.zoom camera.fov camera.lean camera.tilt camera.spin'],
       ['Right stick', 'camera.stick camera.stickY camera.invertX camera.invertY camera.lowClose camera.stickSpeed']]],
-    ['screen', 'On screen', [['Words', 'hud.text hud.badge'], ['Health bars', 'hud.bars match.bar'], ['Guides', 'madden.icons hud.youRing']]],
+    ['screen', 'On screen', [['Words', 'hud.text hud.badge'], ['Health bars', 'hud.bars match.bar'], ['Guides', 'madden.icons hud.youRing'], ['Aura meter', 'hud.aura hud.auraEl hud.auraSize hud.auraPos hud.auraSound']]],
     ['feel', 'Feel & time', [['Time', 'time.speed time.wobble time.freeze'], ['Shake', 'feel.strength feel.style feel.length'], ['Hits', 'feel.freeze feel.punch'],
       ['Final blow', 'feel.slow feel.slowLen'], ['Wizards', 'feel.squash']]],
     ['moments', 'Moments', [['Impact frames', 'moments.impact moments.impactLook moments.impactLen moments.impactMin'], ['Transitions', 'moments.transition moments.transLen moments.onDown']]],
