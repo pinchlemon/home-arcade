@@ -5,13 +5,14 @@
 // its WebGL layers) when it's switched off.
 // Hidden things come back as soon as the switch goes back on. Use the start mix (Saved shelf) to keep them hidden.
 LAB.shelf('hud', 'Screen', (game) => {
+  const T = game.THREE;
   const css = document.createElement('style');
   css.textContent = 'body.lab-notext .hud{display:none!important} body.lab-nobadge .solid-name{display:none!important}';
   document.head.appendChild(css);
   const flag = (cls) => (v) => document.body.classList.toggle(cls, !v);
   // ---- the aura meter ----
-  const ELS = ['arcane', 'thunder', 'solar'];
-  let wrap = null, meter = null, loading = false, lastV = -1;
+  const ELS = ['arcane', 'thunder', 'solar', 'solid'];
+  let wrap = null, meter = null, loading = false, lastV = -1, look = null, solidHex = -1;
   const knob = (k, d) => { const v = LAB.get('hud.' + k); return v == null ? d : v; };
   function place() {
     if (!wrap) return;
@@ -21,34 +22,159 @@ LAB.shelf('hud', 'Screen', (game) => {
     wrap.style.bottom = pos === 1 ? '' : (-30 * sz) + 'px';
     wrap.style.transformOrigin = pos === 1 ? '50% 0' : '50% 100%';
   }
+  // SOLID: Arcane's whole set of colours turned round the colour wheel to the Solid's colour
+  const hsl = (r, g, b) => { const c = new T.Color(r, g, b), o = {}; c.getHSL(o); return o; };
+  function turnColour(str, dh) {
+    return str.replace(/#([0-9a-f]{6})\b/gi, (m, h) => { const c = new T.Color('#' + h), o = {}; c.getHSL(o); c.setHSL((o.h + dh + 1) % 1, o.s, o.l); return '#' + c.getHexString(); })
+      .replace(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(,\s*[\d.]+\s*)?\)/g, (m, r, g, b, a) => {
+        const c = new T.Color(r / 255, g / 255, b / 255), o = {}; c.getHSL(o); c.setHSL((o.h + dh + 1) % 1, o.s, o.l);
+        return 'rgba(' + Math.round(c.r * 255) + ', ' + Math.round(c.g * 255) + ', ' + Math.round(c.b * 255) + (a || ', 1') + ')';
+      });
+  }
+  function turnAll(x, dh) {
+    if (typeof x === 'string') return turnColour(x, dh);
+    if (Array.isArray(x)) { if (x.length === 3 && x.every(n => typeof n === 'number')) { const o = hsl(...x), c = new T.Color().setHSL((o.h + dh + 1) % 1, o.s, o.l); return [c.r, c.g, c.b]; } return x.map(v => turnAll(v, dh)); }
+    if (x && typeof x === 'object') { const o = {}; for (const k in x) o[k] = turnAll(x[k], dh); return o; }
+    return x;
+  }
+  const ARC_AURA = { outer: '#6e24f4', mid: '#e84aff', core: '#fff2ff', rim: '#16072c' };   // Arcane's aura, from the meter's own list
+  const ARC_CSS = '--el-pri:#a84dff;--el-sec:#f056ff;--el-deep:#4c129e;--el-hot:#fae8ff;--el-glow:rgba(176,84,255,0.52);--el-glow-soft:rgba(168,72,255,0.24);' +
+    '--el-grad:linear-gradient(100deg,#6e22e8 0%,#a83dff 52%,#e852ff 100%);--el-pill-bg:linear-gradient(180deg,#ecd2ff 0%,#c88eff 100%);--el-pill-fg:#18082e;' +
+    '--el-pill-bg-dark:linear-gradient(180deg,rgba(134,62,224,0.85) 0%,rgba(74,24,148,0.90) 100%);--el-tint:#d8a4ff;';
+  function solidElement() {
+    const R = window.AuraClash; if (!R) return;
+    const c = game.solid.color, o = {}; c.getHSL(o);
+    const dh = o.h - 272 / 360, spec = turnAll(R.ELEMENTS.arcane, dh);
+    spec.id = 'solid'; spec.label = 'Solid'; spec.aura = turnAll(ARC_AURA, dh);
+    R.ELEMENTS.solid = spec;
+    const st = meter && meter.shadowRoot && meter.shadowRoot.getElementById('lab-solid-el');
+    if (st) st.textContent = '.ac-body[data-el="solid"]{' + turnColour(ARC_CSS, dh) + '}';
+    solidHex = c.getHex();
+  }
+  function element() {
+    const R = window.AuraClash; if (!R) return;
+    const e = ELS[knob('auraEl', 0)];
+    if (e === 'solid') solidElement();
+    R.setElement(e);
+  }
+  // how it's drawn: OVERLAY over the screen, or IN GAME: copied into the game's own picture, so every screen effect
+  // (pixels, colours, the curved screen, PS1, PS2, film) works on it too
+  function styleIt() {
+    const st = meter && meter.shadowRoot && meter.shadowRoot.getElementById('lab-aura-style'); if (!st) return;
+    const inGame = knob('auraStyle', 0) === 1;
+    st.textContent = '.meter-chips,.line{display:none!important}' +
+      (inGame ? 'canvas,.pill,.lv{opacity:0!important}' : '') + (knob('auraWords', 1) ? '' : '.sfx-pop{display:none!important}');
+    if (inGame && LAB.screen && !stage.added) { LAB.screen.addPre(stage); stage.added = true; }
+    if (LAB.screen) LAB.screen.sync();
+  }
   function showMeter(on) {
-    if (!on) { if (wrap) { wrap.remove(); wrap = null; meter = null; lastV = -1; } return; }
+    if (!on) { if (wrap) { wrap.remove(); wrap = null; meter = null; lastV = -1; } if (LAB.screen) LAB.screen.sync(); return; }
     if (wrap || loading) return;
     loading = true;
     document.documentElement.dataset.auraTheme = 'dark';                 // read when its runtime starts
-    document.documentElement.dataset.auraElement = ELS[knob('auraEl', 0)];
     import(new URL('../lib/aura-clash/meter.js', location.href).href).then(() => customElements.whenDefined('aura-meter')).then(() => {
       loading = false;
       if (!knob('aura', 0)) return;                                       // switched off while it loaded
       const R = window.AuraClash;
       R.sounds(new URL('../lib/aura-clash/sounds/', location.href).href);
       R.muted = !knob('auraSound', 1);
-      R.setElement(ELS[knob('auraEl', 0)]);
+      R.setMotion(knob('auraMotion', 0) ? 'twos' : 'smooth');
       wrap = document.createElement('div');
       wrap.style.cssText = 'position:fixed;left:50%;width:420px;pointer-events:none;z-index:5';
       meter = document.createElement('aura-meter');
       meter.setAttribute('label', 'Resonance');
       wrap.appendChild(meter); document.body.appendChild(wrap);
-      const st = document.createElement('style');   // just the bar: not its demo buttons and caption
-      st.textContent = '.meter-chips,.line{display:none!important}';
-      (meter.shadowRoot || meter).appendChild(st);
-      place();
+      for (const id of ['lab-aura-style', 'lab-solid-el']) { const st = document.createElement('style'); st.id = id; meter.shadowRoot.appendChild(st); }
+      element(); styleIt(); place();
     }).catch((e) => { loading = false; console.error('aura meter', e); });
   }
   function meterFrame() {
     if (!meter) return;
     const o = game.orb, v = Math.round(Math.max(0, Math.min(5, (o && o.res) || 0)) / 5 * 100);
     if (v !== lastV) { lastV = v; meter.value = v; }
+    if (ELS[knob('auraEl', 0)] === 'solid' && game.solid.color.getHex() !== solidHex) element();   // the Solid changed
+  }
+  // ---- IN GAME: each of the meter's layers, and a bar drawn like its own, copied into the game's picture each frame ----
+  // Its layers are copied as they are (premultiplied: their glow adds light, which a plain copy through a 2D canvas
+  // would turn white), each as a texture on a quad over where it sits on the screen.
+  const stage = { added: false, active: () => !!(meter && knob('aura', 0) && knob('auraStyle', 0) === 1), render: drawIn };
+  let hc = null, hx = null, qs = null, qc = null;
+  const layers = new Map();   // canvas -> { tex, mesh }
+  const FRAG = `uniform sampler2D tMap; uniform vec2 uOrigin, uSize; uniform float uPix, uLev, uBri;
+    void main(){
+      vec2 fc = gl_FragCoord.xy; if (uPix > 1.0) fc = (floor(fc / uPix) + 0.5) * uPix;   // its own pixels
+      vec4 c = texture2D(tMap, clamp((fc - uOrigin) / uSize, 0.0, 1.0));
+      if (uLev >= 2.0) { float n = uLev - 1.0; c.rgb = floor(c.rgb * n + 0.5) / n; c.a = floor(c.a * n + 0.5) / n; }   // its own colour steps
+      c.rgb *= uBri;                    // dimmer, so the screen's bloom doesn't turn it white
+      gl_FragColor = c;
+    }`;
+  function layer(cv) {
+    let L = layers.get(cv); if (L) return L;
+    const tex = new T.CanvasTexture(cv); tex.premultiplyAlpha = true; tex.minFilter = T.LinearFilter; tex.generateMipmaps = false;
+    const mat = new T.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false,
+      uniforms: { tMap: { value: tex }, uRect: { value: new T.Vector4() }, uOrigin: { value: new T.Vector2() }, uSize: { value: new T.Vector2() }, uPix: { value: 1 }, uLev: { value: 0 }, uBri: { value: 1 } },
+      vertexShader: 'uniform vec4 uRect; void main(){ gl_Position = vec4(mix(uRect.xy, uRect.zw, position.xy * 0.5 + 0.5), 0.0, 1.0); }', fragmentShader: FRAG });
+    const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), mat); mesh.frustumCulled = false;
+    if (!qs) { qs = new T.Scene(); qc = new T.Camera(); }
+    qs.add(mesh); L = { tex, mesh, w: cv.width, h: cv.height }; layers.set(cv, L); return L;
+  }
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function drawBar(c, now) {
+    const sr = meter.shadowRoot, pill = sr.querySelector('.pill'), fill = sr.querySelector('.fill'); if (!pill) return;
+    const p = pill.getBoundingClientRect(), f = fill.getBoundingClientRect(), E = window.AuraClash.ELEMENTS[window.AuraClash.element] || window.AuraClash.ELEMENTS.arcane, H = E.hex;
+    const k = p.height / 36, r = p.height / 2;
+    const g0 = c.createLinearGradient(0, p.top, 0, p.bottom); g0.addColorStop(0, '#1a203a'); g0.addColorStop(1, '#0d1122');
+    rr(c, p.left, p.top, p.width, p.height, r); c.fillStyle = g0; c.fill();
+    c.save(); rr(c, p.left, p.top, p.width, p.height, r); c.clip();
+    if (f.width > 0.5) {
+      const g1 = c.createLinearGradient(p.left, 0, p.right, 0); g1.addColorStop(0, H.deep); g1.addColorStop(0.5, H.pri); g1.addColorStop(1, H.sec);
+      c.fillStyle = g1; c.fillRect(f.left, p.top, f.width, p.height);
+      c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(f.left, p.top, f.width, p.height * 0.22);       // the top light
+      const sw = 160 * k, off = ((now * 160 * k) % sw);                                                     // the moving sheen
+      c.fillStyle = 'rgba(255,255,255,0.45)';
+      for (let x = f.left - sw + off; x < f.right; x += sw) { c.beginPath(); c.moveTo(x + sw * 0.4, p.top); c.lineTo(x + sw * 0.52, p.top); c.lineTo(x + sw * 0.44, p.bottom); c.lineTo(x + sw * 0.32, p.bottom); c.fill(); }
+      c.fillStyle = '#17121f'; c.fillRect(f.right - 2.5 * k, p.top, 2.5 * k, p.height);
+    }
+    c.fillStyle = 'rgba(23,18,31,0.6)'; for (const t of [1 / 3, 2 / 3]) c.fillRect(p.left + p.width * t - 1.25 * k, p.top, 2.5 * k, p.height);
+    c.restore();
+    rr(c, p.left, p.top, p.width, p.height, r); c.lineWidth = 3 * k; c.strokeStyle = 'rgba(154,178,236,0.45)'; c.stroke();
+    c.font = 'italic 900 ' + Math.round(13 * k) + 'px ui-sans-serif, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    [1, 2, 3].forEach((n, i) => { c.fillStyle = '#eef0ff'; c.fillText(String(n), p.left + p.width * (i * 2 + 1) / 6, p.top + p.height / 2); });
+  }
+  function drawLv(c) {
+    const lv = meter.shadowRoot.querySelector('.lv'); if (!lv) return;
+    const b = lv.getBoundingClientRect(), cs = getComputedStyle(lv), sc = b.height / (lv.offsetHeight || b.height || 1);
+    const size = parseFloat(cs.fontSize) * sc;
+    c.font = 'italic 900 ' + Math.round(size) + 'px ui-sans-serif, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineWidth = Math.max(2, (parseFloat(cs.webkitTextStrokeWidth) || 4) * sc); c.strokeStyle = '#17121f';
+    c.strokeText(lv.textContent, b.left, b.top + b.height / 2); c.fillStyle = cs.color || '#fff'; c.fillText(lv.textContent, b.left, b.top + b.height / 2);
+  }
+  function drawIn(r, rt) {
+    const sr = meter.shadowRoot, pill = sr.querySelector('.pill'); if (!pill) return;
+    const W = innerWidth, H = innerHeight, sx = rt.width / W, sy = rt.height / H, now = performance.now() / 1000;
+    // the bar and its LV, drawn into a canvas the size of the space around the bar
+    const p = pill.getBoundingClientRect(), lv = sr.querySelector('.lv'), lb = lv ? lv.getBoundingClientRect() : p;
+    const bx0 = Math.floor(Math.min(p.left, lb.left) - 8), by0 = Math.floor(Math.min(p.top, lb.top) - 8), bx1 = Math.ceil(Math.max(p.right, lb.right) + 8), by1 = Math.ceil(Math.max(p.bottom, lb.bottom) + 8);
+    const cw = Math.max(2, Math.round((bx1 - bx0) * sx)), ch = Math.max(2, Math.round((by1 - by0) * sy));
+    if (!hc) { hc = document.createElement('canvas'); hx = hc.getContext('2d'); }
+    if (hc.width !== cw || hc.height !== ch) { hc.width = cw; hc.height = ch; const L = layers.get(hc); if (L) { L.tex.dispose(); qs.remove(L.mesh); layers.delete(hc); } }
+    hx.setTransform(1, 0, 0, 1, 0, 0); hx.clearRect(0, 0, cw, ch);
+    hx.setTransform(sx, 0, 0, sy, -bx0 * sx, -by0 * sy);
+    drawBar(hx, now); drawLv(hx);
+    const list = [...sr.querySelectorAll('canvas')].map(cv => ({ cv, b: cv.getBoundingClientRect(), z: +getComputedStyle(cv).zIndex || 0 })).filter(o => o.b.width > 1 && o.b.height > 1);
+    list.push({ cv: hc, b: { left: bx0, top: by0, right: bx1, bottom: by1, width: bx1 - bx0, height: by1 - by0 }, z: 3.5 });   // over the ground cracks, under the flames
+    const seen = new Set(), pix = knob('auraPix', 1) * Math.max(1, sx), lev = knob('auraLevels', 0), bri = knob('auraBright', 0.75);
+    for (const o of list) {
+      const L = layer(o.cv); seen.add(o.cv);
+      if (L.w !== o.cv.width || L.h !== o.cv.height) { L.tex.dispose(); L.tex = new T.CanvasTexture(o.cv); L.tex.premultiplyAlpha = true; L.tex.minFilter = T.LinearFilter; L.tex.generateMipmaps = false; L.mesh.material.uniforms.tMap.value = L.tex; L.w = o.cv.width; L.h = o.cv.height; }
+      L.tex.needsUpdate = true; L.mesh.visible = true; L.mesh.renderOrder = o.z;
+      const U = L.mesh.material.uniforms, b = o.b;
+      U.uRect.value.set(b.left / W * 2 - 1, 1 - b.bottom / H * 2, b.right / W * 2 - 1, 1 - b.top / H * 2);
+      U.uOrigin.value.set(b.left * sx, (H - b.bottom) * sy); U.uSize.value.set(b.width * sx, b.height * sy);
+      U.uPix.value = pix; U.uLev.value = lev; U.uBri.value = bri;
+    }
+    for (const [cv, L] of layers) if (!seen.has(cv)) L.mesh.visible = false;
+    const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); r.render(qs, qc); r.autoClear = ac;
   }
   return [
     { id: 'text', label: 'Words', help: 'Title, score, buddy mode, controls, tips and the mode link', kind: 'onoff', value: 1, dice: false, apply: flag('lab-notext') },
@@ -58,8 +184,16 @@ LAB.shelf('hud', 'Screen', (game) => {
       frame: () => { if (game.youRing) game.youRing.visible = false; if (game.nextRing) game.nextRing.visible = false; } },
     { id: 'aura', label: 'Aura meter', help: "The Solid's resonance as a power meter: it flares at each third, cracks the ground and throws ribbons at LV.2, and goes full overdrive with lightning at 5 (from Aura Clash UI)", kind: 'onoff', value: 0, dice: false,
       apply: showMeter, frame: meterFrame },
-    { id: 'auraEl', label: 'Aura element', help: 'The aura meter\'s colours: ARCANE purple, THUNDER blue and gold, SOLAR fire', min: 0, max: 2, step: 1, value: 0, dice: false,
-      fmt: (x) => ['ARCANE', 'THUNDER', 'SOLAR'][x], apply: (v) => { if (window.AuraClash) window.AuraClash.setElement(ELS[v]); } },
+    { id: 'auraStyle', label: 'Aura style', help: 'OVERLAY: drawn sharp over the screen. IN GAME: painted into the game\'s own picture, so every screen effect (pixels, colours, the curved screen, PS1, PS2, film) works on it too', min: 0, max: 1, step: 1, value: 1, dice: false,
+      fmt: (x) => ['OVERLAY', 'IN GAME'][x], apply: styleIt },
+    { id: 'auraEl', label: 'Aura element', help: 'The aura meter\'s colours: ARCANE purple, THUNDER blue and gold, SOLAR fire, SOLID in the colour of the Solid you hold', min: 0, max: 3, step: 1, value: 3, dice: false,
+      fmt: (x) => ['ARCANE', 'THUNDER', 'SOLAR', 'SOLID'][x], apply: element },
+    { id: 'auraMotion', label: 'Aura motion', help: 'ON TWOS moves it in steps, like hand-drawn animation', kind: 'onoff', value: 1, dice: false, fmt: (x) => (x ? 'ON TWOS' : 'SMOOTH'),
+      apply: (v) => { if (window.AuraClash) window.AuraClash.setMotion(v ? 'twos' : 'smooth'); } },
+    { id: 'auraPix', label: 'Aura pixels', help: 'Its own big pixels (IN GAME style), on top of any the screen has', min: 1, max: 8, step: 1, value: 2, dice: false, fmt: (x) => (x < 2 ? 'OFF' : String(x)) },
+    { id: 'auraLevels', label: 'Aura colours', help: 'Its own few colours with hard edges, like an old console (IN GAME style)', min: 0, max: 8, step: 1, value: 5, dice: false, fmt: (x) => (x < 2 ? 'OFF' : String(x)) },
+    { id: 'auraBright', label: 'Aura brightness', help: 'How bright it is painted into the picture (IN GAME style): lower keeps the screen\'s bloom from turning it white', min: 0.2, max: 1.5, step: 0.05, value: 0.75, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'auraWords', label: 'Aura words', help: 'The big Japanese sound words it shouts (they stay sharp over the screen)', kind: 'onoff', value: 1, dice: false, apply: styleIt },
     { id: 'auraSize', label: 'Aura size', help: 'How big the aura meter is drawn', min: 0.3, max: 1, step: 0.05, value: 0.5, dice: false, fmt: (x) => Math.round(x * 100) + '%', apply: place },
     { id: 'auraPos', label: 'Aura place', help: 'Where the aura meter sits', min: 0, max: 1, step: 1, value: 0, dice: false, fmt: (x) => ['BOTTOM', 'TOP'][x], apply: place },
     { id: 'auraSound', label: 'Aura sound', help: 'The aura meter\'s own sounds when it reaches each level', kind: 'onoff', value: 1, dice: false, apply: (v) => { if (window.AuraClash) window.AuraClash.muted = !v; } },
