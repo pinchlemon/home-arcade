@@ -12,6 +12,7 @@ The idea: a look comes out of how a thing plays and out of making lots of small 
   - `stage.js`: Stage (Resolution, Shading TOON/UNLIT/SOFT, Toon bands, Lights THREE/ONE/NONE, Outline as an inverted hull, Animation steps, Sky) and Camera (Distance, Height, Lens). `KIT.mesh(geometry, colour, opts)` makes a thing these knobs reach; `KIT.adopt(model, colourOf)` hands a loaded model to them.
   - `ink.js`: Ink & palette, a screen stage (`LAB.screen.add`): 2 to 6 colours from a palette by lightness, dither, Sobel ink edges, Boil, Paper.
   - `spring.js`: Springs, second-order motion from t3ssel8r's "Giving Personality to Procedural Animations using Math". `new KIT.Spring(n, start).step(dt, target, f, z, r)` for any n numbers; three knobs per group: speed (f, Hz), settle (z, damping) and kick (r, response; below 0 winds up the wrong way first). Groups: Tassels, Hood, Turning, Camera, Plants (`KIT.spring('tassel')` gives `[f, z, r]`). Picking one of its knobs in the Knobs tab draws its step response (a toy's `graph(canvas)`).
+  - `creature.js`: Creature, a chain creature after argonaut's "A simple procedural animation technique". `KIT.creature(scene)`: the head is steered; each joint behind only keeps its distance from the one in front (Spacing) and may not bend more than Bend from it. The body is a tube drawn round the joints each frame (Width, Shape SNAKE/SALAMANDER/EEL/CATERPILLAR, Skin, Pattern). Legs (0 to 3 pairs) plant their feet and step only when a foot falls Step behind and its neighbours aren't stepping; a two-bone IK bends the knee. Wiggle swings the head side to side, which the chain turns into a slither. `C.grow()` adds a joint, `C.lunge()`, `C.rear()`, `C.block = (point, radius) => {}` keeps the head in the space.
   - `wizard.js`: `KIT.wizard(scene)`, the rigged `void-wizard/models/void_wizard.glb` (Idle, Run, Throw) as a walking character, with Robe, Speed, Snappiness, Swing limit, Hop, Bounce and Lean knobs. It turns on a spring (Turning), and its hanging pieces (every `dangle_` bone and the hood tip) chase their animated tips through the world on springs (Tassels, Hood), at most Swing limit from the pose. The camera's look point follows on a spring too (Camera).
 - `studies/<id>.js`, listed in `studies.json`: one file per study.
 - `cards.json`: the constraint cards.
@@ -21,6 +22,10 @@ The idea: a look comes out of how a thing plays and out of making lots of small 
 
 - **Look swap** (`look-swap.js`): a courtyard and a ball to kick, in four looks (Toon + bloom, PS1 wobble, Grainy lens, 2-colour ink).
 - **Spring wizard** (`spring-wizard.js`): a meadow of plants that lean away and spring back; A dashes. Its four looks are feels: Settled, Floaty, Snappy, Wind-up (kick below 0).
+
+- **Chain creature** (`chain-creature.js`): a sandy pond with glowing bugs to eat (each one adds a joint); A lunges, B rears up. Looks: Snake, Salamander (legs), Noodle (60 joints), Ink centipede.
+
+A study can name its two buttons with `actName` and `hopName` (shown on the touch buttons and in the hint).
 
 ## A study
 

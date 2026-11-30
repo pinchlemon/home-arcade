@@ -46,9 +46,9 @@ window.SKETCH = { study: (def) => studies.push(def), resize };
 
 // ---------------------------------------------------------------- loading: the Lab's shelves, the kit, the studies
 const one = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.appendChild(s); });
-const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js'];
+const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js', 'kit/creature.js'];
 // the order shelves show in the Knobs tab (Moments is left out: it answers to Void Wizard's fights)
-const SHELF_ORDER = ['stage', 'view', 'wizard', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
+const SHELF_ORDER = ['stage', 'view', 'wizard', 'creature', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
 let DECK = [], study = null, run = null, lookAt = 0;
 
 async function boot() {
@@ -225,7 +225,7 @@ ui.innerHTML = `
   </div>
   <div class="chips"></div>
   <div class="hint plate"></div>
-  <div class="acts"><button class="k" data-a="hop">${ICON('up')}Hop</button><button class="k big acc" data-a="act">${ICON('play', '#ff4fd8')}<span class="nm">Act</span></button></div>
+  <div class="acts"><button class="k" data-a="hop">${ICON('up')}<span class="nm">Hop</span></button><button class="k big acc" data-a="act">${ICON('play', '#ff4fd8')}<span class="nm">Act</span></button></div>
   <div class="stick"><b></b></div>
   <div class="say plate"></div>
   <div class="panel plate" hidden></div>`;
@@ -250,10 +250,11 @@ function drawHud() {
   $('.acts').style.display = usedPad ? 'none' : '';
   $('.acts [data-a=act] .nm').textContent = study.actName || 'Act';
   $('.hint .act').textContent = study.actName || 'Act';
+  $('.acts [data-a=hop] .nm').textContent = study.hopName || 'Hop'; $('.hint .hop').textContent = study.hopName || 'Hop';
 }
 let hintGone = false;
 function hideHint() { if (hintGone) return; hintGone = true; $('.hint').style.opacity = 0; }
-$('.hint').innerHTML = `<b>Walk</b> stick, left half or WASD · <b class="act">Act</b> A or Space · <b>Hop</b> B or K<br><b>Look</b> L1/R1 or Q/E · <b>Dice</b> Y or R · <b>Snap</b> Select or P · <b>Panel</b> Start or Tab`;
+$('.hint').innerHTML = `<b>Walk</b> stick, left half or WASD · <b class="act">Act</b> A or Space · <b class="hop">Hop</b> B or K<br><b>Look</b> L1/R1 or Q/E · <b>Dice</b> Y or R · <b>Snap</b> Select or P · <b>Panel</b> Start or Tab`;
 setTimeout(hideHint, 9000);
 
 // ---------------------------------------------------------------- the panel: Study, Looks, Knobs, Cards, Journal
