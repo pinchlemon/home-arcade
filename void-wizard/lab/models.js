@@ -1,0 +1,84 @@
+// Lab shelf: Models. Real rigged, animated models in place of the game's own drawn ones.
+//   Wizard model: every wizard becomes models/void_wizard.glb (made in Blender, see models/README.md): the same hooded
+//   robe and void face, now with sleeves and hands, a hood tip on its own bone, and animations. It stands in for the
+//   robe and hood inside the wizard's body, so the game's own lean, bob, squash, tip-over and turning still move it;
+//   each wizard keeps its robe colour (the hood's) and hem colour (the robe's hem). Idle while standing, Run while
+//   moving (faster the faster it goes), the Throw's wind-up held while charging, and the Throw on every throw and pass.
+// The loader (lib/three-examples/GLTFLoader.js) and the model are fetched the first time it's switched on; each wizard
+// gets its own copy (parsed from the same file) with its own animation mixer.
+LAB.shelf('models', 'Models', (game) => {
+  const T = game.THREE;
+  const get = (k, d) => { const v = LAB.get('models.' + k); return v == null ? d : v; };
+  let loader = null, buf = null, failed = false, asked = false;
+  function load() {
+    if (asked) return; asked = true;
+    const s = document.createElement('script'); s.src = '../lib/three-examples/GLTFLoader.js';
+    s.onload = () => { loader = new T.GLTFLoader(); fetch('models/void_wizard.glb').then(r => r.arrayBuffer()).then(b => { buf = b; }).catch(() => { failed = true; }); };
+    s.onerror = () => { failed = true; };
+    document.body.appendChild(s);
+  }
+  // the wizard's own drawn parts (the robe, its black cap, the neck with the hood): hidden while the model stands in
+  function ownParts(W) {
+    if (W.labOwn) return W.labOwn;
+    W.labOwn = W.body.children.filter(c => c === W.neck || (c.isMesh && (c.geometry === W.robeGeo || c.geometry.type === 'CircleGeometry')));
+    return W.labOwn;
+  }
+  function colours(W) {   // the hood's colour, and the hem's (from the robe's vertex colours)
+    let robe = null; W.neck.traverse(o => { if (!robe && o.isMesh && o.geometry === W.hoodGeo && o.material.color && o.material.side !== T.BackSide) robe = o.material; });
+    const c = W.robeGeo.attributes.color, b = W.robeBase; let hem = null;
+    if (c && b) for (let i = 0; i < b.length / 3; i++) { const y = b[i * 3 + 1]; if (y > 0.006 && y < 0.05) { hem = new T.Color(c.getX(i), c.getY(i), c.getZ(i)); break; } }
+    return { robe: robe ? robe.color.clone() : new T.Color(0xdddddd), hem: hem || new T.Color(0x555566), grad: robe && robe.gradientMap };
+  }
+  function dress(W) {   // parse a copy of the model for this wizard
+    if (W.labModel || W.labModelBusy || !buf) return;
+    W.labModelBusy = true;
+    loader.parse(buf.slice(0), '', (g) => {
+      const M = { root: g.scene, mixer: new T.AnimationMixer(g.scene), acts: {} };
+      const col = colours(W);
+      g.scene.traverse(o => {
+        if (!o.isMesh) return;
+        const n = o.material.name, toon = (hex, extra) => new T.MeshToonMaterial(Object.assign({ color: hex, gradientMap: col.grad, skinning: true }, extra || {}));
+        o.material = n === 'M_Wizard_Robe' ? toon(col.robe) : n === 'M_Wizard_Hem' ? toon(col.hem)
+          : n === 'M_Wizard_Eye' ? new T.MeshBasicMaterial({ color: 0xfff6e0, skinning: true })
+          : n === 'M_Wizard_Void' ? new T.MeshBasicMaterial({ color: 0x000000, skinning: true }) : toon(0x1a1822);
+        o.frustumCulled = false; o.castShadow = false;
+      });
+      for (const c of g.animations) M.acts[c.name] = M.mixer.clipAction(c);
+      M.acts.Idle.play(); M.acts.Run.play(); M.acts.Run.setEffectiveWeight(0);
+      const th = M.acts.Throw; th.setLoop(T.LoopOnce, 1); th.clampWhenFinished = false;
+      M.throwT = 0; M.wind = 0;
+      W.body.add(g.scene); W.labModel = M; W.labModelBusy = false;
+    }, () => { W.labModelBusy = false; failed = true; });
+  }
+  function undress(W) { if (W.labModel) { W.body.remove(W.labModel.root); W.labModel = null; } for (const p of ownParts(W)) p.visible = true; }
+  const throwing = (W) => { const M = W.labModel; if (!M) return; const th = M.acts.Throw; th.reset(); th.setEffectiveWeight(1); th.time = 0.22; th.play(); M.throwT = 0.55; };
+  window.FEATURES.on('throw', (W) => { if (get('wizard', 0)) throwing(W); }, 'lab');
+  window.FEATURES.on('pass', (W) => { if (get('wizard', 0)) throwing(W); }, 'lab');
+
+  function frame(dt) {
+    if (!get('wizard', 0)) return;
+    load(); if (!buf) return;
+    const sp = get('speed', 1);
+    for (const W of game.ALL) {
+      dress(W);
+      const M = W.labModel; if (!M) continue;
+      for (const p of ownParts(W)) p.visible = false;
+      M.root.visible = W.root.visible;
+      // idle and run, mixed by how fast it's moving
+      const v = Math.hypot(W.vel.x, W.vel.z), run = W.downT > 0 ? 0 : Math.min(1, v / 3.5);
+      M.acts.Run.setEffectiveWeight(run); M.acts.Idle.setEffectiveWeight(1 - run); M.acts.Run.timeScale = Math.max(0.6, v / 6);
+      // charging: the throw's wind-up, held; throwing: the throw plays out, then fades back
+      const th = M.acts.Throw;
+      if (M.throwT > 0) { M.throwT -= dt; th.setEffectiveWeight(Math.min(1, M.throwT / 0.15)); th.paused = false; }
+      else if (W.charging && get('windup', 1)) { M.wind = Math.min(1, M.wind + dt * 5); th.enabled = true; if (!th.isRunning()) th.play(); th.paused = true; th.time = 0.25 * M.wind; th.setEffectiveWeight(M.wind); }
+      else { M.wind = 0; th.setEffectiveWeight(0); }
+      M.mixer.update(dt * sp);
+    }
+  }
+  return [
+    { id: 'wizard', label: 'Wizard model', help: 'Every wizard becomes the rigged Blender model: sleeves and hands, a hood tip that flops, and Idle, Run and Throw animations', kind: 'onoff', value: 0, dice: false,
+      apply: (v) => { if (v) load(); else for (const W of game.ALL) undress(W); }, frame },
+    { id: 'speed', label: 'Animation speed', help: 'How fast the model\'s animations play', min: 0.4, max: 2, step: 0.05, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'windup', label: 'Wind up while charging', help: 'Holding a charge holds the throw\'s wind-up pose', kind: 'onoff', value: 1 }
+  ];
+});
