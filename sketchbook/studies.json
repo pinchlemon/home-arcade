@@ -1,6 +1,7 @@
 {
   "about": "Every study in the Sketchbook, in the order the Study tab lists them. Each file calls SKETCH.study({...}); see README.md.",
   "studies": [
-    { "id": "look-swap", "file": "look-swap.js" }
+    { "id": "look-swap", "file": "look-swap.js" },
+    { "id": "spring-wizard", "file": "spring-wizard.js" }
   ]
 }
