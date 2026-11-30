@@ -63,12 +63,12 @@
     const s = v('flop.size', 1), sp = Math.hypot(F.rv.x, F.rv.z), top = v('flop.speed', 2.5), k = Math.min(1, sp / Math.max(0.5, top));
     // a stride matched to the speed: a planted foot stays down half a cycle while the body passes over it, so it lands
     // half that distance ahead (Stride scales it: over 1 overreaches, under 1 the feet slide a little)
-    const rate = v('flop.stepRate', 2.2), stride = Math.max(0.12, sp / (2 * rate)) * v('flop.stride', 1) / s, ph = F.phase, f = FW.set(Math.sin(F.heading), 0, Math.cos(F.heading)), sd = SD.set(Math.cos(F.heading), 0, -Math.sin(F.heading));
+    const rate = cadence(sp), stride = Math.max(0.12, sp / (2 * rate)) * v('flop.stride', 1) / s, ph = F.phase, f = FW.set(Math.sin(F.heading), 0, Math.cos(F.heading)), sd = SD.set(Math.cos(F.heading), 0, -Math.sin(F.heading));
     const at = (i, x, y, z) => out[i].copy(F.root).addScaledVector(sd, x * s).addScaledVector(Y, y * s).addScaledVector(f, z * s);
     const sn = Math.sin(ph);
     for (let i = 0; i < PTS.length; i++) at(i, PTS[i][1], PTS[i][2], PTS[i][3]);
-    at(IX.pelvis, 0, 0.68 - 0.1 * k + 0.03 * Math.abs(Math.sin(ph * 2)) * k, 0);   // knees bend as it walks, so the legs can reach
-    at(IX.chest, 0, 1.08 - 0.08 * k, 0.12 * k); at(IX.head, 0, 1.42 - 0.08 * k, 0.16 * k);
+    at(IX.pelvis, 0, 0.68 - 0.05 * k + 0.03 * Math.abs(Math.sin(ph * 2)) * k, 0);   // knees bend as it walks, so the legs can reach
+    at(IX.chest, 0, 1.08 - 0.03 * k, 0.1 * k); at(IX.head, 0, 1.42 - 0.03 * k, 0.13 * k);
     const moving = sp > 0.25 && F.downT <= 0;
     F.feet.forEach((ft, j) => {
       const x = j ? -0.13 : 0.13, a = Math.atan2(Math.sin(ph + j * Math.PI), Math.cos(ph + j * Math.PI));   // this foot's own phase, -pi..pi
@@ -88,6 +88,7 @@
     for (const [kn, ft, x] of [[IX.lKnee, IX.lFoot, 0.13], [IX.rKnee, IX.rFoot, -0.13]]) { out[kn].copy(F.root).addScaledVector(sd, x * s); out[kn].y = 0.68 * s; out[kn].lerp(out[ft], 0.55).addScaledVector(f, 0.12 * s); out[kn].y += 0.06 * s; }
     at(IX.lHand, 0.36, 0.76, 0.06 - stride * sn * 0.7); at(IX.rHand, -0.36, 0.76, 0.06 + stride * sn * 0.7);
   };
+  const cadence = () => v('flop.stepRate', 2.2);   // steps a second
   const TGT = PTS.map(() => new T.Vector3());
   // how hard each point is pulled to its target (times Muscle; chest and head also times Balance)
   const PULL = { head: [14, 1], chest: [14, 1], pelvis: [12, 0], lElbow: [3, 0], rElbow: [3, 0], lHand: [6, 0], rHand: [6, 0], lKnee: [4, 0], rKnee: [4, 0], lFoot: [16, 0], rFoot: [16, 0] };
@@ -122,7 +123,7 @@
       // a leash: the root can't run off without the body (into a wall, say)
       const dx = F.root.x - pel.x, dz = F.root.z - pel.z, d = Math.hypot(dx, dz); if (d > 0.6) { F.root.x = pel.x + dx / d * 0.6; F.root.z = pel.z + dz / d * 0.6; }
       if (F.want.lengthSq() > 0.02) { let a = Math.atan2(F.want.x, F.want.z) - F.heading; a = Math.atan2(Math.sin(a), Math.cos(a)); F.heading += a * (1 - Math.exp(-8 * STEP)); }
-      const spd = Math.hypot(F.rv.x, F.rv.z); F.phase += STEP * v('flop.stepRate', 2.2) * Math.PI * 2 * Math.min(1.3, spd / Math.max(0.5, top));
+      const spd = Math.hypot(F.rv.x, F.rv.z); F.phase += STEP * cadence(spd) * Math.PI * 2 * Math.min(1, spd / 0.4);
     };
     while (acc >= STEP) {
       acc -= STEP;
@@ -161,6 +162,9 @@
           for (let i = 0; i < F.p.length; i++) collide(F.p[i], F.q[i], F.r[i], world, PTS[i][0].endsWith('Foot') ? 0.6 : 0.25);
           for (let i = 1; i < F.hat.length; i++) collide(F.hat[i], F.hatQ[i], 0.05, world, 0.2);
         }
+        // knees: while on its feet, each knee goes where a real one would, bending forward and a little out from its own
+        // hip (free points got flipped backwards or across the body by the leg sticks); lying down, they're loose again
+        for (const F of flops) if (F.downT <= 0) kneesIK(F);
         // flops push each other (and count how hard they were pushed: hard enough knocks them over)
         for (let a = 0; a < flops.length; a++) for (let b = a + 1; b < flops.length; b++) bump(flops[a], flops[b]);
         for (const B of world.balls || []) for (const F of flops) for (let i = 0; i < F.p.length; i++) {
@@ -171,6 +175,25 @@
     }
     KIT.flopAlpha = acc / STEP;   // how far between the last two steps this frame is drawn
   };
+  const KH = new T.Vector3(), KD = new T.Vector3(), KU = new T.Vector3(), KF = new T.Vector3(), KS = new T.Vector3(), KK = new T.Vector3();
+  KIT.flopHip = (F, j, out, P = F.p) => {   // a leg's hip: beside the pelvis, across the heading
+    const s = v('flop.size', 1); KS.set(Math.cos(F.heading), 0, -Math.sin(F.heading));
+    return out.copy(P[IX.pelvis]).addScaledVector(KS, (j ? -0.12 : 0.12) * s);
+  };
+  function kneesIK(F) {
+    KF.set(Math.sin(F.heading), 0, Math.cos(F.heading)); KS.set(Math.cos(F.heading), 0, -Math.sin(F.heading));
+    [[IX.lKnee, IX.lFoot, 6, 7, 1], [IX.rKnee, IX.rFoot, 8, 9, -1]].forEach(([kn, ft, la, lb, sg], j) => {
+      KH.copy(F.p[IX.pelvis]);   // from where the thigh's stick attaches, so the two agree
+      const a = F.len[la], b = F.len[lb], foot = F.p[ft];
+      KD.subVectors(foot, KH); let d = KD.length(); if (d < 1e-4) return; KD.multiplyScalar(1 / d); d = Math.min(d, a + b - 1e-3);
+      const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
+      KU.copy(KF).addScaledVector(KS, 0.25 * sg); KU.addScaledVector(KD, -KU.dot(KD)); if (KU.lengthSq() < 1e-8) return; KU.normalize();
+      KK.copy(KH).addScaledVector(KD, x).addScaledVector(KU, h);
+      const k = F.p[kn], q = F.q[kn], w = F.rise;   // getting up, blend in
+      const dx = (KK.x - k.x) * w, dy = (KK.y - k.y) * w, dz = (KK.z - k.z) * w;
+      k.x += dx; k.y += dy; k.z += dz; q.x += dx; q.y += dy; q.z += dz;   // moved, not flung
+    });
+  }
   function bump(A, B) {
     if (Math.abs(A.p[IX.pelvis].x - B.p[IX.pelvis].x) > 2 || Math.abs(A.p[IX.pelvis].z - B.p[IX.pelvis].z) > 2) return;
     for (let i = 0; i < A.p.length; i++) for (let j = 0; j < B.p.length; j++) {
@@ -192,7 +215,7 @@
     }
   }
   // drawing, once a frame, between the last two physics steps (so motion is even at any frame rate)
-  const DP = PTS.map(() => new T.Vector3()), DH = [0, 1, 2, 3].map(() => new T.Vector3()), UP = new T.Vector3(), FWD = new T.Vector3(), SIDE = new T.Vector3();
+  const HIPL = new T.Vector3(), HIPR = new T.Vector3(), DP = PTS.map(() => new T.Vector3()), DH = [0, 1, 2, 3].map(() => new T.Vector3()), UP = new T.Vector3(), FWD = new T.Vector3(), SIDE = new T.Vector3();
   KIT.flopDraw = (flops, balls) => {
     const al = Math.min(1, KIT.flopAlpha ?? 1), sz = v('flop.size', 1);
     for (const B of balls || []) if (B.pr) B.m.position.lerpVectors(B.pr, B.p, al);
@@ -201,7 +224,10 @@
       for (let i = 0; i < DP.length; i++) DP[i].lerpVectors(F.pr[i], F.p[i], al);
       for (let i = 0; i < 4; i++) DH[i].lerpVectors(F.hatPr[i], F.hat[i], al);
       F.balls.forEach((m, i) => { m.position.copy(DP[i]); m.scale.setScalar(F.r[i]); });
-      DRAW.forEach(([a, b, r], i) => place(F.tubes[i], DP[IX[a]], DP[IX[b]], r * sz));
+      DRAW.forEach(([a, b, r], i) => {
+        const from = b === 'lKnee' ? KIT.flopHip(F, 0, HIPL, DP) : b === 'rKnee' ? KIT.flopHip(F, 1, HIPR, DP) : DP[IX[a]];   // thighs from the hips
+        place(F.tubes[i], from, DP[IX[b]], r * sz);
+      });
       for (let i = 0; i < 3; i++) place(F.hatM[i], DH[i], DH[i + 1], 1);
       F.hatM.forEach((m) => { m.scale.x = m.scale.z = sz; });
       const head = DP[IX.head]; UP.subVectors(head, DP[IX.chest]).normalize();
