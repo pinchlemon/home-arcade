@@ -54,7 +54,7 @@ feature('lab', ({ game, on }) => {
       ['Solid life', 'archon.solidLife archon.solidHp archon.stealDmg archon.stealTime archon.heal']]],
     ['surfaces', 'Surfaces', [['Made of', 'surfaces.solid surfaces.archon surfaces.guards'], ['Ferrofluid', 'surfaces.ferroCore surfaces.ferroGuards surfaces.spikes'], ['Look', 'surfaces.scale surfaces.bright'],
       ['Weird', 'surfaces.warp surfaces.swirl surfaces.flow surfaces.hue surfaces.rim surfaces.glow surfaces.bands'], ['Veins', 'surfaces.mixWith surfaces.mix surfaces.mixScale'], ['Alive', 'surfaces.resReact']]],
-    ['models', 'Models', [['Wizard model', 'models.wizard models.speed models.windup']]],
+    ['models', 'Models', [['Wizard model', 'models.wizard models.speed models.windup models.swing']]],
     ['rules', 'Rules', [1, 2, 3, 4].map(n => ['Rule ' + n, `rules.when${n} rules.then${n} rules.for${n}`])],
     ['camera', 'Camera', [['Camera', 'camera.height camera.zoom camera.fov camera.lean camera.tilt camera.spin'],
       ['Right stick', 'camera.stick camera.stickY camera.invertX camera.invertY camera.lowClose camera.stickSpeed']]],
