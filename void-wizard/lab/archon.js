@@ -135,7 +135,7 @@ LAB.shelf('archon', 'Archon', (game) => {
       if (!A) build();
       if (game.bossHook !== hook) { game.bossHook = hook; hideCentipede(); D.alive = false; D.dying = false; D.spawnT = 0.6; game.hpBar.visible = false; }
     } else if (game.bossHook === hook) {
-      game.bossHook = null; topEl.style.display = 'none'; anime('boss', false); anime('solid', false); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
+      game.bossHook = null; topEl.style.display = 'none'; ringFrame(0, false); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
       D.alive = false; D.dying = false; D.spawnT = 0.8; D.state = 'walk'; game.hpBar.visible = false; game.labBreathing = false;
     }
   }
@@ -343,153 +343,238 @@ LAB.shelf('archon', 'Archon', (game) => {
   // ---------------------------------------------------------------- Solid life: the team's shared health, on the Solid
   const life = { hp: 10, max: 10, shown: '' };
   const lifeOn = () => !!(get('solidLife', 0) && game.bossHook === hook);
-  // the HUD at the top: the boss bar (Boss bar TOP) and the Solid's life (BAR or PIPS), stacked under Match's lives
+  // ---------------------------------------------------------------- the HUD
+  // Boss bar TOP: a thin, quiet bar at the top under Match's lives: its name, WARNING / OPENING, a dot per stage left
+  // (Stages), damage draining away. Solid bar RING: in the bottom left corner, a ring of health round a copy of the
+  // Solid turning slowly, with the same fire aura and sparks as the one on the field (Ball play's Fire aura, through
+  // LAB.solidFire). BAR and PIPS are the older Solid bars, under the boss bar.
   const css = document.createElement('style');
-  css.textContent = `.ar-top{position:fixed;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;z-index:6;font-family:var(--font-pixel,monospace);color:#fff;text-shadow:0 0 3px #000;width:min(76vw,520px)}
+  css.textContent = `.ar-top{position:fixed;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;z-index:6;font-family:var(--font-pixel,monospace);color:#fff;text-shadow:0 0 3px #000;width:min(60vw,440px)}
   .ar-boss{width:100%;display:none}
-  .ar-bh{display:flex;align-items:flex-end;gap:8px;margin:0 6px 3px;font-size:10px;letter-spacing:3px}
-  .ar-name{color:#ffe2a0;text-shadow:0 0 6px #ff9a40,0 0 2px #000}
-  .ar-tag{font-size:8px;letter-spacing:2px;color:#ff6a5a;opacity:0}
-  .ar-tag.on{opacity:1;animation:arLow .4s steps(2) infinite}
-  .ar-tag.open{color:#fff4c0}
-  .ar-guards{margin-left:auto;display:flex;gap:4px}
-  .ar-guards i{width:7px;height:7px;border-radius:50%;background:#fff1d8;box-shadow:0 0 4px #ffb060;border:1px solid #5a3a20}
-  .ar-guards i.off{background:#2a1a14;box-shadow:none}
-  .ar-bar{position:relative;height:9px;background:#140a0c;border:1px solid #c8964a;box-shadow:0 0 0 1px #000,0 0 10px #ff8a4060,inset 0 0 6px #000;transform:skewX(-18deg)}
-  .ar-bar b{position:absolute;left:0;top:0;bottom:0;transform-origin:left}
-  .ar-bar .chip{width:100%;background:#ffffff;opacity:.85}
-  .ar-bar .fill{width:100%;background:linear-gradient(#fff2c8,#ffc860 45%,#d0701c);box-shadow:0 0 8px #ffb050}
-  .ar-bar.red .fill{background:linear-gradient(#ffd0d0,#ff5a5a 45%,#a01828);box-shadow:0 0 10px #ff3040}
+  .ar-bh{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;font-size:8px;letter-spacing:3px}
+  .ar-name{color:#eadcc0;opacity:.8}
+  .ar-tag{font-size:7px;letter-spacing:2px;color:#ff7a6a;opacity:0}
+  .ar-tag.on{opacity:1}
+  .ar-tag.open{color:#fff0c8;animation:arLow .6s steps(2) infinite}
+  .ar-row{display:flex;align-items:center;gap:8px}
+  .ar-bar{position:relative;flex:1;height:3px;background:rgba(255,255,255,.13);box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+  .ar-bar b{position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:left}
+  .ar-bar .chip{background:rgba(255,255,255,.55)}
+  .ar-bar .fill{background:linear-gradient(90deg,#c89a50,#f4e2b8);box-shadow:0 0 5px rgba(255,210,140,.45)}
+  .ar-bar.red .fill{background:linear-gradient(90deg,#c85048,#ffb0a0)}
   .ar-bar.hit .fill{background:#fff}
-  .ar-bar.shield::after{content:'';position:absolute;inset:-3px;border:1px solid #9ad8ff;box-shadow:0 0 8px #7ac8ff;animation:arLow 1s steps(2) infinite}
-  .ar-bar .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;box-shadow:0 0 4px #fff;display:none}
-  .ar-bar.weak .fill{background:linear-gradient(#ffffff,var(--mt-col,#b07aff) 50%,#40206a);box-shadow:0 0 10px var(--mt-col,#b07aff);animation:arLow .5s steps(2) infinite}
-  .ar-bar .tick{position:absolute;top:0;bottom:0;width:1px;background:#00000090}
-  .ar-cap{position:absolute;top:50%;width:11px;height:11px;margin-top:-6px;background:#ffd890;border:1px solid #000;transform:rotate(45deg);box-shadow:0 0 6px #ffb060}
-  .ar-boss .ar-capL{left:-7px}.ar-boss .ar-capR{right:-7px}
-  .ar-wrapb{position:relative;margin:0 8px}
+  .ar-bar.weak .fill{background:var(--mt-col,#b07aff);animation:arLow .5s steps(2) infinite}
+  .ar-bar.shield{box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 6px #7ac8ff}
+  .ar-bar .tick{position:absolute;top:-1px;bottom:-1px;width:2px;margin-left:-1px;background:#000}
+  .ar-bar .mark{position:absolute;top:-3px;bottom:-3px;width:1px;background:#fff;display:none}
+  .ar-stages{display:flex;gap:5px}
+  .ar-stages i{width:6px;height:6px;transform:rotate(45deg);background:#f4e2b8;box-shadow:0 0 4px rgba(255,200,120,.6)}
+  .ar-stages i.off{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+  .ar-stages i.now{animation:arLow .5s steps(2) infinite}
+  .ar-stages i.gone{animation:arGone .7s steps(4) 1 forwards}
   .ar-life{display:flex;align-items:center;gap:6px;font-size:9px;letter-spacing:1px}
   .ar-life i{width:9px;height:12px;background:#fff4dc;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);filter:drop-shadow(0 0 3px #ffb060)}
   .ar-life i.off{background:#3a2a22;filter:none}
   .ar-life i.hit{animation:arHit .8s steps(6) 1}
   .ar-life.low i:not(.off){animation:arLow .5s steps(2) infinite}
-  .ar-sl{display:flex;align-items:center;gap:7px;width:62%;font-size:8px;letter-spacing:2px}
-  .ar-ico{width:15px;height:15px;flex:none;background:var(--sc,#fff);filter:drop-shadow(0 0 4px var(--sc,#fff))}
-  .ar-sbar{position:relative;flex:1;height:7px;background:#0c0a14;border:1px solid #ffffff90;box-shadow:0 0 0 1px #000,inset 0 0 4px #000}
+  .ar-sl{display:flex;align-items:center;gap:7px;width:70%;font-size:8px;letter-spacing:2px}
+  .ar-ico{width:13px;height:13px;flex:none;background:var(--sc,#fff);filter:drop-shadow(0 0 4px var(--sc,#fff))}
+  .ar-sbar{position:relative;flex:1;height:5px;background:#0c0a14;border:1px solid #ffffff60}
   .ar-sbar b{position:absolute;left:0;top:0;bottom:0;transform-origin:left;width:100%}
   .ar-sbar .chip{background:#ff4050}
-  .ar-sbar .fill{background:linear-gradient(#ffffff,var(--sc,#fff) 55%,#00000040);box-shadow:0 0 6px var(--sc,#fff)}
-  .ar-sbar .heal{background:#e8fff0;opacity:0}
-  .ar-sbar .tick{position:absolute;top:0;bottom:0;width:1px;background:#000000a0;left:0}
+  .ar-sbar .fill{background:var(--sc,#fff);box-shadow:0 0 5px var(--sc,#fff)}
+  .ar-sbar .tick{position:absolute;top:0;bottom:0;width:1px;background:#000000a0}
   .ar-sl.low .fill{animation:arLow .5s steps(2) infinite}
-  .ar-sl.hit .ar-ico{animation:arShake .3s steps(3) 2}
   .ar-n{min-width:16px;text-align:right}
-  .ar-top.anime-b .ar-bar{background:none;border:0;box-shadow:none;transform:none}
-  .ar-top.anime-b .ar-bar b,.ar-top.anime-b .ar-bar .tick,.ar-top.anime-b .ar-cap,.ar-top.anime-b .ar-bar::after{display:none}
-  .ar-top.anime-b .ar-bar .mark{top:15%;bottom:15%;width:3px;z-index:2}
-  .ar-top.anime-s .ar-sbar{background:none;border:0;box-shadow:none}
-  .ar-top.anime-s .ar-sbar b,.ar-top.anime-s .ar-sbar .tick{display:none}
-  .ar-top.anime-s .ar-sl{width:70%}
+  .ar-ring{position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));width:96px;height:96px;pointer-events:none;z-index:6;display:none}
+  .ar-ring canvas{position:absolute;inset:6px;width:84px;height:84px;image-rendering:pixelated}
+  .ar-ring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .ar-ring .tr{fill:none;stroke:rgba(255,255,255,.12);stroke-width:4}
+  .ar-ring .ch{fill:none;stroke:#ff4050;stroke-width:4}
+  .ar-ring .fl{fill:none;stroke:var(--sc,#fff);stroke-width:4;filter:drop-shadow(0 0 3px var(--sc,#fff))}
+  .ar-ring .tk{stroke:#000;stroke-width:2}
+  .ar-ring .num{position:absolute;right:2px;bottom:0;font-family:var(--font-pixel,monospace);font-size:9px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+  .ar-ring.low .fl{animation:arLow .5s steps(2) infinite}
+  .ar-ring.hit{animation:arShake .3s steps(3) 1}
+  .ar-ring.heal .fl{stroke:#fff}
   @keyframes arHit{0%,50%{background:#ff4050}100%{background:#3a2a22}}
   @keyframes arLow{50%{opacity:.35}}
-  @keyframes arShake{0%{transform:translateX(-2px)}50%{transform:translateX(2px)}100%{transform:none}}`;
+  @keyframes arGone{0%{background:#fff;box-shadow:0 0 10px #fff;transform:rotate(45deg) scale(2)}100%{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transform:rotate(45deg)}}
+  @keyframes arShake{0%{transform:translateX(-3px)}50%{transform:translateX(3px)}100%{transform:none}}`;
   document.head.appendChild(css);
   const topEl = document.createElement('div'); topEl.className = 'ar-top'; topEl.style.display = 'none';
-  topEl.innerHTML = `<div class="ar-boss"><div class="ar-bh"><span class="ar-name">THE ARCHON</span><span class="ar-tag"></span><span class="ar-guards"></span></div>
-    <div class="ar-wrapb"><div class="ar-bar"><b class="chip"></b><b class="fill"></b><i class="mark"></i></div><i class="ar-cap ar-capL"></i><i class="ar-cap ar-capR"></i></div></div>
+  topEl.innerHTML = `<div class="ar-boss"><div class="ar-bh"><span class="ar-name">ARCHON</span><span class="ar-tag"></span></div>
+    <div class="ar-row"><div class="ar-bar"><b class="chip"></b><b class="fill"></b><i class="mark"></i></div><span class="ar-stages"></span></div></div>
     <div class="ar-life" style="display:none"></div>
-    <div class="ar-sl" style="display:none"><i class="ar-ico"></i><span>SOLID</span><div class="ar-sbar"><b class="chip"></b><b class="fill"></b><b class="heal"></b></div><span class="ar-n"></span></div>`;
+    <div class="ar-sl" style="display:none"><i class="ar-ico"></i><span>SOLID</span><div class="ar-sbar"><b class="chip"></b><b class="fill"></b></div><span class="ar-n"></span></div>`;
   document.body.appendChild(topEl);
   const q = (c) => topEl.querySelector(c);
-  const bossEl = q('.ar-boss'), barEl = q('.ar-bar'), bFill = q('.ar-bar .fill'), bChip = q('.ar-bar .chip'), bMark = q('.ar-bar .mark'), tagEl = q('.ar-tag'), guardsEl = q('.ar-guards');
-  const lifeEl = q('.ar-life'), slEl = q('.ar-sl'), sFill = q('.ar-sbar .fill'), sChip = q('.ar-sbar .chip'), sHeal = q('.ar-sbar .heal'), sN = q('.ar-n'), sIco = q('.ar-ico'), sBar = q('.ar-sbar');
-  // the Solid's shape as a flat icon
+  const bossEl = q('.ar-boss'), barEl = q('.ar-bar'), bFill = q('.ar-bar .fill'), bChip = q('.ar-bar .chip'), bMark = q('.ar-bar .mark'), tagEl = q('.ar-tag'), stagesEl = q('.ar-stages');
+  const lifeEl = q('.ar-life'), slEl = q('.ar-sl'), sFill = q('.ar-sbar .fill'), sChip = q('.ar-sbar .chip'), sN = q('.ar-n'), sIco = q('.ar-ico'), sBar = q('.ar-sbar');
   const ICON = { tetrahedron: 'polygon(50% 4%,96% 92%,4% 92%)', cube: 'polygon(12% 12%,88% 12%,88% 88%,12% 88%)', octahedron: 'polygon(50% 0,100% 50%,50% 100%,0 50%)',
     dodecahedron: 'polygon(50% 2%,98% 38%,80% 96%,20% 96%,2% 38%)', icosahedron: 'polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)' };
-  const hud = { boss: 1, bossChip: 1, bossHold: 0, lastHp: -1, hitT: 0, s: 1, sChip: 1, sHold: 0, healT: 0, ticks: '', sticks: '', place: 0, guards: '', solidKey: '' };
+  const hud = { bossChip: 1, bossHold: 0, lastHp: -1, hitT: 0, s: 1, sChip: 1, sHold: 0, healT: 0, ticks: '', sticks: '', place: 0, stages: '', solidKey: '', gone: -1 };
   const pct = (el, k) => { const v = 'scaleX(' + Math.max(0, Math.min(1, k)).toFixed(4) + ')'; if (el.style.transform !== v) el.style.transform = v; };
+  const hexOf = (S) => '#' + ((S && S.color ? S.color.getHex() : S ? S.col : 0xffffff) >>> 0).toString(16).padStart(6, '0');
   function placeTop() {
     const mt = document.querySelector('.mt-hud'), below = mt && mt.style.display !== 'none' ? mt.getBoundingClientRect().bottom + 6 : 10;
     const tall = innerHeight > innerWidth ? 92 : 0;   // upright, below the corner buttons
     topEl.style.top = 'max(' + Math.round(Math.max(below, tall)) + 'px, env(safe-area-inset-top))';
   }
-  LAB.archonTopBar = () => !!(A && game.bossHook === hook && get('bossBar', 2) && D.alive && !D.dying);
-  // ANIME: the bars are Aura Clash meters (the Screen shelf's LAB.auraMeter), each fitted over its place in the HUD
-  const AM = { boss: null, solid: null };
-  const EL_KEYS = ['arcane', 'thunder', 'solar', 'solid'];
-  function anime(which, on, opts) {
-    if (!on || !LAB.auraMeter) { if (AM[which]) { AM[which].remove(); AM[which] = null; } return null; }
-    if (!AM[which]) { AM[which] = LAB.auraMeter('archon-' + which, opts); AM[which].fit = 0; }
-    return AM[which];
-  }
-  function fitMeter(H, holder) {   // scale and move the meter so its bar sits exactly over the holder, and size the holder to it
-    const wrap = H.wrap(), root = H.root(); if (!wrap || !root) return;
-    const pill = root.querySelector('.pill'); if (!pill || !pill.offsetWidth) return;
-    wrap.style.left = '0'; wrap.style.top = '0'; wrap.style.bottom = ''; wrap.style.transformOrigin = '0 0';
-    const r = holder.getBoundingClientRect(), sc = r.width / pill.offsetWidth;
-    holder.style.height = (pill.offsetHeight * sc).toFixed(1) + 'px';
-    let ox = 0, oy = 0, el = pill; while (el && el !== H.root().host) { ox += el.offsetLeft; oy += el.offsetTop; el = el.offsetParent; }   // where the bar is inside the meter
-    const r2 = holder.getBoundingClientRect();
-    wrap.style.transform = 'translate(' + (r2.left - ox * sc).toFixed(1) + 'px,' + (r2.top - oy * sc).toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
-    H.fit = 1;
-  }
-  function shakeMeter(H, n) { const w = H && H.wrap(), m = w && w.firstChild; if (m && m.animate) m.animate([{ transform: `translate(${n}px,${-n * 0.6}px)` }, { transform: `translate(${-n}px,${n * 0.5}px)` }, { transform: `translate(${n * 0.5}px,0)` }, { transform: 'none' }], { duration: 240 }); }
-  function hudFrame(dt) {   // every frame while the Archon is on
-    const bossOn = !!(A && get('bossBar', 2) && D.alive && !D.dying && A.grow > 0.3), lifeShown = lifeOn();
-    const bA = get('bossBar', 2) === 2, sA = get('lifeStyle', 2) === 2;
-    const HB = anime('boss', bA && game.bossHook === hook, { el: EL_KEYS[get('bossEl', 2)], label: 'Archon', noLv: true });
-    const HS = anime('solid', sA && lifeOn(), { el: 'solid', label: 'Solid', noLv: true });
-    if (HB) { HB.el(EL_KEYS[get('bossEl', 2)]); HB.show(bossOn); }
-    if (HS) HS.show(lifeShown);
-    topEl.classList.toggle('anime-b', !!HB); topEl.classList.toggle('anime-s', !!HS);
-    if (!HB) barEl.style.height = ''; if (!HS) sBar.style.height = '';
-    topEl.style.display = bossOn || lifeShown ? 'flex' : 'none';
-    if (!bossOn && !lifeShown) return;
-    if ((hud.place -= dt) <= 0 || (HB && !HB.fit) || (HS && !HS.fit)) {
-      hud.place = 0.3; placeTop();
-      if (HB && bossOn) fitMeter(HB, barEl); if (HS && lifeShown) fitMeter(HS, sBar);
+  LAB.archonTopBar = () => !!(A && game.bossHook === hook && get('bossBar', 1) && D.alive && !D.dying);
+
+  // ---- stages: the Archon's health in parts; each opening, enough damage breaks one (a dot goes out)
+  const stg = { prev: -1, broke: false, wasOpen: false, hooked: false };
+  const stages = () => Math.max(1, Math.round(get('stages', 4)));
+  const stageSize = () => (game.demonMax || 1) / stages();
+  const stagesLeft = (hp) => Math.max(0, Math.ceil(hp / stageSize() - 1e-6));
+  const isOpen = () => (D.state === 'recover' || (D.stunT || 0) > 0) && !stg.broke;
+  function stageHit() {   // after every other shelf's demonHit (hooked on the first frame), so Exposed and Match have had their say
+    if (!A || game.bossHook !== hook || !D.alive || D.dying || stages() < 2 || (D.hp <= 0 && LAB.get('match.on'))) { stg.prev = D.hp; return; }   // (Match lets it below 0 only for a capture)
+    const prev = stg.prev < 0 ? game.demonMax : stg.prev, n = stagesLeft(prev), floor = (n - 1) * stageSize(), open = isOpen();
+    if (!open && D.hp > 0 && D.hp < prev) D.hp = prev - (prev - D.hp) * get('outside', 0.3);   // outside the opening it only grazes it
+    if (n > 1 && D.hp <= floor + 1e-6) {
+      if (open) breakStage(floor); else D.hp = floor + stageSize() * 0.02;   // a stage only breaks in the opening
     }
-    if (HB) { HB.set(Math.max(0, D.hp) / (game.demonMax || 1) * get('animeTop', 99)); if (hud.lastHp >= 0 && D.hp < hud.lastHp - 0.01) shakeMeter(HB, 4); }
-    if (HS) { HS.set(life.hp / (life.max || 1) * get('animeTop', 99)); if (life.hp < (hud.sLast ?? life.hp) - 1e-4) shakeMeter(HS, 3); hud.sLast = life.hp; }
+    stg.prev = D.hp;
+  }
+  function breakStage(floor) {
+    D.hp = floor; stg.broke = true; hud.gone = stagesLeft(floor);
+    A.core.getWorldPosition(tv);
+    if (LAB.lightBurst) LAB.lightBurst(tv.clone(), 1.3); else { game.fxSphere(tv, 0xfff0c0, 5, 0.5); game.sparkBurst(tv, 50, 8, 0.9, 3, 0xffe0a0); }
+    game.fxRing(D.pos.x, D.pos.z, 0xffd890, 9 * size(), 0.6); game.shake(0.45); A.flashT = 0.6;
+    try { game.popup('BREAK!', new T.Vector3(tv.x, tv.y + 2.5, tv.z), '#fff0c0', true); } catch (e) {}
+    D.state = 'recover'; D.atkT = Math.min(D.atkT, 0.8);   // it rises again soon after
+  }
+  function stageFrame() {
+    if (!stg.hooked) { stg.hooked = true; window.FEATURES.on('demonHit', stageHit, 'lab'); }
+    const open = D.state === 'recover' || (D.stunT || 0) > 0;
+    if (open && !stg.wasOpen) stg.broke = false;   // a new opening
+    stg.wasOpen = open;
+    if (!D.alive) stg.prev = -1; else if (stg.prev < 0 || D.hp > stg.prev) stg.prev = D.hp;   // a new Archon, or healed
+  }
+
+  // ---- the Solid ring: its own small renderer, so it shows whatever the game's own corner badge is doing
+  let RG = null;
+  function makeRing() {
+    const el = document.createElement('div'); el.className = 'ar-ring';
+    el.innerHTML = `<canvas></canvas><svg viewBox="0 0 100 100"><g transform="rotate(-90 50 50)"><circle class="tr" cx="50" cy="50" r="46"/><circle class="ch" cx="50" cy="50" r="46"/><circle class="fl" cx="50" cy="50" r="46"/></g><g class="tks"></g></svg><span class="num"></span>`;
+    document.body.appendChild(el);
+    const cv = el.querySelector('canvas'), PX = 64;
+    const R = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, premultipliedAlpha: true });
+    R.setPixelRatio(1); R.setSize(PX, PX, false); R.setClearColor(0x000000, 0);
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0, 0.25, 2.9); cam.lookAt(0, 0, 0);
+    const spin = new T.Group(); scene.add(spin);
+    const shapes = new Map();
+    const sats = []; const sg = new T.IcosahedronGeometry(0.055, 0);
+    for (let i = 0; i < 15; i++) { const m = new T.Mesh(sg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); sats.push(m); }
+    const C = 2 * Math.PI * 46;
+    RG = { el, R, scene, cam, spin, shapes, sats, flame: null, C, fl: el.querySelector('.fl'), ch: el.querySelector('.ch'), tks: el.querySelector('.tks'), num: el.querySelector('.num'), t: 0, chip: 1, hold: 0, last: -1, heal: 0, ticks: '' };
+  }
+  const SF = 0.32 / 0.26;   // the copy is this much bigger than the Solid on the field (and its aura with it)
+  function ringShape(S) {
+    let g = RG.shapes.get(S); if (g) return g;
+    g = new T.Group();
+    const line = new T.LineSegments(new T.EdgesGeometry(S.geo), new T.LineBasicMaterial({ color: 0xffffff }));
+    const core = new T.Mesh(S.geo, new T.MeshBasicMaterial({ color: 0xffffff })); core.scale.setScalar(0.42);
+    const fill = new T.Mesh(S.geo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
+    g.add(line, core, fill); g.scale.setScalar(0.32 / S.circ); g.userData = { line, core, fill };
+    RG.spin.add(g); RG.shapes.set(S, g); return g;
+  }
+  const WHITE = new T.Color(1, 1, 1);
+  function ringFrame(dt, show) {
+    if (!show) { if (RG) RG.el.style.display = 'none'; badgeOff(false); return; }
+    if (!RG) makeRing();
+    RG.el.style.display = 'block'; badgeOff(true);
+    const S = game.solid, F = LAB.solidFire || { k: 0, n: 0 }, k = F.k || 0;
+    // the copy of the Solid: turning slowly, burning brighter with the aura like the real one
+    for (const [S2, g] of RG.shapes) g.visible = S2 === S;
+    const g = ringShape(S), u = g.userData, col = S.color;
+    u.line.material.color.copy(col).lerp(WHITE, Math.min(1, k * 0.6)); u.core.material.color.copy(col).lerp(WHITE, Math.min(1, k * 0.8)); u.fill.material.color.copy(col);
+    u.fill.material.opacity = Math.min(0.85, 0.22 + k * 0.3);
+    RG.t += dt; RG.spin.rotation.y += dt * 0.5; RG.spin.rotation.x = 0.25 + Math.sin(RG.t * 0.7) * 0.12;
+    // the fire aura: a copy of the field's own flame (same shader, same clock, same strength), facing the camera
+    if (F.mat && !RG.flame) {
+      const fm = F.mat.clone();   // added light that leaves the canvas see-through (alpha untouched), so it glows over the game
+      Object.assign(fm, { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor });
+      const m = new T.Mesh(new T.PlaneGeometry(1, 1), fm); m.scale.setScalar(3.2 * SF); m.position.z = -0.35 * SF; m.renderOrder = -1; RG.scene.add(m); RG.flame = m; }
+    if (RG.flame) { RG.flame.visible = k > 0.01; const U = RG.flame.material.uniforms; U.t.value = F.t || 0; U.k.value = k; U.col.value.copy(col); U.rs.value = 0.26; }
+    // the sparks orbiting it, as many as on the field
+    for (let i = 0; i < RG.sats.length; i++) {
+      const s = RG.sats[i]; s.visible = i < (F.n || 0); if (!s.visible) continue;
+      const n = F.n, a = F.even ? F.spin + i * Math.PI * 2 / n : F.spin * (i % 2 ? 1 : -0.8) + i * 2.399, tilt = F.even ? 0.45 : i * 0.7, r = (0.42 + F.res * 0.05) * F.dist * SF;
+      s.position.set(Math.cos(a) * r, Math.sin(a) * r * Math.sin(tilt), Math.sin(a) * r * Math.cos(tilt));
+      s.material.color.copy(col).lerp(WHITE, 0.4 + 0.1 * (i % 3)); s.scale.setScalar(F.size * SF);
+    }
+    RG.R.render(RG.scene, RG.cam);
+    // the ring: health, a red chip where it just lost some, white for a moment when it heals
+    const kk = life.hp / (life.max || 1);
+    if (RG.last >= 0 && kk < RG.last - 1e-4) { RG.hold = 0.5; RG.el.classList.remove('hit'); void RG.el.offsetWidth; RG.el.classList.add('hit'); }
+    if (RG.last >= 0 && kk > RG.last + 1e-4) RG.heal = 0.4;
+    RG.last = kk;
+    if ((RG.hold -= dt) <= 0) RG.chip += (kk - RG.chip) * (1 - Math.exp(-5 * dt)); if (RG.chip < kk) RG.chip = kk;
+    RG.heal -= dt;
+    RG.fl.style.strokeDasharray = (kk * RG.C).toFixed(1) + ' ' + RG.C.toFixed(1); RG.ch.style.strokeDasharray = (RG.chip * RG.C).toFixed(1) + ' ' + RG.C.toFixed(1);
+    const hex = hexOf(S); if (RG.el.style.getPropertyValue('--sc') !== hex) RG.el.style.setProperty('--sc', hex);
+    const cls = 'ar-ring' + (kk <= 0.3 ? ' low' : '') + (RG.el.classList.contains('hit') ? ' hit' : '') + (RG.heal > 0 ? ' heal' : ''); if (RG.el.className !== cls) RG.el.className = cls;
+    if (RG.ticks !== life.max + '') { RG.ticks = life.max + ''; let h = ''; for (let i = 0; i < life.max; i++) { const a = i / life.max * Math.PI * 2 - Math.PI / 2; h += `<line class="tk" x1="${(50 + Math.cos(a) * 43.5).toFixed(2)}" y1="${(50 + Math.sin(a) * 43.5).toFixed(2)}" x2="${(50 + Math.cos(a) * 48.5).toFixed(2)}" y2="${(50 + Math.sin(a) * 48.5).toFixed(2)}"/>`; } RG.tks.innerHTML = h; }
+    const nTxt = Math.ceil(life.hp - 1e-6) + ''; if (RG.num.textContent !== nTxt) RG.num.textContent = nTxt;
+  }
+  let badgeHidden = false;
+  function badgeOff(on) {   // the game's own corner badge sits in the same corner: it steps aside while the ring shows
+    if (on === badgeHidden) return; badgeHidden = on;
+    const b = LAB.get('hud.badge') ?? 1;
+    document.body.classList.toggle('lab-nobadge', on || !b); game.hudOff = on || !b;
+  }
+
+  function hudFrame(dt) {   // every frame while the Archon is on
+    stageFrame();
+    const bossOn = !!(A && get('bossBar', 1) && D.alive && !D.dying && A.grow > 0.3), lifeShown = lifeOn(), style = get('lifeStyle', 2);
+    ringFrame(dt, lifeShown && style === 2);
+    const topLife = lifeShown && style < 2;
+    topEl.style.display = bossOn || topLife ? 'flex' : 'none';
+    if (!bossOn && !topLife) return;
+    if ((hud.place -= dt) <= 0) { hud.place = 0.3; placeTop(); }
     bossEl.style.display = bossOn ? 'block' : 'none';
     if (bossOn) {
       const max = game.demonMax || 1, k = Math.max(0, D.hp / max);
-      if (hud.lastHp >= 0 && D.hp < hud.lastHp - 0.01) { hud.hitT = 0.12; hud.bossHold = 0.55; }
-      hud.lastHp = D.hp; hud.boss = k;
+      if (hud.lastHp >= 0 && D.hp < hud.lastHp - 0.01) { hud.hitT = 0.1; hud.bossHold = 0.55; }
+      hud.lastHp = D.hp;
       if ((hud.bossHold -= dt) <= 0) hud.bossChip += (k - hud.bossChip) * (1 - Math.exp(-5 * dt));
       if (hud.bossChip < k) hud.bossChip = k;
-      pct(bFill, k); pct(bChip, hud.bossChip);
-      hud.hitT -= dt;
-      const ticks = Math.round(get('barTicks', 4)) + ''; if (ticks !== hud.ticks) { hud.ticks = ticks; barEl.querySelectorAll('.tick').forEach(e => e.remove()); for (let i = 1; i < +ticks; i++) { const t = document.createElement('i'); t.className = 'tick'; t.style.left = (i / +ticks * 100) + '%'; barEl.appendChild(t); } }
+      pct(bFill, k); pct(bChip, hud.bossChip); hud.hitT -= dt;
+      const n = stages(), tk = n + '';
+      if (tk !== hud.ticks) { hud.ticks = tk; barEl.querySelectorAll('.tick').forEach(e => e.remove()); for (let i = 1; i < n; i++) { const t = document.createElement('i'); t.className = 'tick'; t.style.left = (i / n * 100) + '%'; barEl.appendChild(t); } }
       const shield = get('shield', 0) && guardsUp() > 0, match = !!LAB.get('match.on'), cap = LAB.get('match.capture') ?? 0.2, weak = match && k <= cap;
-      bMark.style.display = match ? 'block' : 'none'; if (match) { bMark.style.left = (cap * 100).toFixed(1) + '%'; const mt = document.querySelector('.mt-hud'); if (mt) barEl.style.setProperty('--mt-col', mt.style.getPropertyValue('--mt-col')); }
+      bMark.style.display = match ? 'block' : 'none';
+      if (match) { bMark.style.left = (cap * 100).toFixed(1) + '%'; const mt = document.querySelector('.mt-hud'); if (mt) barEl.style.setProperty('--mt-col', mt.style.getPropertyValue('--mt-col')); }
       const cls = 'ar-bar' + (weak ? ' weak' : A.red > 0.3 ? ' red' : '') + (hud.hitT > 0 ? ' hit' : '') + (shield ? ' shield' : '');
       if (barEl.className !== cls) barEl.className = cls;
-      const tag = weak ? '' : A.red > 0.3 ? 'WARNING' : A.dim > 0.5 ? 'OPENING' : '', tcls = 'ar-tag' + (tag ? ' on' : '') + (tag && tag !== 'WARNING' ? ' open' : '');
+      const open = n > 1 && isOpen() && A.dim > 0.5;
+      const tag = weak ? '' : A.red > 0.3 ? 'WARNING' : A.dim > 0.5 ? (stg.broke ? 'BROKEN' : 'OPENING') : '', tcls = 'ar-tag' + (tag ? ' on' : '') + (tag === 'OPENING' ? ' open' : '');
       if (tagEl.textContent !== tag) tagEl.textContent = tag; if (tagEl.className !== tcls) tagEl.className = tcls;
-      const n = Math.round(get('guards', 4)), gk = G.slice(0, n).map(Gd => Gd.up ? 1 : 0).join('');
-      if (gk !== hud.guards) { hud.guards = gk; guardsEl.innerHTML = gk.split('').map(c => `<i class="${c === '1' ? '' : 'off'}"></i>`).join(''); }
+      // a dot for each stage: lit while it stands, blinking while it can be broken, flashing out when it breaks
+      const left = stagesLeft(D.hp), key = n > 1 ? n + ':' + left + ':' + (open ? 1 : 0) + ':' + hud.gone : '';
+      if (key !== hud.stages) { hud.stages = key; stagesEl.innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<i class="${i < left ? (open && i === left - 1 ? 'now' : '') : (i === hud.gone ? 'gone' : 'off')}"></i>`).join('') : ''; }
     } else hud.lastHp = -1;
-    // the Solid
-    const bar = !!get('lifeStyle', 2);
-    lifeEl.style.display = lifeShown && !bar ? 'flex' : 'none';
-    slEl.style.display = lifeShown && bar ? 'flex' : 'none';
-    if (lifeShown && bar) {
+    // the Solid, up here (BAR or PIPS)
+    const bar = style === 1;
+    lifeEl.style.display = topLife && !bar ? 'flex' : 'none';
+    slEl.style.display = topLife && bar ? 'flex' : 'none';
+    if (topLife && bar) {
       const k = life.hp / (life.max || 1);
-      if (k < hud.s - 1e-4) { hud.sHold = 0.5; slEl.classList.remove('hit'); void slEl.offsetWidth; slEl.classList.add('hit'); }
-      if (k > hud.s + 1e-4) hud.healT = 0.5;
+      if (k < hud.s - 1e-4) hud.sHold = 0.5;
       hud.s = k;
-      if ((hud.sHold -= dt) <= 0) hud.sChip += (k - hud.sChip) * (1 - Math.exp(-5 * dt));
-      if (hud.sChip < k) hud.sChip = k;
-      pct(sFill, k); pct(sChip, hud.sChip); hud.healT -= dt; sHeal.style.opacity = Math.max(0, hud.healT * 1.6).toFixed(2); pct(sHeal, k);
+      if ((hud.sHold -= dt) <= 0) hud.sChip += (k - hud.sChip) * (1 - Math.exp(-5 * dt)); if (hud.sChip < k) hud.sChip = k;
+      pct(sFill, k); pct(sChip, hud.sChip);
       const tk = life.max + ''; if (tk !== hud.sticks) { hud.sticks = tk; sBar.querySelectorAll('.tick').forEach(e => e.remove()); for (let i = 1; i < life.max; i++) { const t = document.createElement('i'); t.className = 'tick'; t.style.left = (i / life.max * 100) + '%'; sBar.appendChild(t); } }
-      const S = game.solid, key = S ? S.name + ':' + (S.color ? S.color.getHex() : S.col) : '';
-      if (key !== hud.solidKey) { hud.solidKey = key; const hex = '#' + ((S && S.color ? S.color.getHex() : S ? S.col : 0xffffff) >>> 0).toString(16).padStart(6, '0'); slEl.style.setProperty('--sc', hex); sIco.style.clipPath = ICON[S && S.name] || ICON.octahedron; }
+      const S = game.solid, key = S ? S.name + ':' + hexOf(S) : '';
+      if (key !== hud.solidKey) { hud.solidKey = key; slEl.style.setProperty('--sc', hexOf(S)); sIco.style.clipPath = ICON[S && S.name] || ICON.octahedron; }
       const nTxt = Math.ceil(life.hp - 1e-6) + ''; if (sN.textContent !== nTxt) sN.textContent = nTxt;
-      const lc = 'ar-sl' + (k <= 0.3 ? ' low' : '') + (slEl.classList.contains('hit') ? ' hit' : ''); if (slEl.className !== lc) slEl.className = lc;
+      const lc = 'ar-sl' + (k <= 0.3 ? ' low' : ''); if (slEl.className !== lc) slEl.className = lc;
     }
   }
-  function drawLife(lost) {   // PIPS (the old look), redrawn when it changes; BAR is drawn each frame by hudFrame
+  function drawLife(lost) {   // PIPS (the old look), redrawn when it changes; BAR and RING are drawn each frame by hudFrame
     const on = lifeOn(); if (!on) { lifeEl.style.display = 'none'; return; }
     if (get('lifeStyle', 2)) return;
     const k = life.max + ':' + life.hp + ':' + (lost || 0); if (k === life.shown && !lost) return; life.shown = k;
@@ -840,7 +925,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     }
     // the health bar, above it
     const hb = game.hpBar, max = game.demonMax;
-    hb.visible = D.hp < max && !get('bossBar', 2); hb.position.set(D.pos.x, (A.y + 4.2) * s, D.pos.z); hb.quaternion.copy(game.camera.quaternion); hb.scale.setScalar(2.2 * s);
+    hb.visible = D.hp < max && !get('bossBar', 1); hb.position.set(D.pos.x, (A.y + 4.2) * s, D.pos.z); hb.quaternion.copy(game.camera.quaternion); hb.scale.setScalar(2.2 * s);
     if (hb.children[1]) hb.children[1].scale.x = Math.max(0.001, Math.min(1, D.hp / max));
   }
   function lerpAng(a, b, k) { return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k; }
@@ -892,14 +977,13 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'rushSpeed', label: 'Rush speed', help: 'How fast a rusher runs, times Defender speed', min: 1, max: 2.5, step: 0.05, value: 1.4, fmt: (x) => x.toFixed(2) + '×' },
     { id: 'shotKill', label: 'Shots break them', help: 'ON: a shot breaks a defender in one hit and a super shot flies on through it; a pass never hurts one. OFF: any fast throw hurts one (Defender toughness)', kind: 'onoff', value: 1 },
     { id: 'rings', label: 'Rings', help: 'UPRIGHT: the rings of eyes stand round the core eye, facing you, so they never cover it. GYRO: they turn on every axis like a gyroscope', min: 0, max: 1, step: 1, value: 1, fmt: (x) => ['GYRO', 'UPRIGHT'][x] },
-    { id: 'bossBar', label: 'Boss bar', help: 'ANIME: the Aura Clash meter at the top, its health as power, flaring down a level at each third lost. TOP: a plain long bar at the top with the damage draining away. Both show its name, warnings and defenders. OVER IT: the small bar above it', min: 0, max: 2, step: 1, value: 2, dice: false, fmt: (x) => ['OVER IT', 'TOP', 'ANIME'][x] },
-    { id: 'bossEl', label: 'Boss bar colours', help: 'The ANIME boss bar\'s colours: ARCANE purple, THUNDER blue and gold, SOLAR fire, SOLID the Solid\'s colour (the lightning and ribbons follow the Screen shelf\'s Aura element)', min: 0, max: 3, step: 1, value: 2, dice: false, fmt: (x) => EL_KEYS[x].toUpperCase() },
-    { id: 'animeTop', label: 'Anime full', help: 'How far a full ANIME bar fills: 99 stops it at LV.2 (ribbons and some lightning), 100 lets it reach LV.3 MAX (the full lightning storm) whenever the Archon or the Solid is at full health', min: 60, max: 100, step: 1, value: 99, dice: false, fmt: (x) => (x >= 100 ? 'LV.3 MAX' : x + '%') },
-    { id: 'barTicks', label: 'Bar sections', help: 'Marks that split the boss bar into parts', min: 1, max: 10, step: 1, value: 4, dice: false },
+    { id: 'bossBar', label: 'Boss bar', help: 'TOP: a thin bar at the top of the screen with its name, warnings, a dot for each stage and the damage draining away. OVER IT: the small bar above it', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVER IT', 'TOP'][x] },
+    { id: 'stages', label: 'Stages', help: 'Its health in parts, a dot each by the boss bar. Each opening, hurt it enough to break one stage (it can\'t lose more than one an opening). 1: no stages', min: 1, max: 8, step: 1, value: 4 },
+    { id: 'outside', label: 'Outside the opening', help: 'How much a hit does while it isn\'t open (with Stages): a stage only breaks in the opening', min: 0, max: 1, step: 0.05, value: 0.3, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'solidLife', label: 'Solid life', help: 'The Solid has health, the team\'s life. A defender that reaches a pass takes it, then pulses and hurts it unless you run into it in time', kind: 'onoff', value: 0,
       apply: (v) => { if (v) resetLife(); else { for (const Gd of G) if (Gd.hold) letGo(Gd); drawLife(); } } },
     { id: 'solidHp', label: 'Solid health', help: 'How much the Solid can take before it shatters', min: 3, max: 20, step: 1, value: 10, apply: () => resetLife() },
-    { id: 'lifeStyle', label: 'Solid bar', help: 'ANIME: an Aura Clash meter in the Solid\'s colour. BAR: a plain bar with the Solid\'s shape and colour, red where it just lost health, flashing when it heals. PIPS: a row of diamonds', min: 0, max: 2, step: 1, value: 2, dice: false, fmt: (x) => ['PIPS', 'BAR', 'ANIME'][x], apply: () => { life.shown = ''; drawLife(); } },
+    { id: 'lifeStyle', label: 'Solid bar', help: 'RING: a ring of health in the bottom left corner round a copy of the Solid, turning slowly, with the same aura as the real one. BAR: a bar under the boss bar. PIPS: a row of diamonds', min: 0, max: 2, step: 1, value: 2, dice: false, fmt: (x) => ['PIPS', 'BAR', 'RING'][x], apply: () => { life.shown = ''; drawLife(); } },
     { id: 'stealDmg', label: 'Pulse damage', help: 'What a defender\'s pulse takes from the Solid', min: 1, max: 10, step: 1, value: 3 },
     { id: 'stealTime', label: 'Time to free it', help: 'How long a defender holds the Solid before it pulses: run into it before then', min: 0.4, max: 4, step: 0.1, value: 1.4, fmt: (x) => x.toFixed(1) + ' S' },
     { id: 'heal', label: 'Catch heals', help: 'Health a catch from a pass gives back to the Solid', min: 0, max: 3, step: 0.25, value: 0.5 },
