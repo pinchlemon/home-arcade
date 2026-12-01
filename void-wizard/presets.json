@@ -3559,6 +3559,7 @@
         "time.speed": 1.1,
         "world.solidGravity": 1.6,
         "world.bounce": 0.7,
+        "map.pick": 2,
         "map.size": 60,
         "map.grass": 0,
         "map.sway": 0,
@@ -3571,7 +3572,7 @@
         "solid.trail": 0.4,
         "party.aim": 3,
         "party.passSpeed": 2.2,
-        "party.magnet": 0.5,
+        "party.magnet": 0.2,
         "party.magnetUp": 1,
         "party.magnetAll": 1,
         "party.magnetRange": 8,
@@ -3606,8 +3607,10 @@
         "madden.on": 1,
         "madden.lobSpeed": 16,
         "madden.bulletSpeed": 29,
-        "madden.lead": 1.5,
-        "madden.follow": 0.5,
+        "madden.lead": 7,
+        "madden.follow": 1,
+        "madden.runErr": 2.25,
+        "madden.pressure": 1.75,
         "bodies.demon": 3,
         "demon.aggression": 2,
         "demon.flash": 1,
@@ -3701,13 +3704,13 @@
         "rules.for1": 0.5,
         "abilities.on": 1,
         "health.on": 1,
-        "health.contact": 1,
-        "map.pick": 2
+        "health.contact": 1
       },
       "labels": {
         "time.speed": "Feel & time · Game speed 1.1",
         "world.solidGravity": "Solid · Solid gravity 1.6",
         "world.bounce": "Solid · Solid bounce 0.7",
+        "map.pick": "Map · Map ASTRAL ARENA",
         "map.size": "Map · Dome size 60",
         "map.grass": "Map · Grass detail OFF",
         "map.sway": "Map · Grass sway OFF",
@@ -3720,7 +3723,7 @@
         "solid.trail": "Solid look · Trail 40%",
         "party.aim": "Passing · Pass help ANY WAY",
         "party.passSpeed": "Passing · Pass speed 2.2",
-        "party.magnet": "Passing · Pass magnet 50%",
+        "party.magnet": "Passing · Pass magnet 20%",
         "party.magnetUp": "Passing · Magnet height ON",
         "party.magnetAll": "Passing · Magnet any throw ON",
         "party.magnetRange": "Passing · Magnet reach 8 M",
@@ -3755,8 +3758,10 @@
         "madden.on": "Passing · Madden passing ON",
         "madden.lobSpeed": "Passing · Lob speed 16.0",
         "madden.bulletSpeed": "Passing · Bullet speed 29",
-        "madden.lead": "Passing · Lead 1.5",
-        "madden.follow": "Passing · Lead the run 0.5",
+        "madden.lead": "Passing · Lead 7.0",
+        "madden.follow": "Passing · Lead the run 1.0",
+        "madden.runErr": "Passing · Running spread 2.25",
+        "madden.pressure": "Passing · Pressure spread 1.75",
         "bodies.demon": "Demon · Demon size 3.0",
         "demon.aggression": "Demon · Aggression 2.0",
         "demon.flash": "Demon · White flash ON",
@@ -3850,10 +3855,9 @@
         "rules.for1": "Rules · Rule 1: for 0.5 S",
         "abilities.on": "Abilities · Abilities ON",
         "health.on": "Wizards · Health ON",
-        "health.contact": "Demon · Centipede hurts ON",
-        "map.pick": "Map · Map ASTRAL ARENA"
+        "health.contact": "Demon · Centipede hurts ON"
       },
-      "made": 1796138532649
+      "made": 1796140886603
     }
   ]
 }
