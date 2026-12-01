@@ -129,7 +129,79 @@ LAB.shelf('solidlook', 'Solid look', (game) => {
   window.FEATURES.on('camera', () => { const g = get('glow', 1); if (g !== 1) game.orbMark.material.opacity = Math.min(1, game.orbMark.material.opacity * g); }, 'lab');
   const pct = (x) => (x ? Math.round(x * 100) + '%' : 'OFF');
   const NAMES = ['Tetrahedron', 'Cube', 'Octahedron', 'Dodecahedron', 'Icosahedron'];
+  // ---------------------------------------------------------------- Shape change: an animation when the Solid becomes another
+  // FORGE: the old shape bursts into its edges, which fly off spinning and fade, while the new shape's edges fly in from
+  // all round and lock together (the real Solid shows once they're home, with a flash in its colour). SHATTER: only the
+  // bursting; the new shape is there at once (with the game's own pop). GAME: just the game's own pop.
+  let lastSolid = game.solid, anim = null;
+  const qa = new T.Quaternion(), va = new T.Vector3(), vb = new T.Vector3(), vm = new T.Vector3(), wp = new T.Vector3();
+  function edgesOf(s, out, spread) {   // each edge: its two ends (in the solid's own space) and how it flies
+    const eg = new T.EdgesGeometry(s.geo), p = eg.attributes.position, list = [];
+    for (let i = 0; i < p.count; i += 2) {
+      const a = new T.Vector3().fromBufferAttribute(p, i), b = new T.Vector3().fromBufferAttribute(p, i + 1), m = a.clone().add(b).multiplyScalar(0.5);
+      const dir = m.clone().normalize().add(new T.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.8)).normalize();
+      list.push({ a: a.sub(m), b: b.sub(m), m, dir, axis: new T.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin: (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6), far: spread * (0.8 + Math.random() * 0.6) });
+    }
+    eg.dispose();
+    const geo = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(new Float32Array(list.length * 6), 3));
+    const line = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
+    line.frustumCulled = false; out.add(line);
+    return { list, line };
+  }
+  function place(E, k, out) {   // k: 0 in place, 1 flown off (out: away and spinning; in reverse for coming in)
+    const pa = E.line.geometry.attributes.position;
+    E.list.forEach((e, i) => {
+      qa.setFromAxisAngle(e.axis, e.spin * k);
+      const sc = 1 - 0.5 * k;
+      va.copy(e.a).multiplyScalar(sc).applyQuaternion(qa); vb.copy(e.b).multiplyScalar(sc).applyQuaternion(qa);
+      vm.copy(e.m).addScaledVector(e.dir, e.far * k);
+      pa.setXYZ(i * 2, vm.x + va.x, vm.y + va.y, vm.z + va.z); pa.setXYZ(i * 2 + 1, vm.x + vb.x, vm.y + vb.y, vm.z + vb.z);
+    });
+    pa.needsUpdate = true;
+  }
+  function endAnim() {
+    if (!anim) return;
+    game.scene.remove(anim.g); for (const E of [anim.old, anim.nu]) if (E) { E.line.geometry.dispose(); E.line.material.dispose(); }
+    if (anim.hid && game.solid === anim.to) anim.to.g.visible = true;
+    anim = null;
+  }
+  function startAnim(from, to) {
+    endAnim();
+    const mode = get('change', 1); if (!mode) return;
+    const g = new T.Group(); g.matrixAutoUpdate = false; game.scene.add(g);
+    anim = { g, from, to, t: 0, len: get('changeTime', 0.6), mode, old: edgesOf(from, g, 2.2), nu: mode === 1 ? edgesOf(to, g, 3) : null, hid: mode === 1, done: false };
+    anim.old.line.material.color.copy(from.color).lerp(WHITE, 0.3);
+    if (anim.nu) { anim.nu.line.material.color.copy(to.color).lerp(WHITE, 0.5); to.g.visible = false; }
+    game.orbMesh.getWorldPosition(wp); game.fxSphere(wp.clone(), from.color.getHex(), 1.2, 0.2);
+    game.sparkBurst(wp.clone(), 14, 3.5, 0.5, 2.5, from.color.getHex());
+  }
+  function animFrame(dt) {
+    if (game.solid !== lastSolid) { const was = lastSolid; lastSolid = game.solid; startAnim(was, game.solid); }
+    if (!anim) return;
+    if (game.solid !== anim.to) { endAnim(); return; }
+    anim.t += dt; const u = Math.min(1, anim.t / anim.len);
+    anim.to.g.updateWorldMatrix(true, false); anim.g.matrix.copy(anim.to.g.matrixWorld); anim.g.matrixWorldNeedsUpdate = true;
+    // the old edges: off in the first half, fading
+    const uo = Math.min(1, u / 0.6), eo = 1 - Math.pow(1 - uo, 3);
+    place(anim.old, eo); anim.old.line.material.opacity = 1 - uo; anim.old.line.visible = uo < 1;
+    if (anim.nu) {   // the new edges: flying in, slowing as they lock together
+      const ui = Math.max(0, (u - 0.15) / 0.85), ei = Math.pow(1 - ui, 3);
+      place(anim.nu, ei); anim.nu.line.material.opacity = Math.min(1, ui * 3);
+      if (u >= 1 && !anim.done) {
+        anim.done = true; anim.to.g.visible = true; anim.hid = false;
+        game.orbMesh.getWorldPosition(wp); const c = anim.to.color.getHex();
+        game.fxSphere(wp.clone(), c, 1.8, 0.3); game.sparkBurst(wp.clone(), 26, 4.5, 0.6, 3, c); game.fxRing(wp.x, wp.z, c, 2.4, 0.4, 0, Math.max(0.05, wp.y - 0.5));
+        game.orb.flash = Math.max(game.orb.flash || 0, 3);
+      }
+    }
+    if (u >= 1) endAnim();
+  }
+  const CHANGE = ['GAME', 'FORGE', 'SHATTER'];
+  window.FEATURES.on('frame', (dt) => animFrame(dt), 'lab');   // (always: the default, FORGE, is on)
+
   return [
+    { id: 'change', label: 'Shape change', help: 'When the Solid becomes another shape. FORGE: the old one bursts into its edges and the new one\'s edges fly in and lock together. SHATTER: only the burst. GAME: the game\'s own pop', min: 0, max: 2, step: 1, value: 1, fmt: (x) => CHANGE[x], apply: (v) => { if (!v) endAnim(); } },
+    { id: 'changeTime', label: 'Change time', help: 'How long the shape change takes', min: 0.2, max: 1.5, step: 0.05, value: 0.6, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'solid.core', label: 'Core size', help: 'The small solid shape in the middle (0 is none: just the frame and shell)', min: 0, max: 1, step: 0.02, value: 0.42, dice: true, fmt: pct, apply: shape },
     { id: 'solid.coreBright', label: 'Core brightness', help: 'How bright the small shape in the middle is: below 100% it dims, above it lights up in its own colour', min: 0, max: 3, step: 0.1, value: 1, dice: true, fmt: pct },
     { id: 'solid.shell', label: 'Shell', help: 'The faint see-through skin; it brightens as resonance builds', min: 0, max: 4, step: 0.25, value: 1, dice: true, fmt: pct },

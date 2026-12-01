@@ -348,6 +348,9 @@ LAB.shelf('archon', 'Archon', (game) => {
   const rush = { holder: null, set: new Set(), count: 0, after: 0, last: 0 };   // who's rushing the passer this hold
   const stats = LAB.archonStats = { sacks: 0, swats: 0, breaks: 0, orbHits: 0, steals: 0, rescues: 0, pulses: 0, shatters: 0 };   // counts, for tests
 
+  // where the last throw left from (for Intercepts: how far a pass had gone when a defender reached it)
+  const throwFrom = { W: null, x: 0, z: 0 };
+  window.FEATURES.on('throw', (W) => { throwFrom.W = W; throwFrom.x = W.pos.x; throwFrom.z = W.pos.z; }, 'lab');
   // ---------------------------------------------------------------- Solid life: the team's shared health, on the Solid
   const life = { hp: 10, max: 10, shown: '' };
   const lifeOn = () => !!(get('solidLife', 0) && game.bossHook === hook);
@@ -927,7 +930,23 @@ LAB.shelf('archon', 'Archon', (game) => {
         const hard = (shotKill ? !pass && (spd > 17 || superShot) : spd > 17) && Gd.hurtCD <= 0, ready = Gd.stunT <= 0 && Gd.swatCD <= 0;
         // ready, it swats anything in its reach; hurt or busy, only a fast throw at its body connects
         if (((ready && od < reachR + 0.3) || (hard && od < 1.1 + (superShot ? 0.4 : 0) && Math.abs(o.p.y - Gd.y) < 1.1)) && !catcherNear(o.p.x, o.p.z, o.last)) {
-          if (!hard && lifeOn() && !G.some(H => H.hold)) { take(Gd, o); Gd.swatCD = 0.8; continue; }
+          if (!hard) {
+            // a pass: close to the thrower it's usually only knocked away; further out it's usually picked off
+            // (Intercepts: taken with Solid life, else caught and thrown back toward the Archon)
+            const from = throwFrom.W === o.last ? throwFrom : o.last.pos, far = Math.hypot(Gd.pos.x - from.x, Gd.pos.z - from.z);
+            const near = get('deflectNear', 7), long = Math.max(near + 1, get('interceptFar', 18));
+            const pick = get('intercept', 1) ? clamp((far - near) / (long - near), 0, 1) * get('interceptMax', 0.85) + 0.05 : (lifeOn() ? 1 : 0);
+            if (Math.random() < pick) {
+              if (lifeOn() && !G.some(H => H.hold)) { take(Gd, o); Gd.swatCD = 0.8; stats.picks = (stats.picks || 0) + 1; continue; }
+              if (get('intercept', 1)) {
+                const ax = D.pos.x - Gd.pos.x, az = D.pos.z - Gd.pos.z, al = Math.hypot(ax, az) || 1;
+                o.p.set(Gd.pos.x, Gd.y + 0.6, Gd.pos.z); loose(o, ax / al * 7, 6, az / al * 7); o.touched = false;
+                tv.set(Gd.pos.x, Gd.y, Gd.pos.z); game.fxRing(Gd.pos.x, Gd.pos.z, 0xff4050, 2.6, 0.4); game.sparkBurst(tv, 16, 3, 0.4, 2, 0xff6070); game.shake(0.12);
+                try { game.popup('PICKED OFF', new T.Vector3(Gd.pos.x, Gd.y + 2, Gd.pos.z), '#ff6a7a', true); } catch (e) {}
+                Gd.swatCD = 0.8; Gd.flash = 1; stats.picks = (stats.picks || 0) + 1; continue;
+              }
+            } else if (get('intercept', 1)) { try { game.popup('DEFLECTED', new T.Vector3(Gd.pos.x, Gd.y + 2, Gd.pos.z), '#ffd0a0', true); } catch (e) {} stats.deflects = (stats.deflects || 0) + 1; }
+          }
           const pierce = hard && shotKill && superShot;
           if (!pierce) { knockOff(Gd, o, hard); stats.swats++; }
           Gd.swatCD = 0.8; if (hard) Gd.hurtCD = 0.3;
@@ -1130,6 +1149,10 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'guardRing', label: 'Guard distance', help: 'How far from the Archon they circle when there are no lanes to cover', min: 6, max: 26, step: 1, value: 13, fmt: (x) => x + ' M' },
     { id: 'guardHp', label: 'Defender toughness', help: 'Fast throws it takes to break one', min: 1, max: 8, step: 1, value: 3 },
     { id: 'guardBack', label: 'Defender return', help: 'How long a broken one stays gone', min: 2, max: 40, step: 1, value: 12, fmt: (x) => x + ' S' },
+    { id: 'intercept', label: 'Intercepts', help: 'A pass a defender reaches close to the thrower is usually only deflected; further out it\'s usually picked off (taken with Solid life, else caught and thrown back toward the Archon). OFF: always swatted (taken with Solid life)', kind: 'onoff', value: 1 },
+    { id: 'deflectNear', label: 'Deflects within', help: 'Closer than this to the thrower, passes are deflected', min: 2, max: 20, step: 1, value: 7, fmt: (x) => x + ' M' },
+    { id: 'interceptFar', label: 'Picked off past', help: 'Further than this from the thrower, passes are picked off as often as they can be', min: 6, max: 40, step: 1, value: 18, fmt: (x) => x + ' M' },
+    { id: 'interceptMax', label: 'Pick-off chance', help: 'How often a long pass a defender reaches is picked off', min: 0, max: 1, step: 0.05, value: 0.85, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'loose', label: 'Go for loose balls', help: 'A loose Solid (on the ground, or bouncing with nobody\'s throw behind it): the nearest defender goes for it, then takes it (with Solid life) or knocks it back toward the Archon', kind: 'onoff', value: 1 },
     { id: 'looseMax', label: 'Loose ball chasers', help: 'How many defenders go for a loose Solid', min: 1, max: 5, step: 1, value: 1 },
     { id: 'looseSpeed', label: 'Loose ball speed', help: 'How fast they go for it, times Defender speed', min: 0.8, max: 2.5, step: 0.05, value: 1.3, fmt: (x) => x.toFixed(2) + '×' },
