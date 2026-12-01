@@ -135,7 +135,7 @@ LAB.shelf('archon', 'Archon', (game) => {
       if (!A) build();
       if (game.bossHook !== hook) { game.bossHook = hook; hideCentipede(); D.alive = false; D.dying = false; D.spawnT = 0.6; game.hpBar.visible = false; }
     } else if (game.bossHook === hook) {
-      game.bossHook = null; topEl.style.display = 'none'; ringFrame(0, false); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
+      game.bossHook = null; topEl.style.display = 'none'; ringFrame(0, false); igFrame(); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
       D.alive = false; D.dying = false; D.spawnT = 0.8; D.state = 'walk'; game.hpBar.visible = false; game.labBreathing = false;
     }
   }
@@ -461,7 +461,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     el.innerHTML = `<canvas></canvas><svg viewBox="0 0 100 100"><g transform="rotate(-90 50 50)"><circle class="tr" cx="50" cy="50" r="46"/><circle class="ch" cx="50" cy="50" r="46"/><circle class="fl" cx="50" cy="50" r="46"/></g><g class="tks"></g></svg><span class="num"></span>`;
     document.body.appendChild(el);
     const cv = el.querySelector('canvas'), PX = 64;
-    const R = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, premultipliedAlpha: true });
+    const R = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
     R.setPixelRatio(1); R.setSize(PX, PX, false); R.setClearColor(0x000000, 0);
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0, 0.25, 2.9); cam.lookAt(0, 0, 0);
     const spin = new T.Group(); scene.add(spin);
@@ -527,6 +527,99 @@ LAB.shelf('archon', 'Archon', (game) => {
     document.body.classList.toggle('lab-nobadge', on || !b); game.hudOff = on || !b;
   }
 
+  // ---- IN GAME (HUD style): the boss bar and the Solid ring painted into the game's own picture before the screen
+  // effects (LAB.screen.addPre), so pixels, colours, the curved screen, PS1, PS2 and film work on them like on the rest.
+  // Each is drawn into a small 2D canvas from where its DOM copy sits (kept, see-through, for the layout), then laid on
+  // a quad over that place.
+  const IG = { added: false, on: false, qs: null, qc: null, layers: [], goneAt: 0, gone: -1, shakeAt: 0 };
+  const inGame = () => get('hudStyle', 1) === 1 && !!LAB.screen;
+  const igStage = { active: () => IG.on, render: (r, rt) => igRender(r, rt) };
+  function igLayer(i) {
+    let L = IG.layers[i]; if (L) return L;
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d'), tex = new T.CanvasTexture(cv);
+    tex.minFilter = T.LinearFilter; tex.generateMipmaps = false; tex.premultiplyAlpha = true;
+    const mat = new T.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false,
+      uniforms: { tMap: { value: tex }, uRect: { value: new T.Vector4() }, uBri: { value: 1 } },
+      vertexShader: 'uniform vec4 uRect; varying vec2 vU; void main(){ vU = position.xy * 0.5 + 0.5; gl_Position = vec4(mix(uRect.xy, uRect.zw, vU), 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D tMap; uniform float uBri; varying vec2 vU; void main(){ vec4 c = texture2D(tMap, vU); c.rgb *= uBri; gl_FragColor = c; }' });
+    const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), mat); mesh.frustumCulled = false;
+    if (!IG.qs) { IG.qs = new T.Scene(); IG.qc = new T.Camera(); }
+    IG.qs.add(mesh); return (IG.layers[i] = { cv, cx, tex, mesh, w: 0, h: 0 });
+  }
+  function igText(c, str, x, y, size, col, sp) {   // pixel font, letter by letter (letter spacing everywhere)
+    c.font = size + 'px Silkscreen, ui-monospace, monospace'; c.textBaseline = 'top'; c.fillStyle = col;
+    c.shadowColor = 'rgba(0,0,0,0.9)'; c.shadowBlur = 3;
+    for (const ch of str) { c.fillText(ch, x, y); x += c.measureText(ch).width + sp; }
+    c.shadowBlur = 0;
+  }
+  function igBoss(c, now) {
+    const n = tagEl.getBoundingClientRect(), nm = q('.ar-name').getBoundingClientRect(), b = barEl.getBoundingClientRect();
+    igText(c, 'ARCHON', nm.left, nm.top, 8, 'rgba(234,220,192,0.8)', 3);
+    const tag = tagEl.textContent;
+    if (tag && !(tag === 'OPENING' && Math.floor(now * 3.3) % 2)) igText(c, tag, n.left, n.top, 7, tag === 'WARNING' ? '#ff7a6a' : '#fff0c8', 2);
+    const k = Math.max(0, D.hp / (game.demonMax || 1)), cls = barEl.className;
+    c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(b.left - 1, b.top - 1, b.width + 2, b.height + 2);
+    c.fillStyle = 'rgba(255,255,255,0.13)'; c.fillRect(b.left, b.top, b.width, b.height);
+    c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(b.left, b.top, b.width * hud.bossChip, b.height);
+    let g;
+    if (cls.includes('hit')) g = '#ffffff';
+    else if (cls.includes('weak')) g = Math.floor(now * 4) % 2 ? (barEl.style.getPropertyValue('--mt-col') || '#b07aff') : 'rgba(176,122,255,0.35)';
+    else { g = c.createLinearGradient(b.left, 0, b.right, 0); const red = cls.includes('red'); g.addColorStop(0, red ? '#c85048' : '#c89a50'); g.addColorStop(1, red ? '#ffb0a0' : '#f4e2b8'); }
+    c.fillStyle = g; c.shadowColor = 'rgba(255,210,140,0.45)'; c.shadowBlur = 5; c.fillRect(b.left, b.top, b.width * k, b.height); c.shadowBlur = 0;
+    c.fillStyle = '#000'; const ns = stages(); for (let i = 1; i < ns; i++) c.fillRect(b.left + b.width * i / ns - 1, b.top - 1, 2, b.height + 2);
+    if (bMark.style.display === 'block') { c.fillStyle = '#fff'; c.fillRect(b.left + b.width * (LAB.get('match.capture') ?? 0.2), b.top - 3, 1, b.height + 6); }
+    if (cls.includes('shield')) { c.strokeStyle = '#7ac8ff'; c.lineWidth = 1; c.strokeRect(b.left - 2, b.top - 2, b.width + 4, b.height + 4); }
+    // the stage dots
+    [...stagesEl.children].forEach((d, i) => {
+      const r = d.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, h = 4.2;
+      let lit = !d.classList.contains('off') && !d.classList.contains('gone'), sc = 1;
+      if (d.classList.contains('now') && Math.floor(now * 4) % 2) lit = false;
+      if (d.classList.contains('gone')) { const u = (now - IG.goneAt) / 0.7; if (u < 1) { lit = true; sc = 2 - u; } }
+      c.beginPath(); c.moveTo(cx, cy - h * sc); c.lineTo(cx + h * sc, cy); c.lineTo(cx, cy + h * sc); c.lineTo(cx - h * sc, cy); c.closePath();
+      if (lit) { c.fillStyle = sc > 1 ? '#ffffff' : '#f4e2b8'; c.shadowColor = 'rgba(255,200,120,0.7)'; c.shadowBlur = 5; c.fill(); c.shadowBlur = 0; }
+      else { c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1; c.stroke(); }
+    });
+  }
+  function igRing(c, now) {
+    const r = RG.el.getBoundingClientRect(), sh = now - IG.shakeAt < 0.3 ? Math.sin(now * 60) * 3 : 0;
+    const x0 = r.left + sh, s = r.width / 100, cx = x0 + 50 * s, cy = r.top + 50 * s, R = 46 * s;
+    c.drawImage(RG.R.domElement, x0 + 6 * s, r.top + 6 * s, 84 * s, 84 * s);
+    const kk = life.hp / (life.max || 1), col = hexOf(game.solid), low = kk <= 0.3 && Math.floor(now * 4) % 2;
+    c.lineWidth = 4 * s;
+    c.strokeStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#ff4050'; c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * RG.chip); c.stroke();
+    if (!low) { c.strokeStyle = RG.heal > 0 ? '#ffffff' : col; c.shadowColor = col; c.shadowBlur = 4; c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * kk); c.stroke(); c.shadowBlur = 0; }
+    c.strokeStyle = '#000'; c.lineWidth = 2 * s;
+    for (let i = 0; i < life.max; i++) { const a = i / life.max * Math.PI * 2 - Math.PI / 2; c.beginPath(); c.moveTo(cx + Math.cos(a) * 43.5 * s, cy + Math.sin(a) * 43.5 * s); c.lineTo(cx + Math.cos(a) * 48.5 * s, cy + Math.sin(a) * 48.5 * s); c.stroke(); }
+    const nr = RG.num.getBoundingClientRect(); igText(c, RG.num.textContent, nr.left, nr.top, 9, '#ffffff', 0);
+  }
+  function igRender(r, rt) {
+    const W = innerWidth, H = innerHeight, sx = rt.width / W, sy = rt.height / H, now = performance.now() / 1000, jobs = [];
+    if (bossEl.style.display === 'block' && topEl.style.display !== 'none') jobs.push([bossEl.getBoundingClientRect(), igBoss, 14]);
+    if (RG && RG.el.style.display === 'block') jobs.push([RG.el.getBoundingClientRect(), igRing, 6]);
+    IG.layers.forEach(L => { L.mesh.visible = false; });
+    jobs.forEach(([b, draw, pad], i) => {
+      const L = igLayer(i), x0 = Math.floor(b.left - pad), y0 = Math.floor(b.top - pad), x1 = Math.ceil(b.right + pad), y1 = Math.ceil(b.bottom + pad);
+      const cw = Math.max(2, Math.round((x1 - x0) * sx)), ch = Math.max(2, Math.round((y1 - y0) * sy));
+      if (L.w !== cw || L.h !== ch) { L.cv.width = cw; L.cv.height = ch; L.w = cw; L.h = ch; L.tex.dispose(); }
+      const c = L.cx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch); c.setTransform(sx, 0, 0, sy, -x0 * sx, -y0 * sy);
+      draw(c, now);
+      L.tex.needsUpdate = true; L.mesh.visible = true;
+      const U = L.mesh.material.uniforms; U.uRect.value.set(x0 / W * 2 - 1, 1 - y1 / H * 2, x1 / W * 2 - 1, 1 - y0 / H * 2); U.uBri.value = get('hudBright', 0.9);
+    });
+    if (!jobs.length) return;
+    const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); r.render(IG.qs, IG.qc); r.autoClear = ac;
+  }
+  function igFrame() {   // each frame: is it on, and the DOM copies see-through while it is
+    const want = inGame() && ((bossEl.style.display === 'block' && topEl.style.display !== 'none') || !!(RG && RG.el.style.display === 'block'));
+    if (want && !IG.added) { LAB.screen.addPre(igStage); IG.added = true; }
+    if (want !== IG.on) { IG.on = want; if (LAB.screen) LAB.screen.sync(); }
+    const op = want ? '0' : '';
+    if (bossEl.style.opacity !== op) bossEl.style.opacity = op;
+    if (RG && RG.el.style.opacity !== op) RG.el.style.opacity = op;
+    if (hud.gone !== IG.gone) { IG.gone = hud.gone; IG.goneAt = performance.now() / 1000; }
+    if (RG && RG.el.classList.contains('hit') && !RG.igHit) { RG.igHit = true; IG.shakeAt = performance.now() / 1000; } else if (RG && !RG.el.classList.contains('hit')) RG.igHit = false;
+  }
   function hudFrame(dt) {   // every frame while the Archon is on
     stageFrame();
     const bossOn = !!(A && get('bossBar', 1) && D.alive && !D.dying && A.grow > 0.3), lifeShown = lifeOn(), style = get('lifeStyle', 2);
@@ -813,7 +906,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (!A) return;
     if (D.g.visible || (game.legGroup && game.legGroup.visible)) hideCentipede();
     const s = size(), t = game.time;
-    orbsFrame(dt); hops(dt); guardsFrame(dt); drawLife(); hudFrame(dt);
+    orbsFrame(dt); hops(dt); guardsFrame(dt); drawLife(); hudFrame(dt); igFrame();
     if (D.dying) { die(dt, s); return; }
     if (!D.alive) { A.root.visible = false; A.floor.visible = false; D.spawnT -= dt; if (D.spawnT <= 0) spawn(); return; }
     A.grow = Math.min(1, A.grow + dt / 1.4); D.scale = A.grow;
@@ -869,6 +962,8 @@ LAB.shelf('archon', 'Archon', (game) => {
     A.align += (alignGoal - A.align) * kk(alignGoal ? 5 : 2);
     A.spread += (spreadGoal - A.spread) * kk(4);
     A.red += (redGoal - A.red) * kk(8); A.dim += (dimGoal - A.dim) * kk(4);
+    A.open = (A.open || 0) + (((D.state === 'recover' || stunned) ? 1 : 0) - (A.open || 0)) * kk(4);
+    if (get('hover', 1)) A.y = Math.max(A.y, 3.66 * A.spread * (1 - A.dim * 0.12) + 0.35);   // Hover: high enough that its rings never touch the ground
     if (Tg && turn > 0) { const want = Math.atan2(Tg.pos.x - D.pos.x, Tg.pos.z - D.pos.z), dd = Math.atan2(Math.sin(want - A.yaw), Math.cos(want - A.yaw)); A.yaw += clamp(dd * 3, -turn, turn) * sdt; }
     if (D.state !== 'strike' && !(D.state === 'windup' && D.kind === 'beam')) A.pitch += (0.12 - A.pitch) * kk(3);
     D.yaw = A.yaw;
@@ -879,13 +974,20 @@ LAB.shelf('archon', 'Archon', (game) => {
     // rings: turning like a gyroscope; on a warning they fall into line, flat, and spread
     for (const R of A.rings) {
       R.ang += R.sp * sdt * (1 + A.red * 2) * (1 - A.dim * 0.7) * (stunned ? 0.2 : 1);
-      if (get('rings', 1)) {   // UPRIGHT: standing round the eye, facing the way it looks, each turning in its own plane, leaning a little
-        const cp = game.camera.position, face = Math.atan2(cp.x - D.pos.x, cp.z - D.pos.z) - A.yaw;   // facing the camera, so they ring the eye on screen
-        const ri = A.rings.indexOf(R), lean = face + (ri - 1) * 0.3 + Math.sin(game.time * 0.4 + ri * 2) * 0.1;
-        tq.setFromAxisAngle(ZAX, R.ang); tq3.setFromAxisAngle(UP, lean); tq.premultiply(tq3);
-        tq2.setFromAxisAngle(ZAX, R.ang * 0.7);
-      } else { tq.setFromAxisAngle(R.axis, R.ang); tq2.setFromAxisAngle(ZAX, R.ang * 0.7).premultiply(FLAT); }
-      R.g.quaternion.slerpQuaternions(tq, tq2, ease(A.align));
+      const mode = get('rings', 1), cp = game.camera.position, face = Math.atan2(cp.x - D.pos.x, cp.z - D.pos.z) - A.yaw;   // face: toward the camera
+      const ri = A.rings.indexOf(R), lean = (ri - 1) * 0.3 + Math.sin(game.time * 0.4 + ri * 2) * 0.1;
+      if (mode === 0) {   // GYRO: turning on every axis; on a warning and in the opening they fall into line, flat
+        tq.setFromAxisAngle(R.axis, R.ang); tq2.setFromAxisAngle(ZAX, R.ang * 0.7).premultiply(FLAT);
+        R.g.quaternion.slerpQuaternions(tq, tq2, ease(A.align));
+      } else if (mode === 1) {   // OPENS: spinning round it on every axis while it's closed; open, they line up round the eye, facing you
+        tq.setFromAxisAngle(R.axis, R.ang);
+        tq2.setFromAxisAngle(ZAX, R.ang); tq3.setFromAxisAngle(UP, face + lean * 0.4); tq2.premultiply(tq3);
+        R.g.quaternion.slerpQuaternions(tq, tq2, ease(clamp(A.open, 0, 1)));
+      } else {   // UPRIGHT: always standing round the eye, facing you, each turning in its own plane, leaning a little
+        tq.setFromAxisAngle(ZAX, R.ang); tq3.setFromAxisAngle(UP, face + lean); tq.premultiply(tq3);
+        tq2.setFromAxisAngle(ZAX, R.ang * 0.7); tq3.setFromAxisAngle(UP, face); tq2.premultiply(tq3);
+        R.g.quaternion.slerpQuaternions(tq, tq2, ease(A.align));
+      }
       R.g.scale.setScalar(A.spread * (1 - A.dim * 0.12));
     }
     // wings: slow beats, spread while it fires, drooping in the opening
@@ -976,7 +1078,10 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'rushFar', label: 'Nobody past', help: 'Further than this from the Archon, they all stay back and cover', min: 8, max: 50, step: 1, value: 28, fmt: (x) => x + ' M' },
     { id: 'rushSpeed', label: 'Rush speed', help: 'How fast a rusher runs, times Defender speed', min: 1, max: 2.5, step: 0.05, value: 1.4, fmt: (x) => x.toFixed(2) + '×' },
     { id: 'shotKill', label: 'Shots break them', help: 'ON: a shot breaks a defender in one hit and a super shot flies on through it; a pass never hurts one. OFF: any fast throw hurts one (Defender toughness)', kind: 'onoff', value: 1 },
-    { id: 'rings', label: 'Rings', help: 'UPRIGHT: the rings of eyes stand round the core eye, facing you, so they never cover it. GYRO: they turn on every axis like a gyroscope', min: 0, max: 1, step: 1, value: 1, fmt: (x) => ['GYRO', 'UPRIGHT'][x] },
+    { id: 'rings', label: 'Rings', help: 'OPENS: the rings of eyes spin all round it while it\'s closed, and line up round the core eye, facing you, when it opens. UPRIGHT: always standing round the eye. GYRO: always spinning, lying flat on a warning', min: 0, max: 2, step: 1, value: 1, fmt: (x) => ['GYRO', 'OPENS', 'UPRIGHT'][x] },
+    { id: 'hover', label: 'Hover', help: 'It floats high enough that its rings never touch the ground (its core is higher in the opening too)', kind: 'onoff', value: 1 },
+    { id: 'hudStyle', label: 'Bars drawn', help: 'IN GAME: the boss bar and the Solid ring are painted into the game\'s own picture, so every screen effect (pixels, colours, the curved screen, PS1, PS2, film) works on them too. OVERLAY: drawn sharp over the screen', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVERLAY', 'IN GAME'][x] },
+    { id: 'hudBright', label: 'Bars brightness', help: 'How bright the bars are painted in (IN GAME): lower keeps the screen\'s bloom from turning them white', min: 0.3, max: 1.5, step: 0.05, value: 0.9, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'bossBar', label: 'Boss bar', help: 'TOP: a thin bar at the top of the screen with its name, warnings, a dot for each stage and the damage draining away. OVER IT: the small bar above it', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVER IT', 'TOP'][x] },
     { id: 'stages', label: 'Stages', help: 'Its health in parts, a dot each by the boss bar. Each opening, hurt it enough to break one stage (it can\'t lose more than one an opening). 1: no stages', min: 1, max: 8, step: 1, value: 4 },
     { id: 'outside', label: 'Outside the opening', help: 'How much a hit does while it isn\'t open (with Stages): a stage only breaks in the opening', min: 0, max: 1, step: 0.05, value: 0.3, fmt: (x) => Math.round(x * 100) + '%' },
