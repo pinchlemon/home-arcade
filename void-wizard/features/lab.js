@@ -48,7 +48,7 @@ feature('lab', ({ game, on }) => {
       ['Fire breath', 'attacks.breathLen attacks.breathReach attacks.breathWidth attacks.breathSweep attacks.breathCol'],
       ['When hit', 'demon.flash demon.flashLen demon.flashRate'], ['When beaten', 'demon.absorb demon.absorbLen demon.burst demon.dissolve demon.dissolveLen demon.dissolveCol'],
       ['Look', 'bodies.demon demon.poly colours.shell colours.rim colours.bone colours.legs colours.spots colours.eyes']]],
-    ['archon', 'Archon', [['Archon', 'archon.on archon.size archon.attacks'], ['Light orbs', 'archon.pattern archon.orbs archon.orbSpeed archon.reach'],
+    ['archon', 'Archon', [['Archon', 'archon.on archon.size archon.attacks'], ['Floor warnings', 'floor.mode floor.pattern floor.share floor.time floor.tile floor.lane floor.circle floor.area'], ['Light bursts', 'floor.burst floor.hard'], ['Light orbs', 'archon.pattern archon.orbs archon.orbSpeed archon.reach'],
       ['Beam', 'archon.sweep archon.sweepTime'], ['Rhythm', 'archon.windup archon.opening archon.rest archon.dodge'],
       ['Defenders', 'archon.guards archon.guardSpeed archon.guardReach archon.guardRing archon.guardHp archon.guardBack archon.shield'],
       ['Rush the passer', 'archon.rush archon.rushAfter archon.rushMax archon.rushNear archon.rushFar archon.rushSpeed'],

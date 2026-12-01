@@ -3705,7 +3705,10 @@
         "rules.for1": 0.5,
         "abilities.on": 1,
         "health.on": 1,
-        "health.contact": 1
+        "health.contact": 1,
+        "floor.mode": 1,
+        "floor.burst": 1,
+        "floor.area": 34
       },
       "labels": {
         "time.speed": "Feel & time · Game speed 1.1",
@@ -3857,7 +3860,10 @@
         "rules.for1": "Rules · Rule 1: for 0.5 S",
         "abilities.on": "Abilities · Abilities ON",
         "health.on": "Wizards · Health ON",
-        "health.contact": "Demon · Centipede hurts ON"
+        "health.contact": "Demon · Centipede hurts ON",
+        "floor.mode": "Floor · Floor warnings MIX",
+        "floor.burst": "Floor · Light bursts 100%",
+        "floor.area": "Floor · Floor area 34 M"
       },
       "made": 1796141668306
     }

@@ -176,6 +176,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (!A) return;
     A.fanMesh.visible = false; A.edge.visible = false; A.beam.visible = false; A.wall.visible = A.wallGlow.visible = A.strip.visible = false;
     A.sweep = null; A.volley = null; game.labBreathing = false;
+    if (LAB.archonFloor) LAB.archonFloor.clear();
   }
   // the warning fan: a flat ring sector on the ground, from angle a0 to a1 (angles as the game's yaw: 0 is +z)
   function makeFan(a0, a1, r0, r1) {
@@ -197,6 +198,9 @@ LAB.shelf('archon', 'Archon', (game) => {
     const beam = mode === 1 || (mode === 2 && Math.random() < 0.45);
     A.dodge.clear(); for (const W of game.ALL) A.dodge.set(W, Math.random() < get('dodge', 0.75));
     D.state = 'windup'; D.kind = beam ? 'beam' : 'orbs'; D.atkT = get('windup', 1.3); D.atkLen = D.atkT; A.struck.clear();
+    if (LAB.archonFloor && LAB.archonFloor.want()) {   // the Floor shelf's floor warnings: the floor lights up where light will strike
+      D.kind = 'floor'; D.atkT = LAB.archonFloor.start(); D.atkLen = D.atkT; game.shake(0.05); return;
+    }
     if (beam) {
       const mid = Math.atan2(dx, dz), sw = get('sweep', 110) * Math.PI / 180, dir = Math.random() < 0.5 ? 1 : -1;
       A.sweep = { a0: mid - dir * sw / 2, a1: mid + dir * sw / 2, dir, prev: mid - dir * sw / 2 };
@@ -596,6 +600,7 @@ LAB.shelf('archon', 'Archon', (game) => {
           A.fanMat.opacity = (0.22 + 0.33 * k) * (0.75 + 0.25 * Math.sin(t * (8 + 18 * k)));
           layStrip(A.edge, A.sweep.a0, 1.6 * s, get('reach', 24), 0.35, 0.05, false); A.edgeMat.opacity = 0.6 + 0.4 * k;
           A.yaw = lerpAng(A.yaw, A.sweep.a0, 1 - Math.exp(-4 * dt)); A.pitch += (0.55 - A.pitch) * (1 - Math.exp(-4 * dt));
+        } else if (D.kind === 'floor') { LAB.archonFloor.windup(sdt); spreadGoal = 1.4; yGoal = 4.6;   // it rises, rings wide, while the floor charges
         } else {   // light gathers into the eye from the rings
           spreadGoal = 1.25; yGoal = 3.2;
           if (Math.random() < 0.4 + k) { A.core.getWorldPosition(tv); const a = Math.random() * Math.PI * 2, r = 3.5 * s; tv2.set(tv.x + Math.sin(a) * r, tv.y + (Math.random() - 0.5) * 2, tv.z + Math.cos(a) * r); tv3.subVectors(tv, tv2).multiplyScalar(2.2); game.spark(tv2, tv3, 0.45, 0.5, Math.random() < 0.5 ? 0xffd0a0 : 0xff6a30, 0); }
@@ -604,7 +609,7 @@ LAB.shelf('archon', 'Archon', (game) => {
         if (D.atkT <= 0) {
           D.state = 'strike';
           if (D.kind === 'beam') { D.atkT = get('sweepTime', 1.6); D.atkLen = D.atkT; A.fanMesh.visible = false; A.edge.visible = false; game.labBreathing = true; game.shake(0.2); }
-          else { D.atkT = 9; D.atkLen = 9; }
+          else { D.atkT = 9; D.atkLen = 9; if (D.kind === 'floor') game.shake(0.15); }
         }
       }
     } else if (D.state === 'strike') {
@@ -612,6 +617,9 @@ LAB.shelf('archon', 'Archon', (game) => {
       if (D.kind === 'beam') {
         beamFrame(dt, k); A.yaw = A.sweep.a0 + (A.sweep.a1 - A.sweep.a0) * k; A.pitch = 0.55; A.light.intensity = 1.5;
         if (D.atkT <= 0) { clearAttack(); D.state = 'recover'; D.atkT = get('opening', 1.8); }
+      } else if (D.kind === 'floor') {
+        spreadGoal = 1.4; yGoal = 4.6; turn = 0.4;
+        if (LAB.archonFloor.strike(sdt)) { clearAttack(); D.state = 'recover'; D.atkT = get('opening', 1.8); }
       } else {
         spreadGoal = 1.25; yGoal = 3.2; turn = 0.8;
         if (!A.volley || volleyFrame(sdt)) { clearAttack(); D.state = 'recover'; D.atkT = get('opening', 1.8); }
