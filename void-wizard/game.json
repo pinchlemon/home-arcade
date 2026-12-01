@@ -613,31 +613,6 @@
     ],
     "ideas": [
       {
-        "id": "imx4xnb1t",
-        "text": "cooler health bar at top of screen for archon boss",
-        "made": 1796143806641
-      },
-      {
-        "id": "imx4x8wfw",
-        "text": "solid will take damage if caught in a light burst attack",
-        "made": 1796143134524
-      },
-      {
-        "id": "imx4wb8dc",
-        "text": "boss archon rings should be vertical so it doesn’t cover the eye",
-        "made": 1796141563680
-      },
-      {
-        "id": "imx4w8xsf",
-        "text": "better solid health bar",
-        "made": 1796141456655
-      },
-      {
-        "id": "imx4w4szc",
-        "text": "shots / super shots kill defenders, passes don’t",
-        "made": 1796141263800
-      },
-      {
         "id": "imx4w3cbd",
         "text": "higher lob speed (and lower lob height) option",
         "made": 1796141195545
@@ -699,6 +674,11 @@
       }
     ],
     "done": [
+      "imx4xnb1t",
+      "imx4x8wfw",
+      "imx4wb8dc",
+      "imx4w8xsf",
+      "imx4w4szc",
       "imwawngyb",
       "imwawo5qp",
       "imwawoygk",

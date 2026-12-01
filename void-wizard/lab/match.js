@@ -253,7 +253,7 @@ LAB.shelf('match', 'Match', (game) => {
     hud.style.display = '';
     hud.style.setProperty('--mt-col', dodecaCol());
     drawLives(0);
-    const showBar = get('bar', 1) && d.alive && !d.dying;
+    const showBar = get('bar', 1) && d.alive && !d.dying && !(LAB.archonTopBar && LAB.archonTopBar());   // the Archon's boss bar shows the capture point itself
     barEl.style.display = showBar ? '' : 'none';
     if (showBar) {
       const f = Math.max(0, Math.min(1, d.hp / maxHp()));
