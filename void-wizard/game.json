@@ -613,16 +613,6 @@
     ],
     "ideas": [
       {
-        "id": "imx536gsa",
-        "text": "if the ball is intercepted, switch player character to the one closest to the defender who caught the ball",
-        "made": 1796153098618
-      },
-      {
-        "id": "imx535229",
-        "text": "after doing a super shot on the boss archon, it holds the solid for a second and explodes it out to the perimeter.",
-        "made": 1796153032881
-      },
-      {
         "id": "imway2swx",
         "text": "map size and minimap option",
         "made": 1794330544353
@@ -649,6 +639,8 @@
       }
     ],
     "done": [
+      "imx536gsa",
+      "imx535229",
       "imx4w03am",
       "imx4vzj7c",
       "imx4w3cbd",
