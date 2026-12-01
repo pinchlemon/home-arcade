@@ -39,6 +39,14 @@ LAB.shelf('archon', 'Archon', (game) => {
   const tv = V(), tv2 = V(), tv3 = V(), ZAX = V(0, 0, 1), tq = new T.Quaternion(), tq2 = new T.Quaternion(), tq3 = new T.Quaternion(), tm = new T.Matrix4(), UP = V(0, 1, 0);
   const FLAT = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2);   // a ring lying flat, like a halo
   const ORB_Y = 1.0;   // light orbs fly at chest height
+  // hit by one of its attacks: knocked down, and with Fly the way you run (sent on in the direction you were going; the
+  // Solid you held flies loose the same way, as the game's knockdown drops it along the push), else away from the hit
+  function fly(W, dx, dz, power) {
+    if (get('flyTravel', 1)) { const v = Math.hypot(W.vel.x, W.vel.z); if (v > 1.5) { const k = Math.min(1, (v - 1.5) / 3); dx = dx * (1 - k) + W.vel.x / v * k; dz = dz * (1 - k) + W.vel.z / v * k; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; } }
+    const M = game.MOD, was = M.knock; if (get('alwaysKnock', 1)) M.knock = 1;   // its attacks knock you down even with No knockdowns
+    game.knockDown(W, dx, dz, power); M.knock = was;
+  }
+  LAB.archonFly = fly;
 
   // ---------------------------------------------------------------- the body
   function lambert(col, emi) { const m = new T.MeshLambertMaterial({ color: col, emissive: emi || 0x000000 }); m.userData.base = m.emissive.clone(); return m; }
@@ -239,7 +247,7 @@ LAB.shelf('archon', 'Archon', (game) => {
       if (LAB.blocked && LAB.blocked({ x: D.pos.x, z: D.pos.z }, W.pos)) continue;
       A.struck.add(W);
       const tx = Math.cos(a) * S.dir, tz = -Math.sin(a) * S.dir;   // pushed the way the beam is sweeping, and outward
-      game.knockDown(W, tx * 0.8 + wx / wd * 0.6, tz * 0.8 + wz / wd * 0.6, 11);
+      fly(W, tx * 0.8 + wx / wd * 0.6, tz * 0.8 + wz / wd * 0.6, 11);
       game.fxSphere(tv.set(W.pos.x, 0.8, W.pos.z), 0xfff0c0, 1.6, 0.3); game.shake(0.25);
     }
     S.prev = a;
@@ -297,7 +305,7 @@ LAB.shelf('archon', 'Archon', (game) => {
           if (side < hitR + 0.2 && along < 1.4) hop(W);
         }
         if (d > hitR || W.diveT > 0 || W.y > ORB_Y + 0.25) continue;
-        const l = O.v.length() || 1; game.knockDown(W, O.v.x / l, O.v.z / l, 8); stats.orbHits++; game.shake(0.18); pop = true; break;
+        const l = O.v.length() || 1; fly(W, O.v.x / l, O.v.z / l, 8); stats.orbHits++; game.shake(0.18); pop = true; break;
       }
       if (pop) { O.alive = false; O.g.visible = false; O.sh.visible = false; if (O.d <= reach) { game.fxSphere(O.p, 0xffd0a0, 1.1, 0.25); game.sparkBurst(O.p, 8, 3, 0.4, 2, 0xffb060); } }
     }
@@ -387,7 +395,7 @@ LAB.shelf('archon', 'Archon', (game) => {
   .ar-sl.low .fill{animation:arLow .5s steps(2) infinite}
   .ar-n{min-width:16px;text-align:right}
   .ar-ring{position:fixed;left:max(6px,env(safe-area-inset-left,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));width:104px;height:104px;pointer-events:none;z-index:6;display:none}
-  .ar-ring canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+  .ar-ring canvas{position:absolute;inset:0;width:100%;height:100%}
   .ar-ring .num{position:absolute;right:8px;bottom:4px;font-family:var(--font-pixel,monospace);font-size:9px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
   @keyframes arHit{0%,50%{background:#ff4050}100%{background:#3a2a22}}
   @keyframes arLow{50%{opacity:.35}}
@@ -453,13 +461,13 @@ LAB.shelf('archon', 'Archon', (game) => {
   // ring, lit by it too, a red band where it just lost some.
   let RG = null;
   const WHITE = new T.Color(1, 1, 1), RED2 = new T.Color(0xff3048);
-  function arcMat(col, emi) {   // a lit material that only shows the part of the ring from the top, clockwise, up to uArc (0 to 1)
-    const m = new T.MeshStandardMaterial({ color: col, emissive: emi, metalness: 0.35, roughness: 0.35 });
-    m.userData.arc = { value: 1 };
+  function arcMat(col, emi, metal) {   // a lit material that only shows the part of the ring between uFrom and uTo (0 to 1, from the top, clockwise)
+    const m = new T.MeshStandardMaterial({ color: col, emissive: emi, metalness: metal == null ? 0.35 : metal, roughness: 0.35 });
+    m.userData.from = { value: 0 }; m.userData.to = { value: 1 };
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uArc = m.userData.arc;
+      sh.uniforms.uFrom = m.userData.from; sh.uniforms.uTo = m.userData.to;
       sh.vertexShader = 'varying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position;');
-      sh.fragmentShader = 'varying vec3 vLoc; uniform float uArc;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  float a = atan(vLoc.x, vLoc.y); if (a < 0.0) a += 6.2831853; if (a > uArc * 6.2831853) discard;');
+      sh.fragmentShader = 'varying vec3 vLoc; uniform float uFrom, uTo;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  float a = atan(vLoc.x, vLoc.y) / 6.2831853; if (a < 0.0) a += 1.0; if (a < uFrom || a > uTo) discard;');
     };
     return m;
   }
@@ -467,7 +475,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     const el = document.createElement('div'); el.className = 'ar-ring';
     el.innerHTML = `<canvas></canvas><span class="num"></span>`;
     document.body.appendChild(el);
-    const cv = el.querySelector('canvas'), PX = 80;
+    const cv = el.querySelector('canvas'), PX = 104;
     const R = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
     R.setPixelRatio(1); R.setSize(PX, PX, false); R.setClearColor(0x000000, 0);
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0, 0.12, 4.1); cam.lookAt(0, 0, 0);
@@ -475,23 +483,15 @@ LAB.shelf('archon', 'Archon', (game) => {
     const key = new T.DirectionalLight(0xfff0e0, 0.35); key.position.set(-1, 2, 2); scene.add(key);
     const light = new T.PointLight(0xffffff, 2, 3.2, 2); scene.add(light);
     const spin = new T.Group(); scene.add(spin);
-    // the ring: a dark metal frame, a lip on each side, four studs, and the health band set into it
+    // the ring: one 3D ring; the health is its lit part in the Solid's colour, red just after a hit, dark metal where it's gone
     const ring = new T.Group(); scene.add(ring);
-    const RR = 0.98, metal = new T.MeshStandardMaterial({ color: 0x24202c, metalness: 0.85, roughness: 0.32, flatShading: true });
-    ring.add(new T.Mesh(new T.TorusGeometry(RR, 0.11, 6, 48), metal));
-    for (const r of [RR - 0.13, RR + 0.13]) ring.add(new T.Mesh(new T.TorusGeometry(r, 0.03, 4, 48), metal));
-    const studGeo = new T.OctahedronGeometry(0.1, 0);
-    for (let i = 0; i < 4; i++) { const st = new T.Mesh(studGeo, metal), a = i * Math.PI / 2; st.position.set(Math.sin(a) * (RR + 0.17), Math.cos(a) * (RR + 0.17), 0.02); st.scale.set(1, 1, 0.6); st.rotation.z = -a; ring.add(st); }
-    const bandGeo = new T.TorusGeometry(RR, 0.085, 6, 64);
-    const chipMat = arcMat(0xff3048, 0x400810), chip = new T.Mesh(new T.TorusGeometry(RR, 0.07, 6, 64), chipMat); chip.position.z = 0.06; ring.add(chip);
-    const hpMat = arcMat(0xffffff, 0x000000), hp = new T.Mesh(bandGeo, hpMat); hp.position.z = 0.075; ring.add(hp);
-    // a dark glass disc behind the Solid, inside the ring: its light pools on it
-    const disc = new T.Mesh(new T.CircleGeometry(RR - 0.08, 32), new T.MeshStandardMaterial({ color: 0x2a2434, metalness: 0.1, roughness: 0.55, transparent: true, opacity: 0.75 }));
-    disc.position.z = -0.3; ring.add(disc);
+    const RR = 0.98, ringGeo = new T.TorusGeometry(RR, 0.1, 8, 72);
+    const hpMat = arcMat(0xffffff, 0x000000), chipMat = arcMat(0xff3048, 0x400810), restMat = arcMat(0x2a2632, 0x000000, 0.85);
+    for (const m of [hpMat, chipMat, restMat]) ring.add(new T.Mesh(ringGeo, m));
     const shapes = new Map();
     const sats = []; const sg = new T.IcosahedronGeometry(0.055, 0);
     for (let i = 0; i < 15; i++) { const m = new T.Mesh(sg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); sats.push(m); }
-    RG = { el, R, scene, cam, spin, ring, light, hpMat, chipMat, shapes, sats, flame: null, num: el.querySelector('.num'), t: 0, chip: 1, hold: 0, last: -1, heal: 0, shake: 0, show: false };
+    RG = { el, R, scene, cam, spin, ring, light, hpMat, chipMat, restMat, px: PX, shapes, sats, flame: null, num: el.querySelector('.num'), t: 0, chip: 1, hold: 0, last: -1, heal: 0, shake: 0, show: false };
     window.FEATURES.on('camera', ringDraw, 'lab');   // drawn just before the game's own picture, once every shelf has set the real Solid's look
   }
   const SF = 0.44 / 0.26;   // the copy is this much bigger than the Solid on the field (and its aura with it)
@@ -533,7 +533,13 @@ LAB.shelf('archon', 'Archon', (game) => {
     const sh = RG.shake > 0 ? Math.sin(RG.t * 70) * RG.shake * 0.25 : 0;
     RG.ring.rotation.set(-0.38 + Math.sin(RG.t * 0.5) * 0.05, Math.sin(RG.t * 0.37) * 0.08 + sh, sh * 0.5);
     const kk = Math.max(0, life.hp / (life.max || 1)), low = kk <= 0.3;
-    RG.hpMat.userData.arc.value = kk; RG.chipMat.userData.arc.value = RG.chip;
+    const ch = Math.max(kk, RG.chip);
+    RG.hpMat.userData.to.value = kk; RG.chipMat.userData.from.value = kk; RG.chipMat.userData.to.value = ch; RG.restMat.userData.from.value = ch;
+    RG.hpMat.visible = kk > 0.001; RG.chipMat.visible = ch - kk > 0.001; RG.restMat.visible = ch < 0.999;
+    // its pixels: as fine as the Solid's on the field (the game draws the Solid sharper than the world when Pixels is on)
+    const opx = IG.r && IG.r.hudRT && IG.r.hudRT.width ? 112 / IG.r.hudRT.width : 1 / Math.min(devicePixelRatio || 1, 2);
+    const px = Math.max(32, Math.min(260, Math.round(RG.el.offsetWidth / opx)));
+    if (px !== RG.px) { RG.px = px; RG.R.setSize(px, px, false); }
     RG.hpMat.color.copy(col); RG.hpMat.emissive.copy(col).multiplyScalar(RG.heal > 0 ? 0.9 : low ? 0.15 + 0.45 * (Math.sin(RG.t * 12) * 0.5 + 0.5) : 0.42);
     if (RG.heal > 0) RG.hpMat.emissive.lerp(WHITE, 0.6);
     // the fire aura: a copy of the field's own flame (same shader, same clock, same strength), facing the camera
@@ -611,22 +617,35 @@ LAB.shelf('archon', 'Archon', (game) => {
       else { c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1; c.stroke(); }
     });
   }
-  function igRing(c, now) {
-    const r = RG.el.getBoundingClientRect();
-    c.drawImage(RG.R.domElement, r.left, r.top, r.width, r.height);
-    const nr = RG.num.getBoundingClientRect(); igText(c, RG.num.textContent, nr.left, nr.top, 9, '#ffffff', 0);
+  function igRing(c, now, b) {
+    c.drawImage(RG.R.domElement, b.left, b.top, b.width, b.height);
+    igText(c, RG.num.textContent, b.left + b.width * 0.86, b.top + b.height * 0.86, Math.round(9 * b.width / 104), '#ffffff', 0);
+  }
+  // where to paint the ring so that, once Curve, Bulge and Swirl have bent the picture, it shows whole, a little in
+  // from the corner of what's left of the picture, at its own size
+  function ringPic() {
+    const W = innerWidth, H = innerHeight, rr = RG.el.getBoundingClientRect(), on = LAB.onScreen;
+    if (!on) return rr;
+    const c0 = on(0, 0), m = 6;   // the picture's bottom left corner, on screen (0..1, y up)
+    const sx = c0[0] * W + m + rr.width / 2, sy = (1 - c0[1]) * H - m - rr.height / 2;   // the ring's centre on screen, in px from the top
+    let px = sx / W, py = 1 - sy / H;
+    for (let i = 0; i < 8; i++) { const o = on(px, py); px += sx / W - o[0]; py += (1 - sy / H) - o[1]; }   // the picture point that lands there
+    const d = 0.01, o1 = on(px, py), o2 = on(px + d, py), k = Math.max(0.3, Math.hypot((o2[0] - o1[0]) * W, (o2[1] - o1[1]) * H) / (d * W));
+    const w = rr.width / k, cx = px * W, cy = (1 - py) * H;
+    return { left: cx - w / 2, top: cy - w / 2, right: cx + w / 2, bottom: cy + w / 2, width: w, height: w };
   }
   function igRender(r, rt) {
+    IG.r = r;
     const W = innerWidth, H = innerHeight, sx = rt.width / W, sy = rt.height / H, now = performance.now() / 1000, jobs = [];
     if (bossEl.style.display === 'block' && topEl.style.display !== 'none') jobs.push([bossEl.getBoundingClientRect(), igBoss, 14]);
-    if (RG && RG.el.style.display === 'block') jobs.push([RG.el.getBoundingClientRect(), igRing, 6]);
+    if (RG && RG.el.style.display === 'block') jobs.push([ringPic(), igRing, 6]);
     IG.layers.forEach(L => { L.mesh.visible = false; });
     jobs.forEach(([b, draw, pad], i) => {
       const L = igLayer(i), x0 = Math.floor(b.left - pad), y0 = Math.floor(b.top - pad), x1 = Math.ceil(b.right + pad), y1 = Math.ceil(b.bottom + pad);
       const cw = Math.max(2, Math.round((x1 - x0) * sx)), ch = Math.max(2, Math.round((y1 - y0) * sy));
       if (L.w !== cw || L.h !== ch) { L.cv.width = cw; L.cv.height = ch; L.w = cw; L.h = ch; L.tex.dispose(); }
       const c = L.cx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch); c.setTransform(sx, 0, 0, sy, -x0 * sx, -y0 * sy);
-      draw(c, now);
+      draw(c, now, b);
       L.tex.needsUpdate = true; L.mesh.visible = true;
       const U = L.mesh.material.uniforms; U.uRect.value.set(x0 / W * 2 - 1, 1 - y1 / H * 2, x1 / W * 2 - 1, 1 - y0 / H * 2); U.uBri.value = get('hudBright', 0.9);
     });
@@ -834,6 +853,13 @@ LAB.shelf('archon', 'Archon', (game) => {
       }
       for (const Gd of rush.set) used.add(Gd);
     } else { rush.holder = null; rush.set.clear(); }
+    // a loose Solid (on the ground, or bouncing about with nobody's throw behind it): the nearest free defenders go for it
+    const looseBall = (o.state === 'ground' || (o.state === 'air' && !flying)) && get('loose', 1);
+    if (looseBall) {
+      const free = G.filter(Gd => Gd.i < count && Gd.up && Gd.stunT <= 0 && !Gd.hold && !used.has(Gd))
+        .sort((a, b) => Math.hypot(a.pos.x - o.p.x, a.pos.z - o.p.z) - Math.hypot(b.pos.x - o.p.x, b.pos.z - o.p.z));
+      for (const Gd of free.slice(0, Math.round(get('looseMax', 1)))) { used.add(Gd); Gd.goal = V(o.p.x + o.v.x * 0.3, 0, o.p.z + o.v.z * 0.3); Gd.pursue = true; }
+    }
     for (const L of lanes) {   // each lane gets the nearest free defender
       let b = null, bd = 1e9; for (const Gd of G) { if (Gd.i >= count || !Gd.up || Gd.stunT > 0 || Gd.hold || used.has(Gd)) continue; const d = Math.hypot(L.x - Gd.pos.x, L.z - Gd.pos.z); if (d < bd) { bd = d; b = Gd; } }
       if (b) { used.add(b); b.goal = L; }
@@ -870,8 +896,19 @@ LAB.shelf('archon', 'Archon', (game) => {
         }
       }
       else if (Gd.chase) { gx = chaseAt.x; gz = chaseAt.z; sp = speed * 1.6; }
-      else if (Gd.goal && used.has(Gd)) { gx = Gd.goal.x; gz = Gd.goal.z; }
-      Gd.goal = null;
+      else if (Gd.goal && used.has(Gd)) {
+        gx = Gd.goal.x; gz = Gd.goal.z;
+        if (Gd.pursue) {   // after the loose Solid: faster, and when it gets there it takes it (Solid life) or knocks it back toward the Archon
+          sp = speed * get('looseSpeed', 1.3);
+          const bx = o.p.x - Gd.pos.x, bz = o.p.z - Gd.pos.z;
+          if (Math.hypot(bx, bz) < 1.15 && o.p.y < Gd.y + 1.4 && Gd.swatCD <= 0 && (o.state === 'ground' || o.state === 'air')) {
+            if (lifeOn() && !G.some(H => H.hold)) take(Gd, o);
+            else { const ax = D.pos.x - o.p.x, az = D.pos.z - o.p.z, al = Math.hypot(ax, az) || 1; loose(o, ax / al * 6, 7, az / al * 6); o.touched = false; tv.set(Gd.pos.x, Gd.y, Gd.pos.z); game.sparkBurst(tv, 14, 3, 0.4, 2, 0xff6070); }
+            Gd.swatCD = 1; Gd.flash = 1; stats.scoops = (stats.scoops || 0) + 1;
+          }
+        }
+      }
+      Gd.goal = null; Gd.pursue = false;
       if (Gd.stunT > 0) sp *= 0.15;
       const dx = gx - Gd.pos.x, dz = gz - Gd.pos.z, dl = Math.hypot(dx, dz);
       const want = dl > 0.3 ? Math.min(sp, dl * 3) : 0, a = 1 - Math.exp(-(Gd.chase ? 9 : 5) * dt);
@@ -1093,6 +1130,9 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'guardRing', label: 'Guard distance', help: 'How far from the Archon they circle when there are no lanes to cover', min: 6, max: 26, step: 1, value: 13, fmt: (x) => x + ' M' },
     { id: 'guardHp', label: 'Defender toughness', help: 'Fast throws it takes to break one', min: 1, max: 8, step: 1, value: 3 },
     { id: 'guardBack', label: 'Defender return', help: 'How long a broken one stays gone', min: 2, max: 40, step: 1, value: 12, fmt: (x) => x + ' S' },
+    { id: 'loose', label: 'Go for loose balls', help: 'A loose Solid (on the ground, or bouncing with nobody\'s throw behind it): the nearest defender goes for it, then takes it (with Solid life) or knocks it back toward the Archon', kind: 'onoff', value: 1 },
+    { id: 'looseMax', label: 'Loose ball chasers', help: 'How many defenders go for a loose Solid', min: 1, max: 5, step: 1, value: 1 },
+    { id: 'looseSpeed', label: 'Loose ball speed', help: 'How fast they go for it, times Defender speed', min: 0.8, max: 2.5, step: 0.05, value: 1.3, fmt: (x) => x.toFixed(2) + '×' },
     { id: 'rush', label: 'Rush the passer', help: 'Hold the Solid too long and defenders rush you: more of them the closer you are to the Archon', kind: 'onoff', value: 1 },
     { id: 'rushAfter', label: 'Rush after', help: 'About how long you can hold the Solid before they come (sooner close to the Archon)', min: 0.3, max: 5, step: 0.1, value: 1.2, fmt: (x) => x.toFixed(1) + ' S' },
     { id: 'rushMax', label: 'Most rushers', help: 'How many can rush at once, close to the Archon', min: 1, max: 5, step: 1, value: 2 },
@@ -1101,6 +1141,8 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'rushSpeed', label: 'Rush speed', help: 'How fast a rusher runs, times Defender speed', min: 1, max: 2.5, step: 0.05, value: 1.4, fmt: (x) => x.toFixed(2) + '×' },
     { id: 'shotKill', label: 'Shots break them', help: 'ON: a shot breaks a defender in one hit and a super shot flies on through it; a pass never hurts one. OFF: any fast throw hurts one (Defender toughness)', kind: 'onoff', value: 1 },
     { id: 'rings', label: 'Rings', help: 'OPENS: the rings of eyes spin all round it while it\'s closed, and line up round the core eye, facing you, when it opens. UPRIGHT: always standing round the eye. GYRO: always spinning, lying flat on a warning', min: 0, max: 2, step: 1, value: 1, fmt: (x) => ['GYRO', 'OPENS', 'UPRIGHT'][x] },
+    { id: 'flyTravel', label: 'Fly the way you run', help: 'Hit by one of its attacks (orbs, beam, floor), you fly on the way you were running, and drop the Solid that way; standing still, away from the hit', kind: 'onoff', value: 1 },
+    { id: 'alwaysKnock', label: 'Its hits knock down', help: 'Its attacks (orbs, beam, floor) knock you down and make you drop the Solid even with No knockdowns on (Wizards shelf)', kind: 'onoff', value: 1 },
     { id: 'hover', label: 'Hover', help: 'It floats high enough that its rings never touch the ground (its core is higher in the opening too)', kind: 'onoff', value: 1 },
     { id: 'hudStyle', label: 'Bars drawn', help: 'IN GAME: the boss bar and the Solid ring are painted into the game\'s own picture, so every screen effect (pixels, colours, the curved screen, PS1, PS2, film) works on them too. OVERLAY: drawn sharp over the screen', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVERLAY', 'IN GAME'][x] },
     { id: 'hudBright', label: 'Bars brightness', help: 'How bright the bars are painted in (IN GAME): lower keeps the screen\'s bloom from turning them white', min: 0.3, max: 1.5, step: 0.05, value: 0.9, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
