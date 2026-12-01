@@ -153,7 +153,7 @@
     }
   },
   "lab": {
-    "shelves": ["time", "world", "map", "astral", "throws", "solidlook", "party", "controls", "ballplay", "madden", "bodies", "demon", "attacks", "archon", "surfaces", "models", "spawn", "camera", "feel", "sound", "hud", "colours", "stars", "look", "effects", "ps1", "ps2", "rules", "abilities", "spells", "swords", "health", "match"],
+    "shelves": ["time", "world", "map", "astral", "throws", "solidlook", "party", "controls", "ballplay", "madden", "bodies", "demon", "attacks", "archon", "floor", "surfaces", "models", "spawn", "camera", "feel", "sound", "hud", "colours", "stars", "look", "effects", "ps1", "ps2", "rules", "abilities", "spells", "swords", "health", "match"],
     "prototypes": [
       {
         "id": "pmwre4on0",
