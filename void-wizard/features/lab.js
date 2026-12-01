@@ -19,7 +19,7 @@ feature('lab', ({ game, on }) => {
   const wizName = (k) => { const [col, key, d, role] = WIZ[k]; const own = get('ball.own'); return (own ? SOLID_NAMES[(get('ball.' + key) ?? d) % 5] : col) + ' wizard' + (role === 'you' ? ' (you start as)' : role === 'teammate' ? ' (your first teammate)' : ''); };
   const LAYOUT = [
     ['match', 'Match', [['Match', 'match.on match.lives match.capture'], ['Pentacle', 'match.reach match.dice']]],
-    ['map', 'Map', [['Map', 'map.pick'], ['Practice Dome', 'map.size map.grass map.sway map.bloom'], ['The Void', 'stars.bright stars.amount stars.size stars.colours stars.twinkle']]],
+    ['map', 'Map', [['Map', 'map.pick'], ['Practice Dome', 'map.size map.grass map.sway map.bloom'], ['Astral Arena', 'astral.size astral.glow astral.sky astral.rocks astral.drift'], ['The Void', 'stars.bright stars.amount stars.size stars.colours stars.twinkle']]],
     ['team', 'Team', [['Team', 'party.wizards party.team party.orders'], ['Who you control', 'party.switch party.pick ball.switch madden.control'],
       ['Teammate brains', 'party.spacing party.keepAway party.courage party.shoot party.shotRange party.accuracy party.think party.toYou']]],
     ['wizards', 'Wizards', [['Moving', 'world.speed world.jump world.gravity world.endless'], ['Health', 'health.on health.you health.buddy health.knock world.safe'],

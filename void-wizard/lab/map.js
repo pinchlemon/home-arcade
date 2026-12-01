@@ -5,6 +5,7 @@
 //   ribs running up to a hub at the top, rows of lights with a soft glow, and a few vents and access hatches.
 //   Low-poly, chunky shapes and plain materials, lit softly and evenly from above (a GameCube look). Everything stays
 //   inside: wizards stop at the curb, the Solid bounces off the wall and the ceiling, the demon turns back at the edge.
+//   ASTRAL ARENA: a round rune platform floating in a warm nebula; built by the Astral shelf (lab/astral.js).
 // The dome is built once (and again when its size changes), from a handful of merged meshes so it's cheap to draw.
 // Its walls face inward only, so when the camera sits outside the dome, the near wall doesn't hide the field.
 LAB.shelf('map', 'Map', (game) => {
@@ -396,10 +397,11 @@ LAB.shelf('map', 'Map', (game) => {
     const F = game.scene.fog; if (F && F.color.getHex() !== 0xc9ced6) { fogWas = F; F.color.set(0xc9ced6); }   // fog in here is a light haze, not the void's black
     contain(dt);
   }
-  const NAMES = ['VOID', 'PRACTICE DOME'];
+  const NAMES = ['VOID', 'PRACTICE DOME', 'ASTRAL ARENA'];
+  const pickNow = (v) => { const k = Math.round(v); set(k === 1); if (LAB.astral) LAB.astral.set(k === 2); };
   return [
-    { id: 'pick', label: 'Map', help: 'Where the match is played: the Void, or the Practice Dome (an indoor grass field)', min: 0, max: NAMES.length - 1, step: 1, value: 0, dice: false,
-      fmt: (v) => NAMES[Math.round(v)] || '?', frame: (dt) => tick(dt), apply: (v) => set(Math.round(v) === 1) },
+    { id: 'pick', label: 'Map', help: 'Where the match is played: the Void, the Practice Dome (an indoor grass field), or the Astral Arena (a rune platform floating in a nebula)', min: 0, max: NAMES.length - 1, step: 1, value: 0, dice: false,
+      fmt: (v) => NAMES[Math.round(v)] || '?', frame: (dt) => { tick(dt); if (LAB.astral) LAB.astral.tick(dt); }, apply: pickNow },
     { id: 'size', label: 'Dome size', help: 'How far it is from the centre of the field to the curb', min: 24, max: 60, step: 2, value: 38, dice: false, apply: () => { if (dome()) set(true); } },
     { id: 'grass', label: 'Grass detail', help: 'How thick the grass is (0 is a plain mowed lawn)', min: 0, max: 2, step: 0.25, value: 1, dice: false, fmt: (x) => (x ? Math.round(x * 100) + '%' : 'OFF'), apply: () => { if (dome()) { build(); built = get('size', 38); set(true); } } },
     { id: 'sway', label: 'Grass sway', help: 'How much the breeze moves the grass (0 holds it still; it still parts around you)', min: 0, max: 2, step: 0.1, value: 1, dice: false, fmt: (x) => (x ? Math.round(x * 100) + '%' : 'OFF') },
