@@ -150,6 +150,7 @@ LAB.shelf('archon', 'Archon', (game) => {
   // the whole Archon flashes white when it's hit (the Demon shelf's White flash knobs); Shield gives back half
   window.FEATURES.on('demonHit', (dmg) => {
     if (!A || game.bossHook !== hook) return;
+    if (game.orb.labSuper && get('superCatch', 1) && !grab.on) grab.want = true;   // a super shot: it catches the Solid (next frame)
     if (LAB.get('demon.flash')) A.flashT = LAB.get('demon.flashLen') ?? 0.3;
     if (get('shield', 0) && D.alive && !D.dying && guardsUp() > 0 && dmg > 0) { D.hp += dmg * 0.5; if (D.hp > 0 && Math.random() < 0.5) shieldFx(); }
   }, 'lab');
@@ -348,6 +349,13 @@ LAB.shelf('archon', 'Archon', (game) => {
   const rush = { holder: null, set: new Set(), count: 0, after: 0, last: 0 };   // who's rushing the passer this hold
   const stats = LAB.archonStats = { sacks: 0, swats: 0, breaks: 0, orbHits: 0, steals: 0, rescues: 0, pulses: 0, shatters: 0 };   // counts, for tests
 
+  // Intercepted: control moves to your wizard nearest the defender who picked it off, to go after it
+  function pickSwitch(Gd) {
+    if (!get('pickSwitch', 1) || !game.swapTo || game.DUEL) return;
+    let best = null, bd = 1e9;
+    for (const W of game.ALL) { if (W.team !== game.you.team) continue; const d = Math.hypot(W.pos.x - Gd.pos.x, W.pos.z - Gd.pos.z); if (d < bd) { bd = d; best = W; } }
+    if (best && best !== game.you) game.swapTo(best);
+  }
   // where the last throw left from (for Intercepts: how far a pass had gone when a defender reached it)
   const throwFrom = { W: null, x: 0, z: 0 };
   window.FEATURES.on('throw', (W) => { throwFrom.W = W; throwFrom.x = W.pos.x; throwFrom.z = W.pos.z; }, 'lab');
@@ -963,13 +971,13 @@ LAB.shelf('archon', 'Archon', (game) => {
             const near = get('deflectNear', 7), long = Math.max(near + 1, get('interceptFar', 18));
             const pick = get('intercept', 1) ? clamp((far - near) / (long - near), 0, 1) * get('interceptMax', 0.85) + 0.05 : (lifeOn() ? 1 : 0);
             if (Math.random() < pick) {
-              if (lifeOn() && !G.some(H => H.hold)) { take(Gd, o); Gd.swatCD = 0.8; stats.picks = (stats.picks || 0) + 1; continue; }
+              if (lifeOn() && !G.some(H => H.hold)) { take(Gd, o); Gd.swatCD = 0.8; stats.picks = (stats.picks || 0) + 1; pickSwitch(Gd); continue; }
               if (get('intercept', 1)) {
                 const ax = D.pos.x - Gd.pos.x, az = D.pos.z - Gd.pos.z, al = Math.hypot(ax, az) || 1;
                 o.p.set(Gd.pos.x, Gd.y + 0.6, Gd.pos.z); loose(o, ax / al * 7, 6, az / al * 7); o.touched = false;
                 tv.set(Gd.pos.x, Gd.y, Gd.pos.z); game.fxRing(Gd.pos.x, Gd.pos.z, 0xff4050, 2.6, 0.4); game.sparkBurst(tv, 16, 3, 0.4, 2, 0xff6070); game.shake(0.12);
                 try { game.popup('PICKED OFF', new T.Vector3(Gd.pos.x, Gd.y + 2, Gd.pos.z), '#ff6a7a', true); } catch (e) {}
-                Gd.swatCD = 0.8; Gd.flash = 1; stats.picks = (stats.picks || 0) + 1; continue;
+                Gd.swatCD = 0.8; Gd.flash = 1; stats.picks = (stats.picks || 0) + 1; pickSwitch(Gd); continue;
               }
             } else if (get('intercept', 1)) { try { game.popup('DEFLECTED', new T.Vector3(Gd.pos.x, Gd.y + 2, Gd.pos.z), '#ffd0a0', true); } catch (e) {} stats.deflects = (stats.deflects || 0) + 1; }
           }
@@ -1007,8 +1015,46 @@ LAB.shelf('archon', 'Archon', (game) => {
   }
 
   // ---------------------------------------------------------------- every frame (the game calls this in place of the centipede)
+  // ---- Super shot finisher: a super shot that hits it is caught and held in front of its eye a moment, gathering light,
+  // then blasted out toward the edge of the arena (somewhere new each time)
+  const grab = { want: false, on: false, t: 0 };
+  function edgeR() {
+    const m = LAB.get('map.pick') || 0;
+    return m === 1 ? (LAB.get('map.size') ?? 38) : m === 2 ? (LAB.get('astral.size') ?? 42) : 24;
+  }
+  function grabFrame(dt) {
+    const o = game.orb;
+    if (grab.want) {
+      grab.want = false;
+      if (D.alive && !D.dying && (o.state === 'air' || o.state === 'ground')) {
+        grab.on = true; grab.t = 0; loose(o, 0, 0, 0); o.state = 'labHeld'; o.touched = false; o.labSuper = false;
+        A.core.getWorldPosition(tv); game.sparkBurst(tv, 24, 4, 0.6, 3, 0xff4050); game.shake(0.2);
+        try { game.popup('CAUGHT', new T.Vector3(tv.x, tv.y + 2.5, tv.z), '#ff6a7a', true); } catch (e) {}
+      }
+    }
+    if (!grab.on) return;
+    if (o.state !== 'labHeld' || !D.alive || D.dying) { grab.on = false; return; }   // the game took it back, or it fell
+    const len = get('superHold', 1), s = size(); grab.t += dt; const k = Math.min(1, grab.t / len);
+    // held shaking in front of its eye, the light round it gathering
+    A.core.getWorldPosition(tv); const j = 0.05 + k * 0.3;
+    o.p.set(tv.x + Math.sin(A.yaw) * 2.2 * s + (Math.random() - 0.5) * j, tv.y + (Math.random() - 0.5) * j, tv.z + Math.cos(A.yaw) * 2.2 * s + (Math.random() - 0.5) * j);
+    o.v.set(0, 0, 0); o.flash = 1 + k * 3; A.flashT = Math.max(A.flashT, k * 0.3);
+    if (Math.random() < dt * 14) { tv3.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(-5); tv2.copy(o.p).addScaledVector(tv3, -0.6); game.spark(tv2, tv3, 0.4, 0.7, game.solid.col, 2); }
+    if (k < 1) return;
+    // blasted out: toward a point near the edge, landing there
+    grab.on = false;
+    const R = edgeR() * get('superFar', 0.7), a = Math.random() * Math.PI * 2, tx = Math.sin(a) * R, tz = Math.cos(a) * R;
+    const dx = tx - o.p.x, dz = tz - o.p.z, d = Math.hypot(dx, dz) || 1, Tt = Math.max(0.6, d / get('superBlast', 22)), g = game.G * game.solid.grav;
+    const vy = (0.4 - o.p.y + 0.5 * g * Tt * Tt) / Tt;
+    loose(o, dx / Tt, vy, dz / Tt); o.touched = false; o.labNoGrab = game.time + get('regrab', 2);
+    tv.copy(o.p);
+    if (LAB.lightBurst) LAB.lightBurst(tv.clone(), 1.2); else game.fxSphere(tv.clone(), 0xffffff, 4, 0.4);
+    game.fxSphere(tv.clone(), game.solid.col, 3, 0.35); game.fxRing(D.pos.x, D.pos.z, 0xff4050, 10 * s, 0.6); game.shake(0.5);
+    game.sparkBurst(tv, 40, 9, 0.8, 3, game.solid.col);
+  }
   function update(dt) {
     if (!A) return;
+    grabFrame(dt);
     if (D.g.visible || (game.legGroup && game.legGroup.visible)) hideCentipede();
     const s = size(), t = game.time;
     orbsFrame(dt); hops(dt); guardsFrame(dt); drawLife(); hudFrame(dt); igFrame();
@@ -1186,6 +1232,11 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'tackleHurt', label: 'Tackles hurt', help: 'A tackle also takes one hit off it (Defender toughness)', kind: 'onoff', value: 0 },
     { id: 'pulseFling', label: 'Pulse fling', help: 'How hard a defender\'s pulse throws the Solid (somewhere new each time, mostly away from the Archon)', min: 4, max: 24, step: 1, value: 13 },
     { id: 'regrab', label: 'Hands off', help: 'After a pulse or a tackle, how long before any defender may grab the loose Solid again', min: 0, max: 5, step: 0.25, value: 2, fmt: (x) => x.toFixed(2) + ' S' },
+    { id: 'pickSwitch', label: 'Switch on a pick-off', help: 'When a defender picks off a pass, you take over the wizard nearest it', kind: 'onoff', value: 1 },
+    { id: 'superCatch', label: 'Catches super shots', help: 'A super shot that hits it is caught and held in front of its eye, gathering light, then blasted out toward the edge of the arena', kind: 'onoff', value: 1 },
+    { id: 'superHold', label: 'Holds it for', help: 'How long it holds a caught super shot before blasting it out', min: 0.3, max: 3, step: 0.1, value: 1, fmt: (x) => x.toFixed(1) + ' S' },
+    { id: 'superFar', label: 'Blasts it to', help: 'How far out it sends it, as a share of the arena\'s radius', min: 0.3, max: 1, step: 0.05, value: 0.7, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'superBlast', label: 'Blast speed', help: 'How fast it flies out', min: 8, max: 40, step: 1, value: 22 },
     { id: 'loose', label: 'Go for loose balls', help: 'A loose Solid (on the ground, or bouncing with nobody\'s throw behind it): the nearest defender goes for it, then takes it (with Solid life) or knocks it back toward the Archon', kind: 'onoff', value: 1 },
     { id: 'looseMax', label: 'Loose ball chasers', help: 'How many defenders go for a loose Solid', min: 1, max: 5, step: 1, value: 1 },
     { id: 'looseSpeed', label: 'Loose ball speed', help: 'How fast they go for it, times Defender speed', min: 0.8, max: 2.5, step: 0.05, value: 1.3, fmt: (x) => x.toFixed(2) + '×' },
