@@ -151,6 +151,12 @@ LAB.shelf('floor', 'Floor', (game) => {
         game.knockDown(W, dx / d, dz / d, 9); if (LAB.archonStats) LAB.archonStats.floorHits = (LAB.archonStats.floorHits || 0) + 1; break;
       }
     }
+    // the Solid, caught in it (in a hand inside it, or low over it) and not under a Ward, takes damage (with Solid life)
+    const o = game.orb, sd = get('solidDmg', 2);
+    if (sd > 0 && LAB.archonHurtSolid && (o.state === 'held' || o.p.y < 2.2)) {
+      const at = o.state === 'held' && o.holder ? o.holder.pos : o.p;
+      if (!(o.state === 'held' && o.holder && wardSafe(o.holder)) && P.shapes.some(s => inside(s, at.x, at.z, 0))) LAB.archonHurtSolid(sd, at);
+    }
     if (n) lightBurst(V3(cx / n, 1, cz / n), 0.8 * get('burst', 1), true);
     game.shake(0.3);
   }
@@ -210,6 +216,7 @@ LAB.shelf('floor', 'Floor', (game) => {
     { id: 'lane', label: 'Lane width', help: 'How wide the lanes are', min: 2, max: 9, step: 0.5, value: 4.5, dice: false, fmt: (x) => x + ' M' },
     { id: 'circle', label: 'Circle size', help: 'How big the circles under the wizards are (the one under whoever has the Solid is bigger)', min: 1.5, max: 7, step: 0.25, value: 3.6, dice: false, fmt: (x) => x + ' M' },
     { id: 'area', label: 'Floor area', help: 'How far from the middle the floor warnings reach', min: 12, max: 60, step: 2, value: 26, dice: false, fmt: (x) => x + ' M' },
+    { id: 'solidDmg', label: 'Hurts the Solid', help: 'Damage the Solid takes if it\'s in a burst (held by someone in it, or low over it). Needs the Archon\'s Solid life', min: 0, max: 6, step: 0.5, value: 2, fmt: (x) => (x ? '' + x : 'OFF') },
     { id: 'burst', label: 'Light bursts', help: 'Big flashes of light for the big moments: the floor bursting, a hard hit on the Archon, a defender breaking, the Archon dying (0 for none)', min: 0, max: 2.5, step: 0.05, value: 0, dice: false, fmt: (x) => (x ? Math.round(x * 100) + '%' : 'OFF'), frame: (dt) => tick(dt) },
     { id: 'hard', label: 'Hard hit', help: 'How much damage in one go counts as a hard hit on the Archon (for a light burst)', min: 4, max: 60, step: 1, value: 12, dice: false }
   ];
