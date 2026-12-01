@@ -454,6 +454,7 @@ LAB.shelf('ball', 'Ball play', (game) => {
   }
 
   // ---- the fire aura
+  LAB.solidFire = { k: 0, t: 0, n: 0, spin: 0, even: false, res: 0, size: 1, dist: 1 };
   let fire = null, spin = 0, emberAcc = 0, heat = 0;
   function makeFire() {
     const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending,
@@ -482,14 +483,16 @@ LAB.shelf('ball', 'Ball play', (game) => {
     const geo = new T.IcosahedronGeometry(0.055, 0);
     for (let i = 0; i < 15; i++) { const s = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
       s.visible = false; game.scene.add(s); sats.push(s); }
-    fire = { m, mat, sats };
+    fire = { m, mat, sats }; LAB.solidFire.mat = mat;
   }
   function burn(dt, v) {
     heat += (Math.max(o.labSuper ? 1.2 : v && o.res ? 0.15 + o.res * 0.17 : 0, game.you && game.you.labShoot ? game.you.labShoot : 0) - heat) * (1 - Math.exp(-5 * dt));   // eases up and down, so a fizzle fades out
-    if (!fire && heat < 0.01) return;
+    const F = LAB.solidFire;   // what the aura is doing, for copies of it (the Archon shelf's Solid ring)
+    if (!fire && heat < 0.01) { F.k = 0; F.n = 0; return; }
     if (!fire) makeFire();
     const k = heat * v, on = k > 0.01 && game.orbMesh.visible;
     fire.m.visible = on; for (const s of fire.sats) s.visible = false;
+    F.k = on ? Math.min(1, k) : 0; F.n = 0;
     if (!on) return;
     const S = game.solid; game.orbMesh.getWorldPosition(at);
     // brighter: light and colour
@@ -508,6 +511,7 @@ LAB.shelf('ball', 'Ball play', (game) => {
     // one ring), their size, speed and distance
     const per = LAB.get('solid.sparks') ?? 2, sz = LAB.get('solid.sparkSize') ?? 1, sp = LAB.get('solid.sparkSpeed') ?? 1, dist = LAB.get('solid.sparkDist') ?? 1;
     const n = per === 1 ? Math.min(15, o.res) : Math.min(15, Math.round(o.res * per * Math.min(1, v))); spin += dt * (1.6 + o.res * 1.5) * Math.max(0.5, v) * sp;
+    F.t = fire.mat.uniforms.t.value; F.n = n; F.spin = spin; F.even = per === 1; F.res = o.res; F.size = (0.8 + k * 0.8) * sz; F.dist = dist;
     for (let i = 0; i < n; i++) {
       const s = fire.sats[i], even = per === 1, a = even ? spin + i * Math.PI * 2 / n : spin * (i % 2 ? 1 : -0.8) + i * 2.399, tilt = even ? 0.45 : i * 0.7, r = (0.42 + o.res * 0.05) * dist;
       s.visible = true; s.position.set(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r * Math.sin(tilt), at.z + Math.sin(a) * r * Math.cos(tilt));
@@ -536,7 +540,7 @@ LAB.shelf('ball', 'Ball play', (game) => {
     if (LAB.repaintWizard) for (const W of game.ALL) if (W.labCloakOwn !== undefined && W.labOwnPainted !== W.labCloakOwn) { W.labOwnPainted = W.labCloakOwn; LAB.repaintWizard(W); }   // the Colours shelf loads after this one
     const r = get('ring', 0); if (r || ring) showRing(r, dt);
     if (o.labSuper) superFly(dt);
-    const f = o.labSuper ? Math.max(get('fire', 0), 1.6) : get('fire', 0); if (f || fire) burn(dt, f);
+    const f = o.labSuper ? Math.max(get('fire', 0), 1.6) : get('fire', 0); if (f || fire) burn(dt, f); else LAB.solidFire.k = LAB.solidFire.n = 0;
     if (perfectFlash > 0) perfectFlash = Math.max(0, perfectFlash - dt * 3);
   }, 'lab');
 
