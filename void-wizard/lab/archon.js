@@ -386,17 +386,9 @@ LAB.shelf('archon', 'Archon', (game) => {
   .ar-sbar .tick{position:absolute;top:0;bottom:0;width:1px;background:#000000a0}
   .ar-sl.low .fill{animation:arLow .5s steps(2) infinite}
   .ar-n{min-width:16px;text-align:right}
-  .ar-ring{position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));width:96px;height:96px;pointer-events:none;z-index:6;display:none}
-  .ar-ring canvas{position:absolute;inset:6px;width:84px;height:84px;image-rendering:pixelated}
-  .ar-ring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-  .ar-ring .tr{fill:none;stroke:rgba(255,255,255,.12);stroke-width:4}
-  .ar-ring .ch{fill:none;stroke:#ff4050;stroke-width:4}
-  .ar-ring .fl{fill:none;stroke:var(--sc,#fff);stroke-width:4;filter:drop-shadow(0 0 3px var(--sc,#fff))}
-  .ar-ring .tk{stroke:#000;stroke-width:2}
-  .ar-ring .num{position:absolute;right:2px;bottom:0;font-family:var(--font-pixel,monospace);font-size:9px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
-  .ar-ring.low .fl{animation:arLow .5s steps(2) infinite}
-  .ar-ring.hit{animation:arShake .3s steps(3) 1}
-  .ar-ring.heal .fl{stroke:#fff}
+  .ar-ring{position:fixed;left:max(6px,env(safe-area-inset-left,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));width:104px;height:104px;pointer-events:none;z-index:6;display:none}
+  .ar-ring canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+  .ar-ring .num{position:absolute;right:8px;bottom:4px;font-family:var(--font-pixel,monospace);font-size:9px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
   @keyframes arHit{0%,50%{background:#ff4050}100%{background:#3a2a22}}
   @keyframes arLow{50%{opacity:.35}}
   @keyframes arGone{0%{background:#fff;box-shadow:0 0 10px #fff;transform:rotate(45deg) scale(2)}100%{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transform:rotate(45deg)}}
@@ -454,52 +446,103 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (!D.alive) stg.prev = -1; else if (stg.prev < 0 || D.hp > stg.prev) stg.prev = D.hp;   // a new Archon, or healed
   }
 
-  // ---- the Solid ring: its own small renderer, so it shows whatever the game's own corner badge is doing
+  // ---- the Solid ring: a small 3D scene of its own, drawn by its own renderer. A copy of the Solid turns slowly in the
+  // middle, its core, edges and glow copied each frame from the real one (so Solid look and Fire aura show), with the
+  // same flame aura and orbiting sparks (Ball play's LAB.solidFire). It gives off real light (a point light in its
+  // colour, as strong as the real one's), which lights a dark metal ring round it: the health is a band set into the
+  // ring, lit by it too, a red band where it just lost some.
   let RG = null;
+  const WHITE = new T.Color(1, 1, 1), RED2 = new T.Color(0xff3048);
+  function arcMat(col, emi) {   // a lit material that only shows the part of the ring from the top, clockwise, up to uArc (0 to 1)
+    const m = new T.MeshStandardMaterial({ color: col, emissive: emi, metalness: 0.35, roughness: 0.35 });
+    m.userData.arc = { value: 1 };
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uArc = m.userData.arc;
+      sh.vertexShader = 'varying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position;');
+      sh.fragmentShader = 'varying vec3 vLoc; uniform float uArc;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  float a = atan(vLoc.x, vLoc.y); if (a < 0.0) a += 6.2831853; if (a > uArc * 6.2831853) discard;');
+    };
+    return m;
+  }
   function makeRing() {
     const el = document.createElement('div'); el.className = 'ar-ring';
-    el.innerHTML = `<canvas></canvas><svg viewBox="0 0 100 100"><g transform="rotate(-90 50 50)"><circle class="tr" cx="50" cy="50" r="46"/><circle class="ch" cx="50" cy="50" r="46"/><circle class="fl" cx="50" cy="50" r="46"/></g><g class="tks"></g></svg><span class="num"></span>`;
+    el.innerHTML = `<canvas></canvas><span class="num"></span>`;
     document.body.appendChild(el);
-    const cv = el.querySelector('canvas'), PX = 64;
+    const cv = el.querySelector('canvas'), PX = 80;
     const R = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
     R.setPixelRatio(1); R.setSize(PX, PX, false); R.setClearColor(0x000000, 0);
-    const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0, 0.25, 2.9); cam.lookAt(0, 0, 0);
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(0, 0.12, 4.1); cam.lookAt(0, 0, 0);
+    scene.add(new T.AmbientLight(0x6a6080, 0.35));
+    const key = new T.DirectionalLight(0xfff0e0, 0.35); key.position.set(-1, 2, 2); scene.add(key);
+    const light = new T.PointLight(0xffffff, 2, 3.2, 2); scene.add(light);
     const spin = new T.Group(); scene.add(spin);
+    // the ring: a dark metal frame, a lip on each side, four studs, and the health band set into it
+    const ring = new T.Group(); scene.add(ring);
+    const RR = 0.98, metal = new T.MeshStandardMaterial({ color: 0x24202c, metalness: 0.85, roughness: 0.32, flatShading: true });
+    ring.add(new T.Mesh(new T.TorusGeometry(RR, 0.11, 6, 48), metal));
+    for (const r of [RR - 0.13, RR + 0.13]) ring.add(new T.Mesh(new T.TorusGeometry(r, 0.03, 4, 48), metal));
+    const studGeo = new T.OctahedronGeometry(0.1, 0);
+    for (let i = 0; i < 4; i++) { const st = new T.Mesh(studGeo, metal), a = i * Math.PI / 2; st.position.set(Math.sin(a) * (RR + 0.17), Math.cos(a) * (RR + 0.17), 0.02); st.scale.set(1, 1, 0.6); st.rotation.z = -a; ring.add(st); }
+    const bandGeo = new T.TorusGeometry(RR, 0.085, 6, 64);
+    const chipMat = arcMat(0xff3048, 0x400810), chip = new T.Mesh(new T.TorusGeometry(RR, 0.07, 6, 64), chipMat); chip.position.z = 0.06; ring.add(chip);
+    const hpMat = arcMat(0xffffff, 0x000000), hp = new T.Mesh(bandGeo, hpMat); hp.position.z = 0.075; ring.add(hp);
+    // a dark glass disc behind the Solid, inside the ring: its light pools on it
+    const disc = new T.Mesh(new T.CircleGeometry(RR - 0.08, 32), new T.MeshStandardMaterial({ color: 0x2a2434, metalness: 0.1, roughness: 0.55, transparent: true, opacity: 0.75 }));
+    disc.position.z = -0.3; ring.add(disc);
     const shapes = new Map();
     const sats = []; const sg = new T.IcosahedronGeometry(0.055, 0);
     for (let i = 0; i < 15; i++) { const m = new T.Mesh(sg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); sats.push(m); }
-    const C = 2 * Math.PI * 46;
-    RG = { el, R, scene, cam, spin, shapes, sats, flame: null, C, fl: el.querySelector('.fl'), ch: el.querySelector('.ch'), tks: el.querySelector('.tks'), num: el.querySelector('.num'), t: 0, chip: 1, hold: 0, last: -1, heal: 0, ticks: '' };
+    RG = { el, R, scene, cam, spin, ring, light, hpMat, chipMat, shapes, sats, flame: null, num: el.querySelector('.num'), t: 0, chip: 1, hold: 0, last: -1, heal: 0, shake: 0, show: false };
+    window.FEATURES.on('camera', ringDraw, 'lab');   // drawn just before the game's own picture, once every shelf has set the real Solid's look
   }
-  const SF = 0.32 / 0.26;   // the copy is this much bigger than the Solid on the field (and its aura with it)
+  const SF = 0.44 / 0.26;   // the copy is this much bigger than the Solid on the field (and its aura with it)
   function ringShape(S) {
     let g = RG.shapes.get(S); if (g) return g;
     g = new T.Group();
     const line = new T.LineSegments(new T.EdgesGeometry(S.geo), new T.LineBasicMaterial({ color: 0xffffff }));
     const core = new T.Mesh(S.geo, new T.MeshBasicMaterial({ color: 0xffffff })); core.scale.setScalar(0.42);
     const fill = new T.Mesh(S.geo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false }));
-    g.add(line, core, fill); g.scale.setScalar(0.32 / S.circ); g.userData = { line, core, fill };
+    g.add(line, core, fill); g.scale.setScalar(0.44 / S.circ); g.userData = { line, core, fill };
     RG.spin.add(g); RG.shapes.set(S, g); return g;
   }
-  const WHITE = new T.Color(1, 1, 1);
-  function ringFrame(dt, show) {
-    if (!show) { if (RG) RG.el.style.display = 'none'; badgeOff(false); return; }
+  function ringFrame(dt, show) {   // state, each frame (the drawing is in ringDraw)
+    if (!show) { if (RG) { RG.el.style.display = 'none'; RG.show = false; } badgeOff(false); return; }
     if (!RG) makeRing();
-    RG.el.style.display = 'block'; badgeOff(true);
-    const S = game.solid, F = LAB.solidFire || { k: 0, n: 0 }, k = F.k || 0;
-    // the copy of the Solid: turning slowly, burning brighter with the aura like the real one
+    RG.el.style.display = 'block'; RG.show = true; badgeOff(true);
+    RG.t += dt; RG.dt = dt;
+    const kk = life.hp / (life.max || 1);
+    if (RG.last >= 0 && kk < RG.last - 1e-4) { RG.hold = 0.5; RG.shake = 0.35; }
+    if (RG.last >= 0 && kk > RG.last + 1e-4) RG.heal = 0.4;
+    RG.last = kk;
+    if ((RG.hold -= dt) <= 0) RG.chip += (kk - RG.chip) * (1 - Math.exp(-5 * dt)); if (RG.chip < kk) RG.chip = kk;
+    RG.heal -= dt; RG.shake = Math.max(0, RG.shake - dt);
+    const nTxt = Math.ceil(life.hp - 1e-6) + ''; if (RG.num.textContent !== nTxt) RG.num.textContent = nTxt;
+  }
+  function ringDraw() {
+    if (!RG || !RG.show) return;
+    const S = game.solid, F = LAB.solidFire || { k: 0, n: 0 }, k = F.k || 0, col = S.color, dt = RG.dt || 0.016;
+    // the copy: the real one's colours this frame (core brightness, glow, the fire's white heat)
     for (const [S2, g] of RG.shapes) g.visible = S2 === S;
-    const g = ringShape(S), u = g.userData, col = S.color;
-    u.line.material.color.copy(col).lerp(WHITE, Math.min(1, k * 0.6)); u.core.material.color.copy(col).lerp(WHITE, Math.min(1, k * 0.8)); u.fill.material.color.copy(col);
-    u.fill.material.opacity = Math.min(0.85, 0.22 + k * 0.3);
-    RG.t += dt; RG.spin.rotation.y += dt * 0.5; RG.spin.rotation.x = 0.25 + Math.sin(RG.t * 0.7) * 0.12;
+    const g = ringShape(S), u = g.userData;
+    u.line.material.color.copy(S.lineMat ? S.lineMat.color : col); u.core.material.color.copy(S.coreMat ? S.coreMat.color : col);
+    u.fill.material.color.copy(S.fillMat ? S.fillMat.color : col); u.fill.material.opacity = Math.min(0.9, (S.fillMat ? S.fillMat.opacity : 0.14) * 1.4);
+    RG.spin.rotation.y += dt * 0.5; RG.spin.rotation.x = 0.25 + Math.sin(RG.t * 0.7) * 0.12;
+    // its light: as strong as the real one's (which Solid look, resonance and the fire raise), flickering with the fire
+    const li = game.orbLight ? game.orbLight.intensity : 1.5;
+    RG.light.color.copy(col); RG.light.intensity = Math.min(6, 0.9 + li * 0.55) * (1 + (Math.random() - 0.5) * 0.25 * k);
+    // the ring: tipped back a little and swaying, shaking when hit
+    const sh = RG.shake > 0 ? Math.sin(RG.t * 70) * RG.shake * 0.25 : 0;
+    RG.ring.rotation.set(-0.38 + Math.sin(RG.t * 0.5) * 0.05, Math.sin(RG.t * 0.37) * 0.08 + sh, sh * 0.5);
+    const kk = Math.max(0, life.hp / (life.max || 1)), low = kk <= 0.3;
+    RG.hpMat.userData.arc.value = kk; RG.chipMat.userData.arc.value = RG.chip;
+    RG.hpMat.color.copy(col); RG.hpMat.emissive.copy(col).multiplyScalar(RG.heal > 0 ? 0.9 : low ? 0.15 + 0.45 * (Math.sin(RG.t * 12) * 0.5 + 0.5) : 0.42);
+    if (RG.heal > 0) RG.hpMat.emissive.lerp(WHITE, 0.6);
     // the fire aura: a copy of the field's own flame (same shader, same clock, same strength), facing the camera
     if (F.mat && !RG.flame) {
       const fm = F.mat.clone();   // added light that leaves the canvas see-through (alpha untouched), so it glows over the game
       Object.assign(fm, { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor });
-      const m = new T.Mesh(new T.PlaneGeometry(1, 1), fm); m.scale.setScalar(3.2 * SF); m.position.z = -0.35 * SF; m.renderOrder = -1; RG.scene.add(m); RG.flame = m; }
+      const m = new T.Mesh(new T.PlaneGeometry(1, 1), fm); m.scale.setScalar(3.2 * SF); m.position.z = -0.35 * SF; m.renderOrder = -1; RG.scene.add(m); RG.flame = m;
+    }
     if (RG.flame) { RG.flame.visible = k > 0.01; const U = RG.flame.material.uniforms; U.t.value = F.t || 0; U.k.value = k; U.col.value.copy(col); U.rs.value = 0.26; }
-    // the sparks orbiting it, as many as on the field
     for (let i = 0; i < RG.sats.length; i++) {
       const s = RG.sats[i]; s.visible = i < (F.n || 0); if (!s.visible) continue;
       const n = F.n, a = F.even ? F.spin + i * Math.PI * 2 / n : F.spin * (i % 2 ? 1 : -0.8) + i * 2.399, tilt = F.even ? 0.45 : i * 0.7, r = (0.42 + F.res * 0.05) * F.dist * SF;
@@ -507,18 +550,6 @@ LAB.shelf('archon', 'Archon', (game) => {
       s.material.color.copy(col).lerp(WHITE, 0.4 + 0.1 * (i % 3)); s.scale.setScalar(F.size * SF);
     }
     RG.R.render(RG.scene, RG.cam);
-    // the ring: health, a red chip where it just lost some, white for a moment when it heals
-    const kk = life.hp / (life.max || 1);
-    if (RG.last >= 0 && kk < RG.last - 1e-4) { RG.hold = 0.5; RG.el.classList.remove('hit'); void RG.el.offsetWidth; RG.el.classList.add('hit'); }
-    if (RG.last >= 0 && kk > RG.last + 1e-4) RG.heal = 0.4;
-    RG.last = kk;
-    if ((RG.hold -= dt) <= 0) RG.chip += (kk - RG.chip) * (1 - Math.exp(-5 * dt)); if (RG.chip < kk) RG.chip = kk;
-    RG.heal -= dt;
-    RG.fl.style.strokeDasharray = (kk * RG.C).toFixed(1) + ' ' + RG.C.toFixed(1); RG.ch.style.strokeDasharray = (RG.chip * RG.C).toFixed(1) + ' ' + RG.C.toFixed(1);
-    const hex = hexOf(S); if (RG.el.style.getPropertyValue('--sc') !== hex) RG.el.style.setProperty('--sc', hex);
-    const cls = 'ar-ring' + (kk <= 0.3 ? ' low' : '') + (RG.el.classList.contains('hit') ? ' hit' : '') + (RG.heal > 0 ? ' heal' : ''); if (RG.el.className !== cls) RG.el.className = cls;
-    if (RG.ticks !== life.max + '') { RG.ticks = life.max + ''; let h = ''; for (let i = 0; i < life.max; i++) { const a = i / life.max * Math.PI * 2 - Math.PI / 2; h += `<line class="tk" x1="${(50 + Math.cos(a) * 43.5).toFixed(2)}" y1="${(50 + Math.sin(a) * 43.5).toFixed(2)}" x2="${(50 + Math.cos(a) * 48.5).toFixed(2)}" y2="${(50 + Math.sin(a) * 48.5).toFixed(2)}"/>`; } RG.tks.innerHTML = h; }
-    const nTxt = Math.ceil(life.hp - 1e-6) + ''; if (RG.num.textContent !== nTxt) RG.num.textContent = nTxt;
   }
   let badgeHidden = false;
   function badgeOff(on) {   // the game's own corner badge sits in the same corner: it steps aside while the ring shows
@@ -581,16 +612,8 @@ LAB.shelf('archon', 'Archon', (game) => {
     });
   }
   function igRing(c, now) {
-    const r = RG.el.getBoundingClientRect(), sh = now - IG.shakeAt < 0.3 ? Math.sin(now * 60) * 3 : 0;
-    const x0 = r.left + sh, s = r.width / 100, cx = x0 + 50 * s, cy = r.top + 50 * s, R = 46 * s;
-    c.drawImage(RG.R.domElement, x0 + 6 * s, r.top + 6 * s, 84 * s, 84 * s);
-    const kk = life.hp / (life.max || 1), col = hexOf(game.solid), low = kk <= 0.3 && Math.floor(now * 4) % 2;
-    c.lineWidth = 4 * s;
-    c.strokeStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
-    c.strokeStyle = '#ff4050'; c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * RG.chip); c.stroke();
-    if (!low) { c.strokeStyle = RG.heal > 0 ? '#ffffff' : col; c.shadowColor = col; c.shadowBlur = 4; c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * kk); c.stroke(); c.shadowBlur = 0; }
-    c.strokeStyle = '#000'; c.lineWidth = 2 * s;
-    for (let i = 0; i < life.max; i++) { const a = i / life.max * Math.PI * 2 - Math.PI / 2; c.beginPath(); c.moveTo(cx + Math.cos(a) * 43.5 * s, cy + Math.sin(a) * 43.5 * s); c.lineTo(cx + Math.cos(a) * 48.5 * s, cy + Math.sin(a) * 48.5 * s); c.stroke(); }
+    const r = RG.el.getBoundingClientRect();
+    c.drawImage(RG.R.domElement, r.left, r.top, r.width, r.height);
     const nr = RG.num.getBoundingClientRect(); igText(c, RG.num.textContent, nr.left, nr.top, 9, '#ffffff', 0);
   }
   function igRender(r, rt) {
@@ -618,7 +641,6 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (bossEl.style.opacity !== op) bossEl.style.opacity = op;
     if (RG && RG.el.style.opacity !== op) RG.el.style.opacity = op;
     if (hud.gone !== IG.gone) { IG.gone = hud.gone; IG.goneAt = performance.now() / 1000; }
-    if (RG && RG.el.classList.contains('hit') && !RG.igHit) { RG.igHit = true; IG.shakeAt = performance.now() / 1000; } else if (RG && !RG.el.classList.contains('hit')) RG.igHit = false;
   }
   function hudFrame(dt) {   // every frame while the Archon is on
     stageFrame();
