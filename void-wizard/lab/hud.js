@@ -12,10 +12,14 @@ LAB.shelf('hud', 'Screen', (game) => {
   const flag = (cls) => (v) => document.body.classList.toggle(cls, !v);
   // ---- the aura meter ----
   const ELS = ['arcane', 'thunder', 'solar', 'solid'];
-  let wrap = null, meter = null, loading = false, lastV = -1, look = null, solidHex = -1;
+  // Every aura meter on screen is one of these: 'res' is this shelf's (the Solid's resonance); other shelves add their own
+  // through LAB.auraMeter(id, { el, label }) (the Archon's boss bar and Solid bar). `el` gives a meter its own colours
+  // (an element's key); without it, it follows Aura element. They share the style, motion, words and sound knobs.
+  const meters = new Map();   // id -> { wrap, meter, el, label, hc, hx, lastV, want }
+  let runtime = null, solidHex = -1, meter = null;   // meter: the resonance one, once it's there
   const knob = (k, d) => { const v = LAB.get('hud.' + k); return v == null ? d : v; };
   function place() {
-    if (!wrap) return;
+    const M = meters.get('res'); if (!M || !M.wrap) return; const wrap = M.wrap;
     const sz = knob('auraSize', 0.5), pos = knob('auraPos', 0);
     wrap.style.transform = 'translateX(-50%) scale(' + sz + ')';
     wrap.style.top = pos === 1 ? '2px' : '';
@@ -41,64 +45,100 @@ LAB.shelf('hud', 'Screen', (game) => {
   const ARC_CSS = '--el-pri:#a84dff;--el-sec:#f056ff;--el-deep:#4c129e;--el-hot:#fae8ff;--el-glow:rgba(176,84,255,0.52);--el-glow-soft:rgba(168,72,255,0.24);' +
     '--el-grad:linear-gradient(100deg,#6e22e8 0%,#a83dff 52%,#e852ff 100%);--el-pill-bg:linear-gradient(180deg,#ecd2ff 0%,#c88eff 100%);--el-pill-fg:#18082e;' +
     '--el-pill-bg-dark:linear-gradient(180deg,rgba(134,62,224,0.85) 0%,rgba(74,24,148,0.90) 100%);--el-tint:#d8a4ff;';
+  let solidCss = '';
   function solidElement() {
     const R = window.AuraClash; if (!R) return;
     const c = game.solid.color, o = {}; c.getHSL(o);
     const dh = o.h - 272 / 360, spec = turnAll(R.ELEMENTS.arcane, dh);
     spec.id = 'solid'; spec.label = 'Solid'; spec.aura = turnAll(ARC_AURA, dh);
     R.ELEMENTS.solid = spec;
-    const st = meter && meter.shadowRoot && meter.shadowRoot.getElementById('lab-solid-el');
-    if (st) st.textContent = '.ac-body[data-el="solid"]{' + turnColour(ARC_CSS, dh) + '}';
+    solidCss = '.ac-body[data-el="solid"]{' + turnColour(ARC_CSS, dh) + '}';
+    for (const M of meters.values()) { const st = M.meter && M.meter.shadowRoot && M.meter.shadowRoot.getElementById('lab-solid-el'); if (st) st.textContent = solidCss; }
     solidHex = c.getHex();
+  }
+  const elOf = (M) => M.el || ELS[knob('auraEl', 0)];
+  function ownElement(M) {   // a meter with its own colours: put them back after the shared element changed
+    const R = window.AuraClash; if (!R || !M.meter || !M.el) return; const E = R.ELEMENTS[M.el]; if (!E) return;
+    M.meter._body.dataset.el = E.id; for (const a of M.meter._auras || []) if (a._followEl !== false) a.setPalette(E.aura);
   }
   function element() {
     const R = window.AuraClash; if (!R) return;
     const e = ELS[knob('auraEl', 0)];
-    if (e === 'solid') solidElement();
+    if (e === 'solid' || [...meters.values()].some(M => M.el === 'solid')) solidElement();
     R.setElement(e);
+    for (const M of meters.values()) ownElement(M);
   }
   // how it's drawn: OVERLAY over the screen, or IN GAME: copied into the game's own picture, so every screen effect
   // (pixels, colours, the curved screen, PS1, PS2, film) works on it too
   function styleIt() {
-    const st = meter && meter.shadowRoot && meter.shadowRoot.getElementById('lab-aura-style'); if (!st) return;
     const inGame = knob('auraStyle', 0) === 1;
-    st.textContent = '.meter-chips,.line{display:none!important}' +
-      (inGame ? 'canvas,.pill,.lv{opacity:0!important}' : '') + (knob('auraWords', 1) ? '' : '.sfx-pop{display:none!important}');
-    if (inGame && LAB.screen && !stage.added) { LAB.screen.addPre(stage); stage.added = true; }
+    for (const M of meters.values()) {
+      const st = M.meter && M.meter.shadowRoot && M.meter.shadowRoot.getElementById('lab-aura-style'); if (!st) continue;
+      st.textContent = '.meter-chips,.line{display:none!important}' + (M.noLv ? '.lv{display:none!important}' : '') +
+        (inGame ? 'canvas,.pill,.lv{opacity:0!important}' : '') + (knob('auraWords', 1) ? '' : '.sfx-pop{display:none!important}');
+    }
+    if (inGame && meters.size && LAB.screen && !stage.added) { LAB.screen.addPre(stage); stage.added = true; }
     if (LAB.screen) LAB.screen.sync();
   }
-  function showMeter(on) {
-    if (!on) { if (wrap) { wrap.remove(); wrap = null; meter = null; lastV = -1; } if (LAB.screen) LAB.screen.sync(); return; }
-    if (wrap || loading) return;
-    loading = true;
+  function loadRuntime() {
+    if (runtime) return runtime;
     document.documentElement.dataset.auraTheme = 'dark';                 // read when its runtime starts
-    import(new URL('../lib/aura-clash/meter.js', location.href).href).then(() => customElements.whenDefined('aura-meter')).then(() => {
-      loading = false;
-      if (!knob('aura', 0)) return;                                       // switched off while it loaded
+    runtime = import(new URL('../lib/aura-clash/meter.js', location.href).href).then(() => customElements.whenDefined('aura-meter')).then(() => {
       const R = window.AuraClash;
       R.sounds(new URL('../lib/aura-clash/sounds/', location.href).href);
       R.muted = !knob('auraSound', 1);
       R.setMotion(knob('auraMotion', 0) ? 'twos' : 'smooth');
-      wrap = document.createElement('div');
+    });
+    runtime.catch((e) => { runtime = null; console.error('aura meter', e); });
+    return runtime;
+  }
+  // make (or take away) a meter; opts: { el, label, noLv }. Returns its record (wrap and meter are there once loaded).
+  function useMeter(id, on, opts) {
+    let M = meters.get(id);
+    if (!on) { if (M) { M.want = false; if (M.wrap) M.wrap.remove(); meters.delete(id); if (id === 'res') meter = null; if (LAB.screen) LAB.screen.sync(); } return null; }
+    if (M) { M.want = true; return M; }
+    M = { id, want: true, wrap: null, meter: null, el: opts && opts.el, label: (opts && opts.label) || id, noLv: !!(opts && opts.noLv), hc: null, hx: null, lastV: -1 };
+    meters.set(id, M);
+    loadRuntime().then(() => {
+      if (!M.want || meters.get(id) !== M) return;                        // switched off while it loaded
+      const wrap = document.createElement('div');
       wrap.style.cssText = 'position:fixed;left:50%;width:420px;pointer-events:none;z-index:5';
-      meter = document.createElement('aura-meter');
-      meter.setAttribute('label', 'Resonance');
-      wrap.appendChild(meter); document.body.appendChild(wrap);
-      for (const id of ['lab-aura-style', 'lab-solid-el']) { const st = document.createElement('style'); st.id = id; meter.shadowRoot.appendChild(st); }
-      element(); styleIt(); place();
-    }).catch((e) => { loading = false; console.error('aura meter', e); });
+      const m = document.createElement('aura-meter');
+      m.setAttribute('label', M.label);
+      wrap.appendChild(m); document.body.appendChild(wrap);
+      for (const sid of ['lab-aura-style', 'lab-solid-el']) { const st = document.createElement('style'); st.id = sid; m.shadowRoot.appendChild(st); }
+      M.wrap = wrap; M.meter = m; if (id === 'res') meter = m;
+      const ap = m._applyElement.bind(m); m._applyElement = (e) => { ap(M.el && window.AuraClash.ELEMENTS[M.el] ? window.AuraClash.ELEMENTS[M.el] : e); };
+      element(); styleIt(); if (id === 'res') place();
+      if (M.onReady) M.onReady(M);
+    }, () => {});
+    return M;
   }
+  // for other shelves: LAB.auraMeter(id, { el, label, noLv }) gives { set(0..100), show(on), wrap(), el(key), remove() }
+  LAB.auraMeter = (id, opts) => {
+    const M = useMeter(id, true, opts);
+    return {
+      set(v) { v = Math.round(Math.max(0, Math.min(100, v))); if (M.meter && v !== M.lastV) { M.lastV = v; M.meter.value = v; } },
+      show(on) { if (M.wrap) M.wrap.style.display = on ? '' : 'none'; },
+      wrap: () => M.wrap,
+      root: () => M.meter && M.meter.shadowRoot,
+      el(key) { if (M.el !== key) { M.el = key; if (key === 'solid') solidElement(); if (M.meter) { M.meter._applyElement(window.AuraClash.ELEMENTS[key]); ownElement(M); } } },
+      remove() { useMeter(id, false); }
+    };
+  };
+  function showMeter(on) { useMeter('res', !!on, { label: 'Resonance' }); }
   function meterFrame() {
-    if (!meter) return;
+    const M = meters.get('res'); if (!M || !M.meter) return;
     const o = game.orb, v = Math.round(Math.max(0, Math.min(5, (o && o.res) || 0)) / 5 * 100);
-    if (v !== lastV) { lastV = v; meter.value = v; }
-    if (ELS[knob('auraEl', 0)] === 'solid' && game.solid.color.getHex() !== solidHex) element();   // the Solid changed
+    if (v !== M.lastV) { M.lastV = v; M.meter.value = v; }
   }
+  // the Solid changed: meters in its colours follow (checked every frame by the Screen shelf, whatever its knobs)
+  window.FEATURES.on('frame', () => { if (window.AuraClash && game.solid && game.solid.color.getHex() !== solidHex && [...meters.values()].some(M => elOf(M) === 'solid')) element(); }, 'lab');
   // ---- IN GAME: each of the meter's layers, and a bar drawn like its own, copied into the game's picture each frame ----
   // Its layers are copied as they are (premultiplied: their glow adds light, which a plain copy through a 2D canvas
   // would turn white), each as a texture on a quad over where it sits on the screen.
-  const stage = { added: false, active: () => !!(meter && knob('aura', 0) && knob('auraStyle', 0) === 1), render: drawIn };
-  let hc = null, hx = null, qs = null, qc = null;
+  const stage = { added: false, active: () => knob('auraStyle', 0) === 1 && [...meters.values()].some(M => M.meter && M.wrap.style.display !== 'none'), render: drawIn };
+  let qs = null, qc = null;
   const layers = new Map();   // canvas -> { tex, mesh }
   const FRAG = `uniform sampler2D tMap; uniform vec2 uOrigin, uSize; uniform float uPix, uLev, uBri;
     void main(){
@@ -119,9 +159,9 @@ LAB.shelf('hud', 'Screen', (game) => {
     qs.add(mesh); L = { tex, mesh, w: cv.width, h: cv.height }; layers.set(cv, L); return L;
   }
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
-  function drawBar(c, now) {
-    const sr = meter.shadowRoot, pill = sr.querySelector('.pill'), fill = sr.querySelector('.fill'); if (!pill) return;
-    const p = pill.getBoundingClientRect(), f = fill.getBoundingClientRect(), E = window.AuraClash.ELEMENTS[window.AuraClash.element] || window.AuraClash.ELEMENTS.arcane, H = E.hex;
+  function drawBar(c, now, M) {
+    const sr = M.meter.shadowRoot, pill = sr.querySelector('.pill'), fill = sr.querySelector('.fill'); if (!pill) return;
+    const p = pill.getBoundingClientRect(), f = fill.getBoundingClientRect(), E = window.AuraClash.ELEMENTS[elOf(M)] || window.AuraClash.ELEMENTS.arcane, H = E.hex;
     const k = p.height / 36, r = p.height / 2;
     const g0 = c.createLinearGradient(0, p.top, 0, p.bottom); g0.addColorStop(0, '#1a203a'); g0.addColorStop(1, '#0d1122');
     rr(c, p.left, p.top, p.width, p.height, r); c.fillStyle = g0; c.fill();
@@ -141,8 +181,9 @@ LAB.shelf('hud', 'Screen', (game) => {
     c.font = 'italic 900 ' + Math.round(13 * k) + 'px ui-sans-serif, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     [1, 2, 3].forEach((n, i) => { c.fillStyle = '#eef0ff'; c.fillText(String(n), p.left + p.width * (i * 2 + 1) / 6, p.top + p.height / 2); });
   }
-  function drawLv(c) {
-    const lv = meter.shadowRoot.querySelector('.lv'); if (!lv) return;
+  function drawLv(c, M) {
+    if (M.noLv) return;
+    const lv = M.meter.shadowRoot.querySelector('.lv'); if (!lv) return;
     const b = lv.getBoundingClientRect(), cs = getComputedStyle(lv), sc = b.height / (lv.offsetHeight || b.height || 1);
     const size = parseFloat(cs.fontSize) * sc;
     c.font = 'italic 900 ' + Math.round(size) + 'px ui-sans-serif, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
@@ -150,30 +191,35 @@ LAB.shelf('hud', 'Screen', (game) => {
     c.strokeText(lv.textContent, b.left, b.top + b.height / 2); c.fillStyle = cs.color || '#fff'; c.fillText(lv.textContent, b.left, b.top + b.height / 2);
   }
   function drawIn(r, rt) {
-    const sr = meter.shadowRoot, pill = sr.querySelector('.pill'); if (!pill) return;
     const W = innerWidth, H = innerHeight, sx = rt.width / W, sy = rt.height / H, now = performance.now() / 1000;
-    // the bar and its LV, drawn into a canvas the size of the space around the bar
-    const p = pill.getBoundingClientRect(), lv = sr.querySelector('.lv'), lb = lv ? lv.getBoundingClientRect() : p;
-    const bx0 = Math.floor(Math.min(p.left, lb.left) - 8), by0 = Math.floor(Math.min(p.top, lb.top) - 8), bx1 = Math.ceil(Math.max(p.right, lb.right) + 8), by1 = Math.ceil(Math.max(p.bottom, lb.bottom) + 8);
-    const cw = Math.max(2, Math.round((bx1 - bx0) * sx)), ch = Math.max(2, Math.round((by1 - by0) * sy));
-    if (!hc) { hc = document.createElement('canvas'); hx = hc.getContext('2d'); }
-    if (hc.width !== cw || hc.height !== ch) { hc.width = cw; hc.height = ch; const L = layers.get(hc); if (L) { L.tex.dispose(); qs.remove(L.mesh); layers.delete(hc); } }
-    hx.setTransform(1, 0, 0, 1, 0, 0); hx.clearRect(0, 0, cw, ch);
-    hx.setTransform(sx, 0, 0, sy, -bx0 * sx, -by0 * sy);
-    drawBar(hx, now); drawLv(hx);
-    const list = [...sr.querySelectorAll('canvas')].map(cv => ({ cv, b: cv.getBoundingClientRect(), z: +getComputedStyle(cv).zIndex || 0 })).filter(o => o.b.width > 1 && o.b.height > 1);
-    list.push({ cv: hc, b: { left: bx0, top: by0, right: bx1, bottom: by1, width: bx1 - bx0, height: by1 - by0 }, z: 3.5 });   // over the ground cracks, under the flames
     const seen = new Set(), pix = knob('auraPix', 1) * Math.max(1, sx), lev = knob('auraLevels', 0), bri = knob('auraBright', 0.75);
-    for (const o of list) {
-      const L = layer(o.cv); seen.add(o.cv);
-      if (L.w !== o.cv.width || L.h !== o.cv.height) { L.tex.dispose(); L.tex = new T.CanvasTexture(o.cv); L.tex.premultiplyAlpha = true; L.tex.minFilter = T.LinearFilter; L.tex.generateMipmaps = false; L.mesh.material.uniforms.tMap.value = L.tex; L.w = o.cv.width; L.h = o.cv.height; }
-      L.tex.needsUpdate = true; L.mesh.visible = true; L.mesh.renderOrder = o.z;
-      const U = L.mesh.material.uniforms, b = o.b;
-      U.uRect.value.set(b.left / W * 2 - 1, 1 - b.bottom / H * 2, b.right / W * 2 - 1, 1 - b.top / H * 2);
-      U.uOrigin.value.set(b.left * sx, (H - b.bottom) * sy); U.uSize.value.set(b.width * sx, b.height * sy);
-      U.uPix.value = pix; U.uLev.value = lev; U.uBri.value = bri;
+    for (const M of meters.values()) {
+      if (!M.meter || M.wrap.style.display === 'none') continue;
+      const sr = M.meter.shadowRoot, pill = sr.querySelector('.pill'); if (!pill) continue;
+      // the bar and its LV, drawn into a canvas the size of the space around the bar
+      const p = pill.getBoundingClientRect(), lv = sr.querySelector('.lv'), lb = lv && !M.noLv ? lv.getBoundingClientRect() : p;
+      const bx0 = Math.floor(Math.min(p.left, lb.left) - 8), by0 = Math.floor(Math.min(p.top, lb.top) - 8), bx1 = Math.ceil(Math.max(p.right, lb.right) + 8), by1 = Math.ceil(Math.max(p.bottom, lb.bottom) + 8);
+      const cw = Math.max(2, Math.round((bx1 - bx0) * sx)), ch = Math.max(2, Math.round((by1 - by0) * sy));
+      if (!M.hc) { M.hc = document.createElement('canvas'); M.hx = M.hc.getContext('2d'); }
+      const hc = M.hc, hx = M.hx;
+      if (hc.width !== cw || hc.height !== ch) { hc.width = cw; hc.height = ch; const L = layers.get(hc); if (L) { L.tex.dispose(); qs.remove(L.mesh); layers.delete(hc); } }
+      hx.setTransform(1, 0, 0, 1, 0, 0); hx.clearRect(0, 0, cw, ch);
+      hx.setTransform(sx, 0, 0, sy, -bx0 * sx, -by0 * sy);
+      drawBar(hx, now, M); drawLv(hx, M);
+      const list = [...sr.querySelectorAll('canvas')].map(cv => ({ cv, b: cv.getBoundingClientRect(), z: +getComputedStyle(cv).zIndex || 0 })).filter(o => o.b.width > 1 && o.b.height > 1);
+      list.push({ cv: hc, b: { left: bx0, top: by0, right: bx1, bottom: by1, width: bx1 - bx0, height: by1 - by0 }, z: 3.5 });   // over the ground cracks, under the flames
+      for (const o of list) {
+        const L = layer(o.cv); seen.add(o.cv);
+        if (L.w !== o.cv.width || L.h !== o.cv.height) { L.tex.dispose(); L.tex = new T.CanvasTexture(o.cv); L.tex.premultiplyAlpha = true; L.tex.minFilter = T.LinearFilter; L.tex.generateMipmaps = false; L.mesh.material.uniforms.tMap.value = L.tex; L.w = o.cv.width; L.h = o.cv.height; }
+        L.tex.needsUpdate = true; L.mesh.visible = true; L.mesh.renderOrder = o.z;
+        const U = L.mesh.material.uniforms, b = o.b;
+        U.uRect.value.set(b.left / W * 2 - 1, 1 - b.bottom / H * 2, b.right / W * 2 - 1, 1 - b.top / H * 2);
+        U.uOrigin.value.set(b.left * sx, (H - b.bottom) * sy); U.uSize.value.set(b.width * sx, b.height * sy);
+        U.uPix.value = pix; U.uLev.value = lev; U.uBri.value = bri;
+      }
     }
     for (const [cv, L] of layers) if (!seen.has(cv)) L.mesh.visible = false;
+    if (!qs) return;
     const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); r.render(qs, qc); r.autoClear = ac;
   }
   return [

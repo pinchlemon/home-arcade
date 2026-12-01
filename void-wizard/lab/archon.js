@@ -135,7 +135,7 @@ LAB.shelf('archon', 'Archon', (game) => {
       if (!A) build();
       if (game.bossHook !== hook) { game.bossHook = hook; hideCentipede(); D.alive = false; D.dying = false; D.spawnT = 0.6; game.hpBar.visible = false; }
     } else if (game.bossHook === hook) {
-      game.bossHook = null; topEl.style.display = 'none'; clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
+      game.bossHook = null; topEl.style.display = 'none'; anime('boss', false); anime('solid', false); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
       D.alive = false; D.dying = false; D.spawnT = 0.8; D.state = 'walk'; game.hpBar.visible = false; game.labBreathing = false;
     }
   }
@@ -384,6 +384,12 @@ LAB.shelf('archon', 'Archon', (game) => {
   .ar-sl.low .fill{animation:arLow .5s steps(2) infinite}
   .ar-sl.hit .ar-ico{animation:arShake .3s steps(3) 2}
   .ar-n{min-width:16px;text-align:right}
+  .ar-top.anime-b .ar-bar{background:none;border:0;box-shadow:none;transform:none}
+  .ar-top.anime-b .ar-bar b,.ar-top.anime-b .ar-bar .tick,.ar-top.anime-b .ar-cap,.ar-top.anime-b .ar-bar::after{display:none}
+  .ar-top.anime-b .ar-bar .mark{top:15%;bottom:15%;width:3px;z-index:2}
+  .ar-top.anime-s .ar-sbar{background:none;border:0;box-shadow:none}
+  .ar-top.anime-s .ar-sbar b,.ar-top.anime-s .ar-sbar .tick{display:none}
+  .ar-top.anime-s .ar-sl{width:70%}
   @keyframes arHit{0%,50%{background:#ff4050}100%{background:#3a2a22}}
   @keyframes arLow{50%{opacity:.35}}
   @keyframes arShake{0%{transform:translateX(-2px)}50%{transform:translateX(2px)}100%{transform:none}}`;
@@ -407,12 +413,44 @@ LAB.shelf('archon', 'Archon', (game) => {
     const tall = innerHeight > innerWidth ? 92 : 0;   // upright, below the corner buttons
     topEl.style.top = 'max(' + Math.round(Math.max(below, tall)) + 'px, env(safe-area-inset-top))';
   }
-  LAB.archonTopBar = () => !!(A && game.bossHook === hook && get('bossBar', 1) && D.alive && !D.dying);
+  LAB.archonTopBar = () => !!(A && game.bossHook === hook && get('bossBar', 2) && D.alive && !D.dying);
+  // ANIME: the bars are Aura Clash meters (the Screen shelf's LAB.auraMeter), each fitted over its place in the HUD
+  const AM = { boss: null, solid: null };
+  const EL_KEYS = ['arcane', 'thunder', 'solar', 'solid'];
+  function anime(which, on, opts) {
+    if (!on || !LAB.auraMeter) { if (AM[which]) { AM[which].remove(); AM[which] = null; } return null; }
+    if (!AM[which]) { AM[which] = LAB.auraMeter('archon-' + which, opts); AM[which].fit = 0; }
+    return AM[which];
+  }
+  function fitMeter(H, holder) {   // scale and move the meter so its bar sits exactly over the holder, and size the holder to it
+    const wrap = H.wrap(), root = H.root(); if (!wrap || !root) return;
+    const pill = root.querySelector('.pill'); if (!pill || !pill.offsetWidth) return;
+    wrap.style.left = '0'; wrap.style.top = '0'; wrap.style.bottom = ''; wrap.style.transformOrigin = '0 0';
+    const r = holder.getBoundingClientRect(), sc = r.width / pill.offsetWidth;
+    holder.style.height = (pill.offsetHeight * sc).toFixed(1) + 'px';
+    let ox = 0, oy = 0, el = pill; while (el && el !== H.root().host) { ox += el.offsetLeft; oy += el.offsetTop; el = el.offsetParent; }   // where the bar is inside the meter
+    const r2 = holder.getBoundingClientRect();
+    wrap.style.transform = 'translate(' + (r2.left - ox * sc).toFixed(1) + 'px,' + (r2.top - oy * sc).toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
+    H.fit = 1;
+  }
+  function shakeMeter(H, n) { const w = H && H.wrap(), m = w && w.firstChild; if (m && m.animate) m.animate([{ transform: `translate(${n}px,${-n * 0.6}px)` }, { transform: `translate(${-n}px,${n * 0.5}px)` }, { transform: `translate(${n * 0.5}px,0)` }, { transform: 'none' }], { duration: 240 }); }
   function hudFrame(dt) {   // every frame while the Archon is on
-    const bossOn = !!(A && get('bossBar', 1) && D.alive && !D.dying && A.grow > 0.3), lifeShown = lifeOn();
+    const bossOn = !!(A && get('bossBar', 2) && D.alive && !D.dying && A.grow > 0.3), lifeShown = lifeOn();
+    const bA = get('bossBar', 2) === 2, sA = get('lifeStyle', 2) === 2;
+    const HB = anime('boss', bA && game.bossHook === hook, { el: EL_KEYS[get('bossEl', 2)], label: 'Archon', noLv: true });
+    const HS = anime('solid', sA && lifeOn(), { el: 'solid', label: 'Solid', noLv: true });
+    if (HB) { HB.el(EL_KEYS[get('bossEl', 2)]); HB.show(bossOn); }
+    if (HS) HS.show(lifeShown);
+    topEl.classList.toggle('anime-b', !!HB); topEl.classList.toggle('anime-s', !!HS);
+    if (!HB) barEl.style.height = ''; if (!HS) sBar.style.height = '';
     topEl.style.display = bossOn || lifeShown ? 'flex' : 'none';
     if (!bossOn && !lifeShown) return;
-    if ((hud.place -= dt) <= 0) { hud.place = 0.3; placeTop(); }
+    if ((hud.place -= dt) <= 0 || (HB && !HB.fit) || (HS && !HS.fit)) {
+      hud.place = 0.3; placeTop();
+      if (HB && bossOn) fitMeter(HB, barEl); if (HS && lifeShown) fitMeter(HS, sBar);
+    }
+    if (HB) { HB.set(Math.max(0, D.hp) / (game.demonMax || 1) * get('animeTop', 99)); if (hud.lastHp >= 0 && D.hp < hud.lastHp - 0.01) shakeMeter(HB, 4); }
+    if (HS) { HS.set(life.hp / (life.max || 1) * get('animeTop', 99)); if (life.hp < (hud.sLast ?? life.hp) - 1e-4) shakeMeter(HS, 3); hud.sLast = life.hp; }
     bossEl.style.display = bossOn ? 'block' : 'none';
     if (bossOn) {
       const max = game.demonMax || 1, k = Math.max(0, D.hp / max);
@@ -433,7 +471,7 @@ LAB.shelf('archon', 'Archon', (game) => {
       if (gk !== hud.guards) { hud.guards = gk; guardsEl.innerHTML = gk.split('').map(c => `<i class="${c === '1' ? '' : 'off'}"></i>`).join(''); }
     } else hud.lastHp = -1;
     // the Solid
-    const bar = !!get('lifeStyle', 1);
+    const bar = !!get('lifeStyle', 2);
     lifeEl.style.display = lifeShown && !bar ? 'flex' : 'none';
     slEl.style.display = lifeShown && bar ? 'flex' : 'none';
     if (lifeShown && bar) {
@@ -453,7 +491,7 @@ LAB.shelf('archon', 'Archon', (game) => {
   }
   function drawLife(lost) {   // PIPS (the old look), redrawn when it changes; BAR is drawn each frame by hudFrame
     const on = lifeOn(); if (!on) { lifeEl.style.display = 'none'; return; }
-    if (get('lifeStyle', 1)) return;
+    if (get('lifeStyle', 2)) return;
     const k = life.max + ':' + life.hp + ':' + (lost || 0); if (k === life.shown && !lost) return; life.shown = k;
     const n = Math.ceil(life.hp - 1e-6);
     lifeEl.className = 'ar-life' + (life.hp <= life.max * 0.3 ? ' low' : '');
@@ -802,7 +840,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     }
     // the health bar, above it
     const hb = game.hpBar, max = game.demonMax;
-    hb.visible = D.hp < max && !get('bossBar', 1); hb.position.set(D.pos.x, (A.y + 4.2) * s, D.pos.z); hb.quaternion.copy(game.camera.quaternion); hb.scale.setScalar(2.2 * s);
+    hb.visible = D.hp < max && !get('bossBar', 2); hb.position.set(D.pos.x, (A.y + 4.2) * s, D.pos.z); hb.quaternion.copy(game.camera.quaternion); hb.scale.setScalar(2.2 * s);
     if (hb.children[1]) hb.children[1].scale.x = Math.max(0.001, Math.min(1, D.hp / max));
   }
   function lerpAng(a, b, k) { return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k; }
@@ -854,12 +892,14 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'rushSpeed', label: 'Rush speed', help: 'How fast a rusher runs, times Defender speed', min: 1, max: 2.5, step: 0.05, value: 1.4, fmt: (x) => x.toFixed(2) + '×' },
     { id: 'shotKill', label: 'Shots break them', help: 'ON: a shot breaks a defender in one hit and a super shot flies on through it; a pass never hurts one. OFF: any fast throw hurts one (Defender toughness)', kind: 'onoff', value: 1 },
     { id: 'rings', label: 'Rings', help: 'UPRIGHT: the rings of eyes stand round the core eye, facing you, so they never cover it. GYRO: they turn on every axis like a gyroscope', min: 0, max: 1, step: 1, value: 1, fmt: (x) => ['GYRO', 'UPRIGHT'][x] },
-    { id: 'bossBar', label: 'Boss bar', help: 'TOP: a long boss bar at the top of the screen, with its name, warnings, its defenders and the damage draining away. OVER IT: the small bar above it', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVER IT', 'TOP'][x] },
+    { id: 'bossBar', label: 'Boss bar', help: 'ANIME: the Aura Clash meter at the top, its health as power, flaring down a level at each third lost. TOP: a plain long bar at the top with the damage draining away. Both show its name, warnings and defenders. OVER IT: the small bar above it', min: 0, max: 2, step: 1, value: 2, dice: false, fmt: (x) => ['OVER IT', 'TOP', 'ANIME'][x] },
+    { id: 'bossEl', label: 'Boss bar colours', help: 'The ANIME boss bar\'s colours: ARCANE purple, THUNDER blue and gold, SOLAR fire, SOLID the Solid\'s colour (the lightning and ribbons follow the Screen shelf\'s Aura element)', min: 0, max: 3, step: 1, value: 2, dice: false, fmt: (x) => EL_KEYS[x].toUpperCase() },
+    { id: 'animeTop', label: 'Anime full', help: 'How far a full ANIME bar fills: 99 stops it at LV.2 (ribbons and some lightning), 100 lets it reach LV.3 MAX (the full lightning storm) whenever the Archon or the Solid is at full health', min: 60, max: 100, step: 1, value: 99, dice: false, fmt: (x) => (x >= 100 ? 'LV.3 MAX' : x + '%') },
     { id: 'barTicks', label: 'Bar sections', help: 'Marks that split the boss bar into parts', min: 1, max: 10, step: 1, value: 4, dice: false },
     { id: 'solidLife', label: 'Solid life', help: 'The Solid has health, the team\'s life. A defender that reaches a pass takes it, then pulses and hurts it unless you run into it in time', kind: 'onoff', value: 0,
       apply: (v) => { if (v) resetLife(); else { for (const Gd of G) if (Gd.hold) letGo(Gd); drawLife(); } } },
     { id: 'solidHp', label: 'Solid health', help: 'How much the Solid can take before it shatters', min: 3, max: 20, step: 1, value: 10, apply: () => resetLife() },
-    { id: 'lifeStyle', label: 'Solid bar', help: 'BAR: a bar with the Solid\'s shape and colour, red where it just lost health, flashing when it heals. PIPS: a row of diamonds', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['PIPS', 'BAR'][x], apply: () => { life.shown = ''; drawLife(); } },
+    { id: 'lifeStyle', label: 'Solid bar', help: 'ANIME: an Aura Clash meter in the Solid\'s colour. BAR: a plain bar with the Solid\'s shape and colour, red where it just lost health, flashing when it heals. PIPS: a row of diamonds', min: 0, max: 2, step: 1, value: 2, dice: false, fmt: (x) => ['PIPS', 'BAR', 'ANIME'][x], apply: () => { life.shown = ''; drawLife(); } },
     { id: 'stealDmg', label: 'Pulse damage', help: 'What a defender\'s pulse takes from the Solid', min: 1, max: 10, step: 1, value: 3 },
     { id: 'stealTime', label: 'Time to free it', help: 'How long a defender holds the Solid before it pulses: run into it before then', min: 0.4, max: 4, step: 0.1, value: 1.4, fmt: (x) => x.toFixed(1) + ' S' },
     { id: 'heal', label: 'Catch heals', help: 'Health a catch from a pass gives back to the Solid', min: 0, max: 3, step: 0.25, value: 0.5 },
