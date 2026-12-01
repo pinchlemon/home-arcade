@@ -790,7 +790,9 @@ LAB.shelf('archon', 'Archon', (game) => {
     tv.set(Gd.pos.x, Gd.y, Gd.pos.z); game.fxSphere(tv, 0xfff0c0, 4.5, 0.4); game.fxRing(Gd.pos.x, Gd.pos.z, 0xffd0a0, 4.5, 0.5); game.sparkBurst(tv, 40, 7, 0.7, 3, 0xffe0b0); game.shake(0.35);
     for (const W of game.ALL) { const dx = W.pos.x - Gd.pos.x, dz = W.pos.z - Gd.pos.z, d = Math.hypot(dx, dz) || 1; if (d < 3.6 && W.downT <= 0 && W.diveT <= 0) game.knockDown(W, dx / d, dz / d, 9); }
     const ax = Gd.pos.x - D.pos.x, az = Gd.pos.z - D.pos.z, al = Math.hypot(ax, az) || 1;
-    loose(o, ax / al * 6, 8, az / al * 6);
+    // the Solid goes flying, somewhere new each time (mostly away from the Archon), and they leave it be for a moment
+    const fa = Math.atan2(ax, az) + (Math.random() - 0.5) * 2.4, fs = get('pulseFling', 13) * (0.75 + Math.random() * 0.5);
+    loose(o, Math.sin(fa) * fs, 9 + Math.random() * 3, Math.cos(fa) * fs); o.labNoGrab = game.time + get('regrab', 2);
     Gd.hold = null; Gd.aura.visible = false; Gd.swatCD = 1.5;
     drawLife(Math.min(dmg, life.max));
     if (life.hp <= 0) shatter();
@@ -813,6 +815,19 @@ LAB.shelf('archon', 'Archon', (game) => {
   }
   // a wizard (not the thrower) right there to catch it: the defenders leave that one alone
   function catcherNear(x, z, thrower) { for (const W of game.ALL) if (W !== thrower && W.downT <= 0 && Math.hypot(W.pos.x - x, W.pos.z - z) < 2.2) return true; return false; }
+  function tackleGuard(Gd, W, ux, uz) {
+    const len = get('tackledFor', 2.2), o = game.orb;
+    Gd.downT = len; Gd.stunT = Math.max(Gd.stunT, len); Gd.fallSide = Math.random() < 0.5 ? -1 : 1; Gd.flash = 1; Gd.swatCD = Math.max(Gd.swatCD, len);
+    Gd.vel.set(ux * 7, 0, uz * 7); rush.set.delete(Gd); stats.tackles = (stats.tackles || 0) + 1;
+    tv.set(Gd.pos.x, Gd.y, Gd.pos.z); game.sparkBurst(tv, 20, 4, 0.5, 2.5, 0xffe0b0); game.fxRing(Gd.pos.x, Gd.pos.z, 0xffffff, 2.4, 0.35); game.shake(0.2);
+    if (game.rumble) try { game.rumble(W, 0.6, 0.6, 140); } catch (e) {}
+    try { game.popup('TACKLED', new T.Vector3(Gd.pos.x, Gd.y + 2, Gd.pos.z), '#ffffff', true); } catch (e) {}
+    if (Gd.hold && o.state === 'labHeld') {   // it lets go: the Solid pops up toward whoever tackled it
+      Gd.hold = null; if (Gd.aura) Gd.aura.visible = false; stats.rescues++;
+      o.p.set(Gd.pos.x, Gd.y + 0.8, Gd.pos.z); loose(o, -ux * 2.5, 6.5, -uz * 2.5); o.touched = false; o.labNoGrab = game.time + get('regrab', 2);
+    }
+    if (get('tackleHurt', 0)) LAB.archonHurtGuard && LAB.archonHurtGuard(Gd, 1, W.pos.x, W.pos.z, 7);
+  }
   function guardsFrame(dt) {
     const count = A && D.alive && !D.dying && A.grow >= 1 ? Math.round(get('guards', 4)) : 0;
     while (G.length < count) G.push(buildGuard(G.length));
@@ -857,12 +872,14 @@ LAB.shelf('archon', 'Archon', (game) => {
       for (const Gd of rush.set) used.add(Gd);
     } else { rush.holder = null; rush.set.clear(); }
     // a loose Solid (on the ground, or bouncing about with nobody's throw behind it): the nearest free defenders go for it
-    const looseBall = (o.state === 'ground' || (o.state === 'air' && !flying)) && get('loose', 1);
+    const looseBall = (o.state === 'ground' || (o.state === 'air' && !flying)) && get('loose', 1) && !(game.time < (o.labNoGrab || 0));
     if (looseBall) {
       const free = G.filter(Gd => Gd.i < count && Gd.up && Gd.stunT <= 0 && !Gd.hold && !used.has(Gd))
         .sort((a, b) => Math.hypot(a.pos.x - o.p.x, a.pos.z - o.p.z) - Math.hypot(b.pos.x - o.p.x, b.pos.z - o.p.z));
       for (const Gd of free.slice(0, Math.round(get('looseMax', 1)))) { used.add(Gd); Gd.goal = V(o.p.x + o.v.x * 0.3, 0, o.p.z + o.v.z * 0.3); Gd.pursue = true; }
     }
+    // a loose Solid nobody's sent after (or not yet): the rest keep their distance from it, so it isn't crowded
+    const crowd = o.state === 'ground' || o.state === 'air' && !flying ? 5 : 0;
     for (const L of lanes) {   // each lane gets the nearest free defender
       let b = null, bd = 1e9; for (const Gd of G) { if (Gd.i >= count || !Gd.up || Gd.stunT > 0 || Gd.hold || used.has(Gd)) continue; const d = Math.hypot(L.x - Gd.pos.x, L.z - Gd.pos.z); if (d < bd) { bd = d; b = Gd; } }
       if (b) { used.add(b); b.goal = L; }
@@ -904,13 +921,14 @@ LAB.shelf('archon', 'Archon', (game) => {
         if (Gd.pursue) {   // after the loose Solid: faster, and when it gets there it takes it (Solid life) or knocks it back toward the Archon
           sp = speed * get('looseSpeed', 1.3);
           const bx = o.p.x - Gd.pos.x, bz = o.p.z - Gd.pos.z;
-          if (Math.hypot(bx, bz) < 1.15 && o.p.y < Gd.y + 1.4 && Gd.swatCD <= 0 && (o.state === 'ground' || o.state === 'air')) {
+          if (Math.hypot(bx, bz) < 1.15 && o.p.y < Gd.y + 1.4 && Gd.swatCD <= 0 && (o.state === 'ground' || o.state === 'air') && !(game.time < (o.labNoGrab || 0))) {
             if (lifeOn() && !G.some(H => H.hold)) take(Gd, o);
             else { const ax = D.pos.x - o.p.x, az = D.pos.z - o.p.z, al = Math.hypot(ax, az) || 1; loose(o, ax / al * 6, 7, az / al * 6); o.touched = false; tv.set(Gd.pos.x, Gd.y, Gd.pos.z); game.sparkBurst(tv, 14, 3, 0.4, 2, 0xff6070); }
             Gd.swatCD = 1; Gd.flash = 1; stats.scoops = (stats.scoops || 0) + 1;
           }
         }
       }
+      if (crowd && !Gd.pursue && !Gd.chase && !Gd.hold) { const cx = gx - o.p.x, cz = gz - o.p.z, cd = Math.hypot(cx, cz); if (cd < crowd) { const ux = cd > 0.01 ? cx / cd : Math.sin(Gd.i), uz = cd > 0.01 ? cz / cd : Math.cos(Gd.i); gx = o.p.x + ux * crowd * 1.2; gz = o.p.z + uz * crowd * 1.2; } }
       Gd.goal = null; Gd.pursue = false;
       if (Gd.stunT > 0) sp *= 0.15;
       const dx = gx - Gd.pos.x, dz = gz - Gd.pos.z, dl = Math.hypot(dx, dz);
@@ -921,6 +939,14 @@ LAB.shelf('archon', 'Archon', (game) => {
       Gd.pos.addScaledVector(Gd.vel, dt);
       { const cx = Gd.pos.x - D.pos.x, cz = Gd.pos.z - D.pos.z, cd = Math.hypot(cx, cz) || 0.01, minR = 4.5 * s; if (cd < minR) { Gd.pos.x = D.pos.x + cx / cd * minR; Gd.pos.z = D.pos.z + cz / cd * minR; } }
       for (const W of game.ALL) { if (W.y > Gd.y + 1) continue; const wx = W.pos.x - Gd.pos.x, wz = W.pos.z - Gd.pos.z, wd = Math.hypot(wx, wz) || 0.01; if (wd < 0.95) { W.pos.x += wx / wd * (0.95 - wd); W.pos.z += wz / wd * (0.95 - wd); } }
+      // Tackles: dive or tackle into one without the Solid and it goes down, letting go of anything it holds
+      Gd.downT = Math.max(0, (Gd.downT || 0) - dt);
+      if (get('tackle', 1) && Gd.downT <= 0) for (const W of game.ALL) {
+        if (!(W.diveT > 0 || W.lungeT > 0) || W.downT > 0 || (o.state === 'held' && o.holder === W)) continue;
+        const wx = Gd.pos.x - W.pos.x, wz = Gd.pos.z - W.pos.z, wd = Math.hypot(wx, wz);
+        if (wd > get('tackleReach', 1.6) * s) continue;
+        tackleGuard(Gd, W, wd > 0.01 ? wx / wd : Math.sin(W.yaw), wd > 0.01 ? wz / wd : Math.cos(W.yaw)); break;
+      }
       // the Solid: swatted when it comes in reach; a fast throw hurts it
       Gd.hurtCD = Math.max(0, (Gd.hurtCD || 0) - dt);
       if (!Gd.hold && o.state === 'air' && o.last && o.hitCD <= 0 && o.p.y > 0.2 && o.p.y < Gd.y + 1.6) {
@@ -962,13 +988,14 @@ LAB.shelf('archon', 'Archon', (game) => {
         }
       }
       // how it looks: hovering, the ring turning, red and fast when it goes for a pass, wobbling when hurt
-      Gd.y += ((Gd.stunT > 0 ? 0.9 : 1.6 + Math.sin(t * 2 + Gd.i) * 0.12) - Gd.y) * (1 - Math.exp(-4 * dt));
+      Gd.y += ((Gd.downT > 0 ? 0.35 : Gd.stunT > 0 ? 0.9 : 1.6 + Math.sin(t * 2 + Gd.i) * 0.12) - Gd.y) * (1 - Math.exp(-(Gd.downT > 0 ? 9 : 4) * dt));
       Gd.red += ((Gd.chase || Gd.hold || Gd.rushing ? 1 : lanes.length && used.has(Gd) ? 0.35 : 0) - Gd.red) * (1 - Math.exp(-10 * dt));
       const face = Math.atan2(o.p.x - Gd.pos.x, o.p.z - Gd.pos.z); Gd.yaw = lerpAng(Gd.yaw, face, 1 - Math.exp(-8 * dt));
       Gd.g.position.set(Gd.pos.x, Gd.y * s, Gd.pos.z); Gd.g.scale.setScalar(s); Gd.g.rotation.set(0, Gd.yaw, 0);
       Gd.eye.rotation.x = clamp(-Math.atan2(o.p.y - Gd.y, Math.hypot(o.p.x - Gd.pos.x, o.p.z - Gd.pos.z) || 1), -0.8, 0.8);
       Gd.spin.rotation.z += dt * (1.5 + Gd.red * 9); Gd.inner.rotation.y += dt * (2 + Gd.red * 6);
-      if (Gd.stunT > 0) Gd.g.rotation.z = Math.sin(t * 30) * 0.25 * Gd.stunT;
+      if (Gd.downT > 0) Gd.g.rotation.z = (Gd.fallSide || 1) * 1.2 * Math.min(1, (get('tackledFor', 2.2) - Gd.downT) * 6) + Math.sin(t * 30) * 0.05;   // knocked over on its side
+      else if (Gd.stunT > 0) Gd.g.rotation.z = Math.sin(t * 30) * 0.25 * Gd.stunT;
       for (const Wg of Gd.wings) Wg.w.rotation.y = Wg.side * (0.3 + Math.sin(t * (8 + Gd.red * 10) + Gd.i) * 0.35);
       const lit = Gd.flash > 0 && Math.floor(t * 24) % 2 === 0;
       for (const m of Gd.mats) { if (lit) m.emissive.setRGB(1, 1, 1); else m.emissive.copy(m.userData.base).lerp(RED, Gd.red * 0.5); }
@@ -1153,6 +1180,12 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'deflectNear', label: 'Deflects within', help: 'Closer than this to the thrower, passes are deflected', min: 2, max: 20, step: 1, value: 7, fmt: (x) => x + ' M' },
     { id: 'interceptFar', label: 'Picked off past', help: 'Further than this from the thrower, passes are picked off as often as they can be', min: 6, max: 40, step: 1, value: 18, fmt: (x) => x + ' M' },
     { id: 'interceptMax', label: 'Pick-off chance', help: 'How often a long pass a defender reaches is picked off', min: 0, max: 1, step: 0.05, value: 0.85, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'tackle', label: 'Tackle defenders', help: 'Without the Solid, dive or tackle into a defender and it falls over and lets go of anything it holds (the Solid pops up toward you)', kind: 'onoff', value: 1 },
+    { id: 'tackleReach', label: 'Tackle reach', help: 'How close a dive or tackle has to come to knock one over', min: 0.8, max: 3, step: 0.1, value: 1.6, fmt: (x) => x.toFixed(1) + ' M' },
+    { id: 'tackledFor', label: 'Down for', help: 'How long a tackled defender stays down', min: 0.5, max: 6, step: 0.1, value: 2.2, fmt: (x) => x.toFixed(1) + ' S' },
+    { id: 'tackleHurt', label: 'Tackles hurt', help: 'A tackle also takes one hit off it (Defender toughness)', kind: 'onoff', value: 0 },
+    { id: 'pulseFling', label: 'Pulse fling', help: 'How hard a defender\'s pulse throws the Solid (somewhere new each time, mostly away from the Archon)', min: 4, max: 24, step: 1, value: 13 },
+    { id: 'regrab', label: 'Hands off', help: 'After a pulse or a tackle, how long before any defender may grab the loose Solid again', min: 0, max: 5, step: 0.25, value: 2, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'loose', label: 'Go for loose balls', help: 'A loose Solid (on the ground, or bouncing with nobody\'s throw behind it): the nearest defender goes for it, then takes it (with Solid life) or knocks it back toward the Archon', kind: 'onoff', value: 1 },
     { id: 'looseMax', label: 'Loose ball chasers', help: 'How many defenders go for a loose Solid', min: 1, max: 5, step: 1, value: 1 },
     { id: 'looseSpeed', label: 'Loose ball speed', help: 'How fast they go for it, times Defender speed', min: 0.8, max: 2.5, step: 0.05, value: 1.3, fmt: (x) => x.toFixed(2) + '×' },
