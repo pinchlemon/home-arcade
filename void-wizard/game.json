@@ -153,7 +153,42 @@
     }
   },
   "lab": {
-    "shelves": ["time", "world", "map", "astral", "throws", "solidlook", "party", "controls", "ballplay", "madden", "bodies", "demon", "attacks", "archon", "floor", "surfaces", "models", "spawn", "camera", "feel", "sound", "hud", "colours", "stars", "look", "effects", "ps1", "ps2", "rules", "abilities", "spells", "swords", "health", "match"],
+    "shelves": [
+      "time",
+      "world",
+      "map",
+      "astral",
+      "throws",
+      "solidlook",
+      "party",
+      "controls",
+      "ballplay",
+      "madden",
+      "bodies",
+      "demon",
+      "attacks",
+      "archon",
+      "floor",
+      "surfaces",
+      "models",
+      "spawn",
+      "camera",
+      "feel",
+      "sound",
+      "hud",
+      "colours",
+      "stars",
+      "look",
+      "effects",
+      "ps1",
+      "ps2",
+      "rules",
+      "abilities",
+      "spells",
+      "swords",
+      "health",
+      "match"
+    ],
     "prototypes": [
       {
         "id": "pmwre4on0",
@@ -577,6 +612,56 @@
       }
     ],
     "ideas": [
+      {
+        "id": "imx4xnb1t",
+        "text": "cooler health bar at top of screen for archon boss",
+        "made": 1796143806641
+      },
+      {
+        "id": "imx4x8wfw",
+        "text": "solid will take damage if caught in a light burst attack",
+        "made": 1796143134524
+      },
+      {
+        "id": "imx4wb8dc",
+        "text": "boss archon rings should be vertical so it doesn’t cover the eye",
+        "made": 1796141563680
+      },
+      {
+        "id": "imx4w8xsf",
+        "text": "better solid health bar",
+        "made": 1796141456655
+      },
+      {
+        "id": "imx4w4szc",
+        "text": "shots / super shots kill defenders, passes don’t",
+        "made": 1796141263800
+      },
+      {
+        "id": "imx4w3cbd",
+        "text": "higher lob speed (and lower lob height) option",
+        "made": 1796141195545
+      },
+      {
+        "id": "imx4w03am",
+        "text": "animation for when solid changes to new shape",
+        "made": 1796141043886
+      },
+      {
+        "id": "imx4vzj7c",
+        "text": "defenders can intercept ball (usually deflects in close range, intercepts in medium / long range)",
+        "made": 1796141017848
+      },
+      {
+        "id": "imx4vymhh",
+        "text": "separate ring to show where you’re leading a pass when throwing (like in newer madden games)",
+        "made": 1796140975445
+      },
+      {
+        "id": "imx4vweic",
+        "text": "longer passes / shots take longer to throw",
+        "made": 1796140871796
+      },
       {
         "id": "imwyjo3gr",
         "text": "put an R1 toggle for lock-on aiming in camera tab",
