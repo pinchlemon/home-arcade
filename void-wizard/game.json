@@ -613,11 +613,6 @@
     ],
     "ideas": [
       {
-        "id": "imx4w3cbd",
-        "text": "higher lob speed (and lower lob height) option",
-        "made": 1796141195545
-      },
-      {
         "id": "imx4w03am",
         "text": "animation for when solid changes to new shape",
         "made": 1796141043886
@@ -626,26 +621,6 @@
         "id": "imx4vzj7c",
         "text": "defenders can intercept ball (usually deflects in close range, intercepts in medium / long range)",
         "made": 1796141017848
-      },
-      {
-        "id": "imx4vymhh",
-        "text": "separate ring to show where you’re leading a pass when throwing (like in newer madden games)",
-        "made": 1796140975445
-      },
-      {
-        "id": "imx4vweic",
-        "text": "longer passes / shots take longer to throw",
-        "made": 1796140871796
-      },
-      {
-        "id": "imwyjo3gr",
-        "text": "put an R1 toggle for lock-on aiming in camera tab",
-        "made": 1795757531787
-      },
-      {
-        "id": "imwcu8xae",
-        "text": "different options for player indicator (for which player you are currently playing as)",
-        "made": 1794445043846
       },
       {
         "id": "imway2swx",
@@ -674,6 +649,11 @@
       }
     ],
     "done": [
+      "imx4w3cbd",
+      "imx4vweic",
+      "imx4vymhh",
+      "imwyjo3gr",
+      "imwcu8xae",
       "imx4xnb1t",
       "imx4x8wfw",
       "imx4wb8dc",

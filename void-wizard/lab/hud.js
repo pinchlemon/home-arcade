@@ -222,10 +222,58 @@ LAB.shelf('hud', 'Screen', (game) => {
     if (!qs) return;
     const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); r.render(qs, qc); r.autoClear = ac;
   }
+  // ---- who you are: Player mark puts something on the wizard you control (the game's white ring, an arrow over the
+  // head, a beam of light, a halo, a YOU tag, or ring and arrow), in white, your cloak's colour or your Solid's
+  let mark = null, tagEl = null;
+  const MARKS = ['RING', 'ARROW', 'BEAM', 'HALO', 'TAG', 'RING + ARROW'];
+  function markColour(W) {
+    const c = knob('youCol', 0);
+    if (c === 1 && W.labCloak) return new T.Color(W.labCloak);
+    if (c === 2) return LAB.solidOf && LAB.get('ball.own') ? LAB.solidOf(W).color : game.solid.color;
+    return new T.Color(1, 1, 1);
+  }
+  function makeMark() {
+    const add = (geo, op) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthWrite: false })); m.visible = false; game.scene.add(m); return m; };
+    const arrow = add(new T.ConeGeometry(0.26, 0.5, 4), 0.95); arrow.rotation.x = Math.PI;
+    const beam = add(new T.CylinderGeometry(0.07, 0.07, 1, 8, 1, true), 0.35); beam.material.blending = T.AdditiveBlending; beam.material.side = T.DoubleSide;
+    const halo = add(new T.TorusGeometry(0.38, 0.05, 6, 28), 0.95); halo.rotation.x = Math.PI / 2;
+    tagEl = document.createElement('div'); tagEl.textContent = 'YOU';
+    tagEl.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:6;font:9px var(--font-pixel,monospace);letter-spacing:2px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;display:none';
+    document.body.appendChild(tagEl);
+    mark = { arrow, beam, halo };
+  }
+  function markFrame() {
+    const m = knob('youMark', 0), W = game.you;
+    if (m !== 0 && m !== 5 && game.youRing) game.youRing.visible = false;
+    if (!mark) { if (m === 0) return; makeMark(); }
+    const show = (k) => !!W && W.root.visible && !game.DUEL && (m === k || (k === 1 && m === 5));
+    const col = W ? markColour(W) : null, t = game.time, sc = W ? (W.root.scale.y || 1) : 1, head = W ? W.y + 2.0 * sc : 0;
+    for (const [k, mesh] of [[1, mark.arrow], [2, mark.beam], [3, mark.halo]]) { mesh.visible = show(k); if (mesh.visible) mesh.material.color.copy(col); }
+    if (mark.arrow.visible) { mark.arrow.position.set(W.pos.x, head + 0.55 + Math.sin(t * 4) * 0.12, W.pos.z); mark.arrow.rotation.y = t * 2; }
+    if (mark.beam.visible) { const h = 7; mark.beam.position.set(W.pos.x, W.y + h / 2, W.pos.z); mark.beam.scale.set(1 + Math.sin(t * 6) * 0.15, h, 1 + Math.sin(t * 6) * 0.15); }
+    if (mark.halo.visible) { mark.halo.position.set(W.pos.x, head + 0.25 + Math.sin(t * 3) * 0.04, W.pos.z); }
+    tagEl.dataset.on = show(4) ? '1' : '';
+    if (!show(4)) tagEl.style.display = 'none'; else tagEl.style.color = '#' + col.getHexString();
+  }
+  const tv = new T.Vector3();
+  let markHooked = false;
+  function hookMark() {   // the tag goes over the head after every camera move
+    if (markHooked) return; markHooked = true;
+    window.FEATURES.on('camera', (cam) => {
+      if (!tagEl || !tagEl.dataset.on) return; const W = game.you; if (!W) return;
+      cam.updateMatrixWorld(); tv.set(W.pos.x, W.y + 2.3 * (W.root.scale.y || 1), W.pos.z).project(cam);
+      let sx = (tv.x + 1) / 2, sy = (tv.y + 1) / 2; if (LAB.onScreen) [sx, sy] = LAB.onScreen(sx, sy);
+      if (tv.z > 1) { tagEl.style.display = 'none'; return; }
+      tagEl.style.display = 'block'; tagEl.style.transform = `translate(${(sx * innerWidth).toFixed(1)}px,${((1 - sy) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
+    }, 'lab');
+  }
   return [
     { id: 'text', label: 'Words', help: 'Title, score, buddy mode, controls, tips and the mode link', kind: 'onoff', value: 1, dice: false, apply: flag('lab-notext') },
     { id: 'bars', label: 'Classic demon bar', help: "The game's own health bar for the demon (Match has one with the capture point; the wizards' bars come with Health, on the Wizards shelf)", kind: 'onoff', value: 1, dice: false,
       frame: () => { game.hpBar.visible = false; } },
+    { id: 'youMark', label: 'Player mark', help: 'What shows which wizard you control: RING under you (the game\'s), an ARROW over your head, a BEAM of light, a HALO, a YOU TAG, or RING + ARROW', min: 0, max: 5, step: 1, value: 0, dice: false, fmt: (x) => MARKS[x],
+      frame: () => { hookMark(); markFrame(); }, apply: (v) => { if (!v && mark) { for (const k of ['arrow', 'beam', 'halo']) mark[k].visible = false; tagEl.style.display = 'none'; tagEl.dataset.on = ''; } } },
+    { id: 'youCol', label: 'Mark colour', help: 'The player mark in WHITE, your CLOAK\'s colour, or your SOLID\'s (your own solid with Own solids)', min: 0, max: 2, step: 1, value: 0, dice: false, fmt: (x) => ['WHITE', 'CLOAK', 'SOLID'][x] },
     { id: 'youRing', label: 'Your ring', help: 'The white ring under the wizard you play (and the gold one under who you would switch to)', kind: 'onoff', value: 1, dice: false,
       frame: () => { if (game.youRing) game.youRing.visible = false; if (game.nextRing) game.nextRing.visible = false; } },
     { id: 'aura', label: 'Aura meter', help: "The Solid's resonance as a power meter: it flares at each third, cracks the ground and throws ribbons at LV.2, and goes full overdrive with lightning at 5 (from Aura Clash UI)", kind: 'onoff', value: 0, dice: false,

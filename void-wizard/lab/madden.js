@@ -62,14 +62,19 @@ LAB.shelf('madden', 'Passing', (game) => {
   // ---------------------------------------------------------------- the throw
   const runSpeed = () => 8.5 * (game.MOD.speed || 1);
   function kindOf(h) { const tap = get('tap', 0.15), full = get('bullet', 0.5); return Math.max(0, Math.min(1, (h - tap) / Math.max(0.05, full - tap))); }
-  function pass(Y, R, h) {
-    const k = kindOf(h), g = game.G * game.solid.grav, st = game.stick, lead = get('lead', 4);
-    const lobV = (d) => get('lobSpeed', 9) + d * 0.12, bulV = (d) => get('bulletSpeed', 22) + d * 0.25;
-    let tx = R.pos.x, tz = R.pos.z, Tt = 1, d = 1, vh = 10;
-    for (let i = 0; i < 3; i++) {   // where the receiver will be when it arrives, plus where you led it
-      d = Math.max(0.5, Math.hypot(tx - o.p.x, tz - o.p.z)); vh = lobV(d) + (bulV(d) - lobV(d)) * k; Tt = d / vh;
+  const lobV = (d) => get('lobSpeed', 9) + d * 0.12, bulV = (d) => get('bulletSpeed', 22) + d * 0.25;
+  function aimAt(R, k) {   // where the pass is headed: where the receiver will be when it arrives, plus where you led it
+    const st = game.stick, lead = get('lead', 4);
+    let tx = R.pos.x, tz = R.pos.z;
+    for (let i = 0; i < 3; i++) {
+      const d = Math.max(0.5, Math.hypot(tx - o.p.x, tz - o.p.z)), Tt = d / (lobV(d) + (bulV(d) - lobV(d)) * k);
       tx = R.pos.x + R.vel.x * Tt * get('follow', 0.8) + st.x * lead; tz = R.pos.z + R.vel.z * Tt * get('follow', 0.8) + st.z * lead;
     }
+    return [tx, tz];
+  }
+  function pass(Y, R, h) {
+    const k = kindOf(h), g = game.G * game.solid.grav;
+    let [tx, tz] = aimAt(R, k), Tt = 1, d = 1, vh = 10;
     // accuracy: running, the demon close, and holding far too long all spread it
     const run = Math.min(1, Math.hypot(Y.vel.x, Y.vel.z) / runSpeed());
     let near = 99; if (game.demon.alive && !game.demon.dying) for (const q of game.demonParts()) near = Math.min(near, Math.hypot(q.x - Y.pos.x, q.z - Y.pos.z) - q.r);
@@ -78,7 +83,11 @@ LAB.shelf('madden', 'Passing', (game) => {
     const a = Math.random() * Math.PI * 2, r = err * Math.sqrt(Math.random());
     tx += Math.cos(a) * r; tz += Math.sin(a) * r;
     d = Math.max(0.5, Math.hypot(tx - o.p.x, tz - o.p.z)); vh = lobV(d) + (bulV(d) - lobV(d)) * k; Tt = d / vh;
-    const landY = (R.y || 0) + 1.0, vy = (landY - o.p.y + 0.5 * g * Tt * Tt) / Tt;
+    const landY = (R.y || 0) + 1.0;
+    let vy = (landY - o.p.y + 0.5 * g * Tt * Tt) / Tt;
+    // Lob height: a pass never rises higher than this over where it's thrown from; a lob that would goes faster and flatter
+    const top = get('lobTop', 0);
+    if (top > 0) for (let i = 0; i < 30 && vy > 0 && vy * vy / (2 * g) > top; i++) { vh *= 1.06; Tt = d / vh; vy = (landY - o.p.y + 0.5 * g * Tt * Tt) / Tt; }
     game.throwOrb(Y, k, (tx - o.p.x) / d, (tz - o.p.z) / d, vh, vy, true);
     o.labTo = R; o.labMadden = true;
     FX.emit('pass', Y, R);
@@ -98,9 +107,10 @@ LAB.shelf('madden', 'Passing', (game) => {
   }
 
   // ---------------------------------------------------------------- every frame
-  let press = null, stale = null, wasHolding = false, map = null, lastNow = 0;
+  let press = null, stale = null, wasHolding = false, map = null, lastNow = 0, winding = null;
+  function release(Y, p) { if (p.to === 'shot') shot(Y, p.t); else if (!(p.to.downT > 0)) pass(Y, p.to, p.t); }
   function clear() {
-    press = null; stale = null; meter.style.display = 'none';
+    press = null; stale = null; winding = null; meter.style.display = 'none'; if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; }
     for (const e of icons.values()) e.style.display = 'none';
     for (const W of game.ALL) W.labMadden = false;
     LAB.skip('madden', null);
@@ -122,7 +132,7 @@ LAB.shelf('madden', 'Passing', (game) => {
     for (const b of [0, 1, 2, 3, 5]) {
       const d = down(b);
       if (stale.has(b)) { if (!d) stale.delete(b); continue; }
-      if (d && !press) {
+      if (d && !press && !winding) {
         if (b === 5 && LAB.get('swords.on')) continue;   // with Swords, R1 swings the sword
         const to = b === 5 ? 'shot' : map.byBtn[b];
         if (to && (to === 'shot' || !(to.downT > 0))) press = { b, t: 0, to };
@@ -130,7 +140,18 @@ LAB.shelf('madden', 'Passing', (game) => {
     }
     if (press) {
       press.t += rdt;
-      if (!down(press.b)) { const p = press; press = null; if (p.to === 'shot') shot(Y, p.t); else pass(Y, p.to, p.t); }
+      if (!down(press.b)) {
+        const p = press; press = null;
+        // Throw time: the further it goes, the longer it takes to get it away (a wind-up before it leaves your hands)
+        const far = p.to === 'shot' ? (game.demon.alive ? hd(Y.pos, game.demon.pos) : 0) : hd(Y.pos, p.to.pos);
+        const wt = get('throwTime', 0) * far / 10;
+        if (wt > 0.02) winding = { p, t: 0, len: wt, Y }; else release(Y, p);
+      }
+    }
+    if (winding) {
+      winding.t += rdt;
+      if (winding.Y !== Y) winding = null;
+      else if (winding.t >= winding.len) { const w = winding; winding = null; release(Y, w.p); }
     }
   }
   // icons and the meter sit over the heads, placed after the camera has moved
@@ -139,6 +160,25 @@ LAB.shelf('madden', 'Passing', (game) => {
     at.set(x, y, z).project(cam);
     const [sx, sy] = LAB.onScreen ? LAB.onScreen((at.x + 1) / 2, (at.y + 1) / 2) : [(at.x + 1) / 2, (at.y + 1) / 2];
     return at.z > 1 || sx < 0 || sx > 1 || sy < 0 || sy > 1 ? null : [sx * innerWidth, (1 - sy) * innerHeight];
+  }
+  // the lead ring: where the pass you're holding will come down (before any spread), on the ground, like newer football games
+  let leadG = null;
+  function leadRing(p) {
+    if (!p || !get('leadRing', 1)) { if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; } return; }
+    if (!leadG) {
+      leadG = new T.Group(); game.scene.add(leadG); leadG.renderOrder = 4;
+      const mk = (r0, r1, op) => { const m = new T.Mesh(new T.RingGeometry(r0, r1, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending })); m.rotation.x = -Math.PI / 2; leadG.add(m); return m; };
+      leadG.userData = { outer: mk(0.82, 1, 0.85), inner: mk(0.18, 0.3, 0.9), line: null };
+      const lg = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
+      leadG.userData.line = new T.Line(lg, new T.LineDashedMaterial({ color: 0xffffff, dashSize: 0.4, gapSize: 0.3, transparent: true, opacity: 0.6, depthWrite: false })); game.scene.add(leadG.userData.line);
+    }
+    const R = p.to, k = kindOf(p.t), [tx, tz] = aimAt(R, k), u = leadG.userData, t = game.time;
+    leadG.visible = true; u.line.visible = true;
+    leadG.position.set(tx, 0.06, tz); u.outer.scale.setScalar(0.9 + 0.12 * Math.sin(t * 8)); u.inner.rotation.z = t * 2;
+    const col = LAB.solidOf && LAB.get('ball.own') ? LAB.solidOf(R).color : game.solid.color;
+    u.outer.material.color.copy(col).lerp(new T.Color(1, 1, 1), 0.4); u.inner.material.color.copy(u.outer.material.color);
+    const a = u.line.geometry.attributes.position; a.setXYZ(0, R.pos.x, 0.07, R.pos.z); a.setXYZ(1, tx, 0.07, tz); a.needsUpdate = true; u.line.computeLineDistances();
+    u.line.material.color.copy(u.outer.material.color);
   }
   function place(cam) {
     if (!wasHolding || !map) return;
@@ -155,7 +195,12 @@ LAB.shelf('madden', 'Passing', (game) => {
       e.style.display = 'flex'; e.style.transform = `translate(${s[0].toFixed(1)}px,${(s[1] - 4 - (barsOn() ? 10 : 0)).toFixed(1)}px) translate(-50%,-100%)`;
     }
     const Y = game.you;
-    if (press && Y) {
+    leadRing(press && press.to !== 'shot' ? press : winding && winding.p.to !== 'shot' ? winding.p : null);
+    if (winding && Y) {
+      const s = screen(cam, Y.pos.x, Y.y + 1.9 * (Y.root.scale.y || 1), Y.pos.z);
+      if (s) { s[1] -= 4 + (barsOn() ? 10 : 0); mLabel.textContent = 'THROWING'; mFill.style.width = (Math.min(1, winding.t / winding.len) * 100).toFixed(0) + '%'; mMark.style.left = '100%';
+        meter.style.display = ''; meter.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px) translate(-50%,-100%)`; }
+    } else if (press && Y) {
       const s = screen(cam, Y.pos.x, Y.y + 1.9 * (Y.root.scale.y || 1), Y.pos.z);
       if (s) {
         s[1] -= 4 + (barsOn() ? 10 : 0);
@@ -180,7 +225,10 @@ LAB.shelf('madden', 'Passing', (game) => {
     { id: 'tap', label: 'Lob below', help: 'A press shorter than this is a lob: high and soft', min: 0.05, max: 0.5, step: 0.05, value: 0.15, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'shotSpeed', label: 'Shot speed', help: 'How fast R1 shoots the Solid at the demon. Faster is flatter: it flies in a straight line', min: 12, max: 50, step: 1, value: 30, dice: false, fmt: (x) => x + ' M/S' },
     { id: 'bullet', label: 'Bullet at', help: 'Hold this long for a full bullet: fast and flat (in between is a touch pass)', min: 0.2, max: 1.5, step: 0.05, value: 0.5, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
-    { id: 'lobSpeed', label: 'Lob speed', help: 'How fast a lob travels (slower floats higher)', min: 5, max: 16, step: 0.5, value: 9, dice: false },
+    { id: 'lobSpeed', label: 'Lob speed', help: 'How fast a lob travels (slower floats higher)', min: 5, max: 30, step: 0.5, value: 9, dice: false },
+    { id: 'lobTop', label: 'Lob height', help: 'The highest a pass may rise over your hands: a lob that would go higher is thrown faster and flatter instead (OFF: no limit)', min: 0, max: 12, step: 0.5, value: 0, dice: false, fmt: (x) => (x ? x + ' M' : 'OFF') },
+    { id: 'throwTime', label: 'Throw time', help: 'Longer passes and shots take longer to get away: a wind-up of this long for every 10 m (OFF: they leave at once)', min: 0, max: 0.5, step: 0.02, value: 0.1, dice: false, fmt: (x) => (x ? x.toFixed(2) + ' S / 10 M' : 'OFF') },
+    { id: 'leadRing', label: 'Lead ring', help: 'While you hold a pass button, a ring on the ground shows where the pass will come down, with a line from the receiver to it', kind: 'onoff', value: 1, dice: false },
     { id: 'bulletSpeed', label: 'Bullet speed', help: 'How fast a bullet travels', min: 12, max: 40, step: 1, value: 22, dice: false },
     { id: 'lead', label: 'Lead', help: 'How far ahead the left stick puts the pass', min: 0, max: 10, step: 0.5, value: 4, dice: false },
     { id: 'follow', label: 'Lead the run', help: 'How much a pass leads where the receiver is already running', min: 0, max: 1.5, step: 0.1, value: 0.8, dice: false },
