@@ -148,7 +148,7 @@ LAB.shelf('floor', 'Floor', (game) => {
       if (W.downT > 0 || !W.root.visible || W.y > 1.2 || wardSafe(W)) continue;
       for (const s of P.shapes) if (inside(s, W.pos.x, W.pos.z, 0)) {
         const dx = W.pos.x - s.x, dz = W.pos.z - s.z, d = Math.hypot(dx, dz) || 1;
-        game.knockDown(W, dx / d, dz / d, 9); if (LAB.archonStats) LAB.archonStats.floorHits = (LAB.archonStats.floorHits || 0) + 1; break;
+        (LAB.archonFly || game.knockDown)(W, dx / d, dz / d, 9); if (LAB.archonStats) LAB.archonStats.floorHits = (LAB.archonStats.floorHits || 0) + 1; break;
       }
     }
     // the Solid, caught in it (in a hand inside it, or low over it) and not under a Ward, takes damage (with Solid life)
