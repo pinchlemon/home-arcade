@@ -3559,6 +3559,7 @@
         "time.speed": 1.1,
         "world.solidGravity": 1.6,
         "world.bounce": 0.7,
+        "world.speed": 0.8,
         "map.pick": 2,
         "map.size": 60,
         "map.grass": 0,
@@ -3607,7 +3608,7 @@
         "madden.on": 1,
         "madden.lobSpeed": 16,
         "madden.bulletSpeed": 29,
-        "madden.lead": 7,
+        "madden.lead": 9,
         "madden.follow": 1,
         "madden.runErr": 2.25,
         "madden.pressure": 1.75,
@@ -3710,6 +3711,7 @@
         "time.speed": "Feel & time · Game speed 1.1",
         "world.solidGravity": "Solid · Solid gravity 1.6",
         "world.bounce": "Solid · Solid bounce 0.7",
+        "world.speed": "Wizards · Run speed 0.8",
         "map.pick": "Map · Map ASTRAL ARENA",
         "map.size": "Map · Dome size 60",
         "map.grass": "Map · Grass detail OFF",
@@ -3758,7 +3760,7 @@
         "madden.on": "Passing · Madden passing ON",
         "madden.lobSpeed": "Passing · Lob speed 16.0",
         "madden.bulletSpeed": "Passing · Bullet speed 29",
-        "madden.lead": "Passing · Lead 7.0",
+        "madden.lead": "Passing · Lead 9.0",
         "madden.follow": "Passing · Lead the run 1.0",
         "madden.runErr": "Passing · Running spread 2.25",
         "madden.pressure": "Passing · Pressure spread 1.75",
@@ -3857,7 +3859,7 @@
         "health.on": "Wizards · Health ON",
         "health.contact": "Demon · Centipede hurts ON"
       },
-      "made": 1796140886603
+      "made": 1796141668306
     }
   ]
 }
