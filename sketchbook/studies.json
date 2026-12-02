@@ -5,6 +5,7 @@
     { "id": "spring-wizard", "file": "spring-wizard.js" },
     { "id": "chain-creature", "file": "chain-creature.js" },
     { "id": "spider-walk", "file": "spider-walk.js" },
-    { "id": "flop", "file": "flop.js" }
+    { "id": "flop", "file": "flop.js" },
+    { "id": "paper", "file": "paper.js" }
   ]
 }

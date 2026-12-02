@@ -46,9 +46,9 @@ window.SKETCH = { study: (def) => studies.push(def), resize };
 
 // ---------------------------------------------------------------- loading: the Lab's shelves, the kit, the studies
 const one = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.appendChild(s); });
-const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js', 'kit/legs.js', 'kit/creature.js', 'kit/spider.js', 'kit/flop.js'];
+const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js', 'kit/legs.js', 'kit/creature.js', 'kit/spider.js', 'kit/flop.js', 'kit/paper.js'];
 // the order shelves show in the Knobs tab (Moments is left out: it answers to Void Wizard's fights)
-const SHELF_ORDER = ['stage', 'view', 'wizard', 'creature', 'spider', 'flop', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
+const SHELF_ORDER = ['stage', 'view', 'wizard', 'creature', 'spider', 'flop', 'paper', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
 let DECK = [], study = null, run = null, lookAt = 0;
 
 async function boot() {
@@ -60,7 +60,10 @@ async function boot() {
   S.study = study.id;
   KIT.setup(scene);
   lookAt = Math.min(S.looks[study.id] || 0, study.looks.length - 1);
-  run = study.build({ THREE: T, scene, follow: (o) => { follow = o; game.you.root = o; }, shake: (a) => { shakeAmt = Math.max(shakeAmt, a); } });
+  run = study.build({ THREE: T, scene, camera, canvas, follow: (o) => { follow = o; game.you.root = o; }, shake: (a) => { shakeAmt = Math.max(shakeAmt, a); },
+    held: (n) => !!padNow[PAD[n]] || (KEYHOLD[n] || []).some(k => keys.has(k)), pressed: (n) => pressed(n), padValue: (n) => padVal[PAD[n]] || 0, panelOpen: () => panelOpen,
+    say: (t) => say(t), label: (which, t) => { const el = $('.acts [data-a=' + which + '] .nm'); if (el) el.textContent = t; } });
+  if (study.hint) $('.hint').innerHTML = study.hint;
   // a recipe opened from the journal in another study comes through here
   try { const p = JSON.parse(sessionStorage.getItem('ha.sketch.load') || 'null'); if (p && p.study === study.id) { sessionStorage.removeItem('ha.sketch.load'); S.cards = p.cards || []; lookAt = p.look || 0; S.tweaks[tkey()] = p.tweaks || {}; } } catch (e) {}
   applyAll(); resize(); drawHud(); keep();
@@ -115,15 +118,17 @@ function grab() {   // straight after drawing, while the picture is still there
 }
 
 // ---------------------------------------------------------------- input: controller, touch, keys
-const PAD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
-let padPrev = [], padNow = [], padAxes = [0, 0, 0, 0], usedPad = (() => { try { return sessionStorage.getItem('ha.pad') === '1'; } catch (e) { return false; } })();   // the app says when a controller is in use (iOS hides it until a press)
+// keys that count as holding a controller button, for studies that read held buttons (kit.held)
+const KEYHOLD = { a: ['Space'], b: ['KeyK'], x: ['KeyX'], lt: ['KeyF'], rt: ['KeyG'], l3: ['KeyN'] };
+const PAD = { l3: 10, a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
+let padVal = [], padPrev = [], padNow = [], padAxes = [0, 0, 0, 0], usedPad = (() => { try { return sessionStorage.getItem('ha.pad') === '1'; } catch (e) { return false; } })();   // the app says when a controller is in use (iOS hides it until a press)
 const keys = new Set();
 const stick = { x: 0, z: 0, id: null, ox: 0, oy: 0 };
 function pollPad() {
   padPrev = padNow; padNow = []; padAxes = [0, 0, 0, 0];
   const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g && g.connected);
   if (!gp) return;
-  gp.buttons.forEach((b, i) => { padNow[i] = !!(b && (b.pressed || b.value > 0.5)); });
+  gp.buttons.forEach((b, i) => { padNow[i] = !!(b && (b.pressed || b.value > 0.5)); padVal[i] = b ? b.value || (b.pressed ? 1 : 0) : 0; });
   const dz = (a) => (Math.abs(a) < 0.15 ? 0 : a);
   padAxes = [dz(gp.axes[0] || 0), dz(gp.axes[1] || 0), dz(gp.axes[2] || 0), dz(gp.axes[3] || 0)];
   if (padNow.some(Boolean) || padAxes.some(Boolean)) { if (!usedPad) { usedPad = true; drawHud(); } }
@@ -135,8 +140,10 @@ addEventListener('keydown', (e) => {
   const k = e.code;
   if (k === 'Tab' || k === 'Escape') { e.preventDefault(); togglePanel(); return; }
   if (panelOpen) { panelKey(k); return; }
-  if (k === 'Space') run && run.act && run.act();
-  else if (k === 'KeyK') run && run.hop && run.hop();
+  if (e.repeat) return;
+  if (k === 'Space') run && run.act && run.act('key');
+  else if (k === 'KeyK') run && run.hop && run.hop('key');
+  else if (run && run.key && run.key(k)) return;
   else if (k === 'KeyQ') setLook(lookAt - 1);
   else if (k === 'KeyE') setLook(lookAt + 1);
   else if (k === 'KeyR') dice();
@@ -155,8 +162,14 @@ function moveInput() {
   return { x, z };
 }
 // touch stick: press anywhere on the left half of the game
+const direct = () => study && study.pointer && run && run.pointer;
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) canvas.addEventListener(ev, (e) => {
+  if (!direct()) return;
+  if (ev === 'pointerdown') { canvas.setPointerCapture(e.pointerId); hideHint(); }
+  run.pointer(ev, e.clientX, e.clientY, e);
+});
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.clientX > innerWidth * 0.55 || stick.id !== null) return;
+  if (direct() || e.clientX > innerWidth * 0.55 || stick.id !== null) return;
   stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; canvas.setPointerCapture(e.pointerId);
   const el = $('.stick'); el.style.left = e.clientX + 'px'; el.style.top = e.clientY + 'px'; el.classList.add('on'); hideHint();
 });
@@ -176,8 +189,8 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   pollPad();
   if (panelOpen) panelPad(); else if (run) {
-    if (pressed('a')) run.act && run.act();
-    if (pressed('b')) run.hop && run.hop();
+    if (pressed('a')) run.act && run.act('pad');
+    if (pressed('b')) run.hop && run.hop('pad');
     if (pressed('lb')) setLook(lookAt - 1);
     if (pressed('rb')) setLook(lookAt + 1);
     if (pressed('y')) dice();
@@ -231,7 +244,7 @@ ui.innerHTML = `
   <div class="panel plate" hidden></div>`;
 const ACTS = {
   back: () => { location.href = '../'; }, prev: () => setLook(lookAt - 1), next: () => setLook(lookAt + 1), dice, snap: snapshot,
-  panel: () => togglePanel(), act: () => run && run.act && run.act(), hop: () => run && run.hop && run.hop()
+  panel: () => togglePanel(), act: () => run && run.act && run.act('touch'), hop: () => run && run.hop && run.hop('touch')
 };
 ui.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]'); if (!b || !ui.contains(b)) return;
@@ -248,9 +261,8 @@ function drawHud() {
   $('.chips').innerHTML = S.cards.map(id => DECK.find(c => c.id === id)).filter(Boolean)
     .map(c => `<button class="chip plate ${c.set ? '' : 'prompt'}" data-a="tab" data-v="3"><i>${c.set ? 'CARD' : 'PROMPT'}</i>${esc(c.name)}</button>`).join('');
   $('.acts').style.display = usedPad ? 'none' : '';
-  $('.acts [data-a=act] .nm').textContent = study.actName || 'Act';
-  $('.hint .act').textContent = study.actName || 'Act';
-  $('.acts [data-a=hop] .nm').textContent = study.hopName || 'Hop'; $('.hint .hop').textContent = study.hopName || 'Hop';
+  $('.acts [data-a=act] .nm').textContent = (run && run.actLabel && run.actLabel()) || study.actName || 'Act';
+  for (const [sel, t] of [['.hint .act', study.actName || 'Act'], ['.acts [data-a=hop] .nm', study.hopName || 'Hop'], ['.hint .hop', study.hopName || 'Hop']]) { const el = $(sel); if (el) el.textContent = t; }
 }
 let hintGone = false;
 function hideHint() { if (hintGone) return; hintGone = true; $('.hint').style.opacity = 0; }
