@@ -13,14 +13,14 @@ SKETCH.study({
   idea: 'A blank sheet that behaves like paper: grab it, fold it, press creases, cut it, crumple it.',
   hint: '<b>Touch / mouse</b> use the tool on the paper · <b>Tool</b> button or B, X, 1-5 · <b>New</b> sheet: button, L3 or N<br><b>Controller</b> stick moves the hand, hold A · triggers lift · <b>Look</b> L1/R1 · <b>Snap</b> Select · <b>Panel</b> Start',
   looks: [
-    { name: 'Origami paper', how: 'Red on one side, cream on the other. Medium stiffness, good memory: folds stay folded, pressed creases go sharp. Faceted toon light.',
-      recipe: { 'stage.sky': 1, 'stage.bands': 4, 'view.dist': 3, 'view.pitch': 55, 'view.fov': 28 } },
-    { name: 'Tissue', how: 'Barely any stiffness, lots of air: it drapes, floats down slowly and flutters, and creases only a little.',
-      recipe: { 'stage.sky': 5, 'stage.bands': 4, 'paper.colours': 6, 'paper.stiff': 0.08, 'paper.memory': 0.3, 'paper.yield': 0.1, 'paper.air': 0.9, 'paper.weight': 0.5, 'view.dist': 3, 'view.pitch': 55, 'view.fov': 28 } },
-    { name: 'Card stock', how: 'Very stiff kraft card that springs back unless you really press it: it bends in big curves, not wrinkles.',
-      recipe: { 'stage.sky': 1, 'stage.bands': 3, 'paper.colours': 2, 'paper.stiff': 0.95, 'paper.memory': 0.35, 'paper.yield': 0.12, 'paper.air': 0.3, 'view.dist': 3, 'view.pitch': 55, 'view.fov': 28 } },
-    { name: 'Newsprint sketch', how: 'Soft newsprint that creases at once (high memory, low yield), drawn as a pencil sketch: three tones, ink edges, paper grain.',
-      recipe: { 'stage.sky': 2, 'stage.lights': 1, 'paper.colours': 3, 'paper.stiff': 0.4, 'paper.memory': 0.85, 'paper.yield': 0.02, 'ink.n': 3, 'ink.pal': 0, 'ink.edge': 1, 'ink.paper': 0.6,
+    { name: 'Origami paper', how: 'Red on one side, cream on the other. Origami paper (kami): thin, creases sharply and holds each fold the way it was folded. Faceted toon light.',
+      recipe: { 'stage.sky': 1, 'stage.bands': 4, 'paper.type': 2, 'view.dist': 3, 'view.pitch': 55, 'view.fov': 28 } },
+    { name: 'Tissue', how: 'Tissue: barely any stiffness, lots of air: it drapes, floats down slowly and flutters, and creases only a little.',
+      recipe: { 'stage.sky': 5, 'stage.bands': 4, 'paper.colours': 6, 'paper.type': 0, 'view.dist': 3, 'view.pitch': 55, 'view.fov': 28 } },
+    { name: 'Card stock', how: 'Card stock: very stiff, springs back unless you really press it, stiffer still across its grain; big curves, not wrinkles.',
+      recipe: { 'stage.sky': 1, 'stage.bands': 3, 'paper.colours': 2, 'paper.type': 4, 'view.dist': 3, 'view.pitch': 55, 'view.fov': 28 } },
+    { name: 'Newsprint sketch', how: 'Newsprint: soft, creases at once and barely springs back, drawn as a pencil sketch: three tones, ink edges, paper grain.',
+      recipe: { 'stage.sky': 2, 'stage.lights': 1, 'paper.colours': 3, 'paper.type': 3, 'ink.n': 3, 'ink.pal': 0, 'ink.edge': 1, 'ink.paper': 0.6,
         'view.dist': 3, 'view.pitch': 55, 'view.fov': 28 } }
   ],
   build(kit) {
@@ -31,6 +31,7 @@ SKETCH.study({
     const gl = []; for (let x = -0.75; x <= 0.751; x += 0.05) gl.push(x, 0.001, -0.55, x, 0.001, 0.55); for (let z = -0.55; z <= 0.551; z += 0.05) gl.push(-0.75, 0.001, z, 0.75, 0.001, z);
     const grid = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(gl, 3)), new T.LineBasicMaterial({ color: 0x5fa07e, transparent: true, opacity: 0.5 })); scene.add(grid);
     const P = KIT.paper(scene, { y: 0 });
+    P.onLevel = (name) => kit.say('Detail: ' + name);
     const look = new T.Object3D(); look.position.set(0, 0, 0); kit.follow(look);
     // ---- tools and the hand
     const TOOLS = [['GRAB', 0xffd23f], ['PRESS', 0x7dff6a], ['IRON', 0x4d9cff], ['CUT', 0xff4fd8], ['CRUMPLE', 0xff5a1f]];
@@ -74,7 +75,7 @@ SKETCH.study({
     }
     function end() { if (!hand.on) return; hand.on = false; P.drop(); P.tool = null; cutLine.visible = false; if (hand.cutting) P.cutEnd(false); hand.cutting = false; }
     const v = (id) => LAB.get(id);
-    let sheet = [v('paper.size'), v('paper.grain')];
+    let sheet = [v('paper.size'), v('paper.detail')];
     const fresh = () => { end(); P.reset(); kit.say('New sheet'); };
     kit.canvas.addEventListener('wheel', (e) => { if (hand.on && tool === 0) { hand.lift = Math.max(0, Math.min(0.6, hand.lift - e.deltaY * 0.0006)); e.preventDefault(); } }, { passive: false });
     setTool(0);
@@ -99,7 +100,7 @@ SKETCH.study({
         if (hand.src === 'pad') { const h = castDown(cursor); if (h) ring.position.copy(h.point).y += 0.003; }
         if (kit.pressed('x')) setTool(tool - 1);
         if (kit.pressed('l3')) fresh();
-        if (v('paper.size') !== sheet[0] || v('paper.grain') !== sheet[1]) { sheet = [v('paper.size'), v('paper.grain')]; fresh(); }
+        if (v('paper.size') !== sheet[0] || v('paper.detail') !== sheet[1]) { sheet = [v('paper.size'), v('paper.detail')]; fresh(); }
         P.step(dt);
         if (hand.on && tool === 0 && P.grabbed) ring.position.copy(P.grabbed.target);
       },
