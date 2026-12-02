@@ -33,7 +33,7 @@
 
   // a material for a thing, in the current shading (userData: col, glow, skinned, flat)
   function material(u) {
-    const sh = v('stage.shade', 0), base = { color: u.col.clone(), skinning: !!u.skinned, vertexColors: !!u.vc, transparent: !!u.opacity, opacity: u.opacity || 1 };
+    const sh = v('stage.shade', 0), base = { color: u.col.clone(), skinning: !!u.skinned, vertexColors: !!u.vc, transparent: !!u.opacity, opacity: u.opacity || 1, side: u.side ?? T.FrontSide };
     if (u.glow) return new T.MeshBasicMaterial({ ...base, color: u.col.clone().multiplyScalar(u.glow) });
     if (sh === 1) return new T.MeshBasicMaterial(base);
     if (sh === 2) return new T.MeshLambertMaterial(base);
@@ -86,7 +86,7 @@
     SKIES, lights: L,
     // a thing in the world that follows the Stage knobs. opts: { glow: brightness for things that give light, outline: false, flat, vc }
     mesh(geo, col, opts = {}) {
-      const u = { kit: true, col: new T.Color(col), glow: opts.glow || 0, outline: opts.outline, vc: opts.vc, opacity: opts.opacity };
+      const u = { kit: true, col: new T.Color(col), glow: opts.glow || 0, outline: opts.outline, vc: opts.vc, opacity: opts.opacity, side: opts.side };
       if (opts.flat && geo.index) geo = geo.toNonIndexed();
       const m = new T.Mesh(geo, null); Object.assign(m.userData, u); m.material = material(m.userData);
       return m;
