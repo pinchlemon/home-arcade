@@ -19,7 +19,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) {} };
   let dev = null, bt = false, v2 = null, seq = 0, first = true, status = 'off', chip = null, panel = null;
   const out = { mr: 0, ml: 0, rgb: [0, 0, 0], leds: 0x04, tr: off(), tl: off() };
-  let sentKey = '', busy = false, again = false, stopT = null, lastSend = 0, sendErr = '', sentOk = 0, usbLen = 47;
+  let trigSent = '', trigAgain = 0, sentKey = '', busy = false, again = false, stopT = null, lastSend = 0, sendErr = '', sentOk = 0, usbLen = 47;
 
   // ---- triggers: 11-byte effects
   function off() { return [0x05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; }
@@ -32,7 +32,9 @@
 
   function common() {   // the 47 bytes both kinds of report share
     const c = new Uint8Array(47);
-    c[0] = 0x02 | 0x04 | 0x08;                         // haptics select, right and left trigger effects
+    c[0] = 0x02;                                       // haptics select
+    const tk = out.tr.join(',') + '|' + out.tl.join(',');
+    if (tk !== trigSent || trigAgain > 0) { c[0] |= 0x04 | 0x08; if (tk !== trigSent) { trigSent = tk; trigAgain = 2; } else trigAgain--; }   // the triggers only when they change (sent a couple of times), so OFF leaves them alone
     c[0] |= 0x01;                                      // compatible vibration (older firmware; newer ones use the flag below)
     c[1] = 0x04 | 0x10;                                // light bar, player LEDs
     c[2] = out.mr; c[3] = out.ml;
@@ -123,8 +125,9 @@
     out.tr = off(); out.tl = off();
     if (set.triggers && G) {
       const Y = G.you, o = G.orb, D = G.demon;
-      if (Y && o && o.state === 'held' && o.holder === Y) out.tr = rigid(40, 60 + Math.round(Math.min(1, Y.charge || Y.labShoot || 0) * 180));
-      if (D && D.alive && D.state === 'windup') { out.tr = buzz(25, 140); out.tl = buzz(25, 140); }
+      // gently: a light press stays free, and it only firms up as a throw charges
+      if (Y && o && o.state === 'held' && o.holder === Y) out.tr = rigid(110, 20 + Math.round(Math.min(1, Y.charge || Y.labShoot || 0) * 70));
+      if (D && D.alive && D.state === 'windup') { out.tr = buzz(20, 50); out.tl = buzz(20, 50); }
     }
     sync(performance.now() - lastSend > 2000);   // now and then even unchanged, in case it missed one
   }, 120);
