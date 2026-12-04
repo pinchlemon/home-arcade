@@ -42,13 +42,14 @@ function resize() {
 addEventListener('resize', resize);
 
 const studies = [];
-window.SKETCH = { study: (def) => studies.push(def), resize };
+// tweak: a knob turned from a study (Mutate and so on), kept like one turned in the Knobs tab
+window.SKETCH = { study: (def) => studies.push(def), resize, tweak: (id, v) => { const ok = LAB.tweak(id, v); saveTweaks(); if (panelOpen) drawPanel(); return ok; } };
 
 // ---------------------------------------------------------------- loading: the Lab's shelves, the kit, the studies
 const one = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.appendChild(s); });
-const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js', 'kit/legs.js', 'kit/creature.js', 'kit/spider.js', 'kit/flop.js', 'kit/paper.js'];
+const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js', 'kit/legs.js', 'kit/creature.js', 'kit/spider.js', 'kit/flop.js', 'kit/paper.js', 'kit/reef.js'];
 // the order shelves show in the Knobs tab (Moments is left out: it answers to Void Wizard's fights)
-const SHELF_ORDER = ['stage', 'view', 'wizard', 'creature', 'spider', 'flop', 'paper', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
+const SHELF_ORDER = ['stage', 'view', 'wizard', 'creature', 'spider', 'flop', 'paper', 'reef', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
 let DECK = [], study = null, run = null, lookAt = 0;
 
 async function boot() {
