@@ -19,7 +19,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) {} };
   let dev = null, bt = false, v2 = null, seq = 0, first = true, status = 'off', chip = null, panel = null;
   const out = { mr: 0, ml: 0, rgb: [0, 0, 0], leds: 0x04, tr: off(), tl: off() };
-  let sentKey = '', busy = false, again = false, stopT = null, lastSend = 0;
+  let sentKey = '', busy = false, again = false, stopT = null, lastSend = 0, sendErr = '', sentOk = 0, usbLen = 47;
 
   // ---- triggers: 11-byte effects
   function off() { return [0x05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; }
@@ -33,11 +33,11 @@
   function common() {   // the 47 bytes both kinds of report share
     const c = new Uint8Array(47);
     c[0] = 0x02 | 0x04 | 0x08;                         // haptics select, right and left trigger effects
-    if (v2 !== true) c[0] |= 0x01;                     // compatible vibration (older firmware)
+    c[0] |= 0x01;                                      // compatible vibration (older firmware; newer ones use the flag below)
     c[1] = 0x04 | 0x10;                                // light bar, player LEDs
     c[2] = out.mr; c[3] = out.ml;
     c.set(out.tr, 10); c.set(out.tl, 21);
-    if (v2 !== false) c[38] |= 0x04;                   // compatible vibration 2 (newer firmware)
+    c[38] |= 0x04;                                     // compatible vibration 2 (newer firmware)
     if (first) { c[38] |= 0x02; c[41] = 0x02; }        // take the light bar over from the blue start-up glow
     c[43] = out.leds; c[44] = out.rgb[0]; c[45] = out.rgb[1]; c[46] = out.rgb[2];
     return c;
@@ -49,15 +49,15 @@
     try {
       const c = common();
       if (bt) {
-        const d = new Uint8Array(77); d[0] = (seq & 15) << 4; seq++; d[1] = 0x10; d.set(c, 2);
+        const d = new Uint8Array(77); d[0] = (seq & 15) << 4; seq++; d[1] = 0x10; d.set(c, 2);   // (77 + the ID: 78, as its descriptor says)
         const crc = crc32([0xa2, 0x31, ...d.subarray(0, 73)]);
         d[73] = crc & 255; d[74] = (crc >>> 8) & 255; d[75] = (crc >>> 16) & 255; d[76] = (crc >>> 24) & 255;
         await dev.sendReport(0x31, d);
       } else {
-        const d = new Uint8Array(62); d.set(c, 0); await dev.sendReport(0x02, d);
+        const d = new Uint8Array(usbLen); d.set(c.subarray(0, Math.min(47, usbLen)), 0); await dev.sendReport(0x02, d);   // exactly the size its descriptor gives (Windows refuses any other)
       }
-      first = false; lastSend = performance.now();
-    } catch (e) { console.warn('PS5 pad', e); }
+      first = false; lastSend = performance.now(); sendErr = ''; sentOk++;
+    } catch (e) { console.warn('PS5 pad', e); sendErr = String(e && e.message || e); draw(); }
     busy = false;
     if (again) { again = false; send(); }
   }
@@ -97,6 +97,9 @@
       if (!d.opened) await d.open();
       dev = d; first = true; seq = 0;
       bt = d.collections.some((c) => (c.outputReports || []).some((r) => r.reportId === 0x31));
+      for (const c of d.collections) for (const r of c.outputReports || []) if (r.reportId === 0x02) {   // the USB report's size, from the descriptor
+        const bits = (r.items || []).reduce((n, it) => n + (it.reportSize || 0) * (it.reportCount || 0), 0); if (bits >= 8 * 40) usbLen = bits >> 3;
+      }
       if (bt) { try { await d.receiveFeatureReport(0x05); } catch (e) {} }   // switches it into full reports
       try { const f = new Uint8Array((await d.receiveFeatureReport(0x20)).buffer); const ver = f[44] | (f[45] << 8); if (ver) v2 = ver >= 0x0215; } catch (e) {}
       wrapPads(); setStatus('on'); sync(true);
@@ -137,6 +140,7 @@
     panel.querySelector('.ps-l').textContent = 'LIGHT BAR ' + (set.light ? 'ON' : 'OFF');
     panel.querySelector('.ps-tg').textContent = 'TRIGGERS ' + (set.triggers ? 'LIVE' : 'OFF');
     panel.querySelector('.ps-c').textContent = dev ? 'TEST' : 'CONNECT';
+    panel.querySelector('.ps-d').textContent = dev ? (bt ? 'BT' : 'USB ' + usbLen + ' B') + ' \u00b7 SENT ' + sentOk + (sendErr ? ' \u00b7 ERROR: ' + sendErr.slice(0, 80) : '') : '';
   }
   function show(on) {
     if (!on) { if (panel) panel.remove(); panel = null; return; }
@@ -144,8 +148,8 @@
     panel.innerHTML = '<div class="ps-t">PS5 CONTROLLER: RUMBLE, LIGHT, TRIGGERS</div><div class="ps-st"></div>' +
       '<div class="ps-row"><button class="ps-c"></button></div>' +
       '<div class="ps-row"><button class="ps-s"></button><button class="ps-l"></button><button class="ps-tg"></button></div>' +
-      '<div class="ps-row"><button class="ps-x">CLOSE</button></div>';
-    panel.querySelector('.ps-c').onclick = () => { if (dev) rumble(1, 1, 450); else pick(); };
+      '<div class="ps-d"></div><div class="ps-row"><button class="ps-x">CLOSE</button></div>';
+    panel.querySelector('.ps-c').onclick = () => { if (dev) { rumble(1, 1, 450); setTimeout(draw, 300); } else pick(); };
     panel.querySelector('.ps-s').onclick = () => { const L = [0.5, 1, 1.5, 2]; set.strength = L[(L.indexOf(set.strength) + 1) % L.length] || 1; save(); draw(); rumble(0.6, 0.6, 200); };
     panel.querySelector('.ps-l').onclick = () => { set.light = set.light ? 0 : 1; save(); draw(); };
     panel.querySelector('.ps-tg').onclick = () => { set.triggers = set.triggers ? 0 : 1; save(); draw(); };
@@ -157,11 +161,11 @@
     css.textContent = '.ps-chip{position:fixed;right:12px;bottom:38px;z-index:60;font:600 10px ui-monospace,Menlo,monospace;letter-spacing:1px;color:#c9ceff;background:rgba(18,20,40,.72);border:1px solid rgba(120,128,220,.35);border-radius:6px;padding:5px 8px;cursor:pointer;opacity:.55}.ps-chip:hover{opacity:1}' +
       '.ps-panel{position:fixed;inset:0;margin:auto;width:min(360px,90vw);height:max-content;z-index:61;background:rgba(10,12,26,.96);border:1px solid rgba(120,128,220,.5);border-radius:10px;padding:16px;color:#c9ceff;font:11px/1.5 var(--font-pixel,monospace);text-align:center}' +
       '.ps-t{color:#e8b64a;margin-bottom:10px}.ps-st{min-height:3em;color:#7dff6a;margin-bottom:6px}.ps-row{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap}' +
-      '.ps-row button{font:inherit;color:#c9ceff;background:#14162c;border:1px solid rgba(120,128,220,.5);border-radius:6px;padding:5px 10px;cursor:pointer}.ps-row .ps-c{color:#7dff6a;padding:7px 18px}';
+      '.ps-row button{font:inherit;color:#c9ceff;background:#14162c;border:1px solid rgba(120,128,220,.5);border-radius:6px;padding:5px 10px;cursor:pointer}.ps-row .ps-c{color:#7dff6a;padding:7px 18px}.ps-d{margin-top:8px;font-size:9px;color:#8a90c0;word-break:break-word}';
     document.head.appendChild(css);
     chip = document.createElement('div'); chip.className = 'ps-chip'; chip.onclick = () => show(!panel); document.body.appendChild(chip); draw();
     auto();
   }
-  window.__ps5 = { out, set, get dev() { return dev; }, get bt() { return bt; }, rumble, common };   // for tests
+  window.__ps5 = { out, set, get dev() { return dev; }, get bt() { return bt; }, get usbLen() { return usbLen; }, get err() { return sendErr; }, rumble, common };   // for tests
   if (document.body) boot(); else addEventListener('DOMContentLoaded', boot);
 })();
