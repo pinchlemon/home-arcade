@@ -6,6 +6,7 @@
     { "id": "chain-creature", "file": "chain-creature.js" },
     { "id": "spider-walk", "file": "spider-walk.js" },
     { "id": "flop", "file": "flop.js" },
-    { "id": "paper", "file": "paper.js" }
+    { "id": "paper", "file": "paper.js" },
+    { "id": "reef", "file": "reef.js" }
   ]
 }
