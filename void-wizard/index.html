@@ -108,5 +108,7 @@ body.pad .hop, body.pad .stick, body.pad #tip, body.pad #hint{display:none!impor
 <script src="../engine/boot.js"></script>
 <!-- PHONE PAD chip on computers: a phone in the GameSir as this page's controller (engine/remotepad.js) -->
 <script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.src='../engine/remotepad.js';document.head.appendChild(s);},1500);});</script>
+<!-- PS5 PAD chip on computers with WebHID (Chrome, Edge): a PS5 controller's rumble, light bar and triggers driven directly (engine/dualsense.js) -->
+<script>addEventListener('load',function(){setTimeout(function(){if(!('hid' in navigator))return;var s=document.createElement('script');s.src='../engine/dualsense.js';document.head.appendChild(s);},1600);});</script>
 
 </body></html>
