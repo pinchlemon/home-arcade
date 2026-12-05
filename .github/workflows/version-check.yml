@@ -1,0 +1,23 @@
+name: Version check
+
+# Runs on pull requests only, so the phone's Sync pushes are never flagged.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read main's version
+        id: base
+        run: |
+          v=$(curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.base_ref }}/version.json" | grep -oE '[0-9]+' | tail -1 || true)
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+      - name: Check the four version numbers
+        run: bash .github/scripts/check-version.sh "${{ steps.base.outputs.v }}"
