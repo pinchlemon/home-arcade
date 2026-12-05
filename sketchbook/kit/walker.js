@@ -15,12 +15,15 @@
 //   3. The BODY rides the feet: a plane fitted through the planted feet (and the stepping ones, weighed less), its
 //      height and tilt (Lean) followed by springs (Stiffness), dipping a little for each lifted leg (Bob) and breathing
 //      when still; its heading lags the root's (Turn lag).
+//   A trunk can BEND (plan.spine): into a turn it curves along an arc, the angle eased by a spring and never more than
+//   Bend, so it twists left and right but can't fold round on itself; hips, ideal spots and legs all follow the curve.
 //   Then each leg is solved to reach its foot: coxa turned toward it (and lifted), femur and tibia by two-bone IK in
 //   that plane (knee up), a tarsus held at a set pitch.
 // Antennae and other feelers: KIT.feeler, a chain of springs following a pose that sweeps, curls and taps the ground.
 //   const W = KIT.walker(plan, ground); W.update(dt, { forward, strafe, turn }); W.legs[i].pose = { hip, coxaEnd, knee, ankle, foot }
 //   plan.legs: [{ hip: [x, y, z] (body space: +z forward, +x left), rest: [x, z], row, side (-1 right, 1 left), group,
-//     coxa, femur, tibia, tarsus, coxaLift, tarsusPitch }]. ground(x, z) -> height. Settings come from the Walk shelf.
+//     coxa, femur, tibia, tarsus, coxaLift, tarsusPitch }], plan.spine: { z0 (its middle), length } to let it bend.
+//   W.bent(x, y, z, out) -> the bend angle there, out the bent body-space point. ground(x, z) -> height. Settings come from the Walk shelf.
 (() => {
   const T = LAB.game.THREE;
   const v = (id, d) => LAB.get(id) ?? d;
@@ -48,6 +51,7 @@
       leastSwing: 0.045, mostSwing: 0.4, stepHeight: v('walk.stepHeight', 0.16), maxStretch: v('walk.maxStretch', 0.8), threshold: v('walk.tidy', 0.26), tidyAfter: 0.4, tidy: 0.45,
       overshoot: 0.5, join: 0.3, stepSpeed: v('walk.stepSpeed', 6),
       ride: v('walk.ride', 0.14), stiffness: v('walk.stiffness', 22), tilt: v('walk.tilt', 0.75), bob: v('walk.bob', 0.006), breathe: v('walk.breathe', 0.003), breathePeriod: 2.2, turnLag: v('walk.turnLag', 30),
+      bend: (v('walk.bend', 60) * Math.PI) / 180, bendSpeed: v('walk.bendSpeed', 6),
       speed: v('walk.speed', 2), sprint: v('walk.sprint', 12), turnRate: (v('walk.turnRate', 150) * Math.PI) / 180, accel: v('walk.accel', 23), turnAccel: 16
     };
   }
@@ -72,8 +76,17 @@
     W.together = Math.max(1, ...groups.values());
 
     const fwd = (h, o) => o.set(Math.sin(h), 0, Math.cos(h));
+    // the bend: an arc through the trunk's middle, curvature = angle / length. bent() maps a body-space point onto it
+    const spine = plan.spine || null, bendS = new Spring1(6); W.bend = 0;
+    W.bent = (x, y, z, out) => {
+      const k = spine ? W.bend / spine.length : 0;
+      if (Math.abs(k) < 1e-7) { out.set(x, y, z); return 0; }
+      const th = k * (z - spine.z0), X = (1 - Math.cos(th)) / k, Z = Math.sin(th) / k;
+      out.set(X + x * Math.cos(th), y, spine.z0 + Z - x * Math.sin(th)); return th;
+    };
+    const tBent = new T.Vector3();
     function idealAt(L, p, h, out) {   // its rest spot, carried by a root at p facing h, on the ground
-      const [rx, rz] = L.rest, c = Math.cos(h), s = Math.sin(h);
+      W.bent(L.rest[0], 0, L.rest[1], tBent); const rx = tBent.x, rz = tBent.z, c = Math.cos(h), s = Math.sin(h);
       out.set(p.x + rx * c + rz * s, 0, p.z - rx * s + rz * c); out.y = g(out.x, out.z); return out;
     }
     const aim = (L, ahead, out) => idealAt(L, tmpP.copy(W.root.p).addScaledVector(W.root.vel, ahead), W.root.heading + W.root.turn * ahead, out);
@@ -176,6 +189,7 @@
       tA.set(fw.x * fo + rt.x * st, 0, fw.z * fo + rt.z * st).sub(r.vel); const most = S.accel * dt; if (tA.length() > most) tA.setLength(most); r.vel.add(tA);
       const wantTurn = clamp(ctl.turn || 0, -1, 1) * S.turnRate; r.turn += clamp(wantTurn - r.turn, -S.turnAccel * dt, S.turnAccel * dt);
       r.heading += r.turn * dt; r.p.addScaledVector(r.vel, dt); r.p.y = g(r.p.x, r.p.z);
+      if (spine) { bendS.k = S.bendSpeed; W.bend = bendS.to(S.bend * clamp(r.turn / Math.max(1e-6, S.turnRate), -1, 1), dt); }
       W.pace = Math.hypot(r.vel.x, r.vel.z) + Math.abs(r.turn) * W.longest * 0.6;
       const moving = W.pace > 0.01;
       W.stillFor = moving ? 0 : W.stillFor + dt;
@@ -208,7 +222,9 @@
     W.solve = () => {
       qi.copy(W.body.q).invert();
       for (const L of W.legs) {
-        const c = L.c, P = L.pose, F = tA.copy(L.foot).sub(W.body.p).applyQuaternion(qi), H = L.hip;
+        const c = L.c, P = L.pose, H = L.hip, Hb = tC, th = W.bent(H.x, H.y, H.z, Hb), co = Math.cos(th), si = Math.sin(th);
+        // into the hip's own unbent frame: the foot relative to the bent hip, turned back by the bend there
+        const F = tA.copy(L.foot).sub(W.body.p).applyQuaternion(qi).sub(Hb); { const x = F.x, z = F.z; F.x = x * co - z * si; F.z = x * si + z * co; } F.add(H);
         let dx = F.x - H.x, dz = F.z - H.z; if (Math.hypot(dx, dz) < 1e-6) { dx = L.rest[0] - H.x; dz = L.rest[1] - H.z; }
         const yaw = Math.atan2(dx, dz), out = P.out.set(Math.sin(yaw), 0, Math.cos(yaw)), lift = c.coxaLift || 0;
         P.hip.copy(H); P.coxaEnd.copy(H).addScaledVector(out, c.coxa * Math.cos(lift)).addScaledVector(Y, c.coxa * Math.sin(lift));
@@ -221,8 +237,8 @@
         p *= d / Math.max(want, 1e-9); u *= d / Math.max(want, 1e-9);
         P.ankle.copy(P.coxaEnd).addScaledVector(out, p).addScaledVector(Y, u);
         P.foot.copy(P.ankle).addScaledVector(out, tar * Math.cos(pitch)).addScaledVector(Y, -tar * Math.sin(pitch));
-        for (const k of ['hip', 'coxaEnd', 'knee', 'ankle', 'foot']) P[k].applyQuaternion(W.body.q).add(W.body.p);
-        P.out.applyQuaternion(W.body.q); P.up.copy(Y).applyQuaternion(W.body.q);
+        for (const k of ['hip', 'coxaEnd', 'knee', 'ankle', 'foot']) { const q = P[k].sub(H), x = q.x, z = q.z; q.x = x * co + z * si; q.z = -x * si + z * co; q.add(Hb).applyQuaternion(W.body.q).add(W.body.p); }
+        { const x = out.x, z = out.z; out.x = x * co + z * si; out.z = -x * si + z * co; } P.out.applyQuaternion(W.body.q); P.up.copy(Y).applyQuaternion(W.body.q);
       }
     };
     W.reset(new T.Vector3(), 0);
@@ -335,6 +351,8 @@
     { id: 'bob', label: 'Bob', help: 'How much it dips for each leg in the air (m)', min: 0, max: 0.1, step: 0.002, value: 0.006 },
     { id: 'breathe', label: 'Breathe', help: 'Standing still, a slow rise and fall (m)', min: 0, max: 0.05, step: 0.001, value: 0.003 },
     { id: 'turnLag', label: 'Turn lag', help: 'How quickly the body swings round after the way it\'s going (lower: lazier)', min: 0, max: 40, step: 1, value: 30 },
+    { id: 'bend', label: 'Bend', help: 'Most the trunk curves into a turn (degrees, 0: rigid)', min: 0, max: 120, step: 5, value: 60 },
+    { id: 'bendSpeed', label: 'Bend speed', help: 'How quickly it bends and straightens', min: 1, max: 20, step: 0.5, value: 6 },
     { id: 'speed', label: 'Speed', help: 'Top walking speed (m/s)', min: 0.1, max: 10, step: 0.1, value: 2 },
     { id: 'sprint', label: 'Sprint', help: 'Top speed while sprinting (m/s)', min: 0.5, max: 30, step: 0.5, value: 12 },
     { id: 'accel', label: 'Acceleration', help: 'How quickly it gets up to speed and stops (m/s²)', min: 0.5, max: 60, step: 0.5, value: 23 },

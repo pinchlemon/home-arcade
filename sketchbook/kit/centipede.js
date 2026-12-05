@@ -39,7 +39,7 @@
       for (const m of parts) { C.group.remove(m); const hl = m.userData.hull; if (hl && hl.parent) hl.parent.remove(hl); } parts = [];
       const A = anatomy(), skin = SKINS[v('centipede.skin', 0)], [cBody, cPlate, cLeg, cDark] = skin.slice(1);
       C.A = A; const at = C.W ? C.W.root.p.clone() : new T.Vector3(), h = C.W ? C.W.root.heading : 0;
-      C.W = KIT.walker({ legs: A.legs }, g); C.W.reset(at, h);
+      C.W = KIT.walker({ legs: A.legs, spine: { z0: (A.hips[0] + A.hips[A.n - 1]) / 2, length: Math.max(0.1, A.hips[0] - A.hips[A.n - 1]) } }, g); C.W.reset(at, h);
       const s = A.s, sp = A.n > 1 ? A.hips[0] - A.hips[1] : 0.1 * s;
       // the trunk: a block per segment, tapering toward the back, and plates over pairs of segments
       C.segs = A.hips.map((z, i) => { const k = i / Math.max(1, A.n - 1), w = 1 - 0.4 * Math.max(0, k - 0.45);
@@ -51,9 +51,9 @@
       // feelers
       const out = 0.34, rise = 0.34, antLen = v('centipede.antennae', 1);
       C.feelers = [];
-      if (antLen > 0) for (const side of [1, -1]) C.feelers.push({ kind: 'ant', F: KIT.feeler({ root: new T.Vector3(side * 0.022 * s, 0.02 * s, 0.5 * s), way: new T.Vector3(side * Math.sin(out) * Math.cos(rise), Math.sin(rise), Math.cos(out) * Math.cos(rise)),
+      if (antLen > 0) for (const side of [1, -1]) C.feelers.push({ kind: 'ant', F: KIT.feeler({ root: new T.Vector3(side * 0.022 * s, 0.02 * s, 0.1 * s), way: new T.Vector3(side * Math.sin(out) * Math.cos(rise), Math.sin(rise), Math.cos(out) * Math.cos(rise)),
         side, length: 1.25 * s * antLen, links: 18, curl: 0.3, droop: 0.55 }, side > 0 ? 1 : 2), links: Array.from({ length: 18 }, () => block(cLeg, 0.9, false)), w: [0.009 * s, 0.0025 * s] });
-      if (v('centipede.snares', 1)) for (const side of [1, -1]) { const o2 = 0.28, r2 = 0.5; C.feelers.push({ kind: 'snare', F: KIT.feeler({ root: new T.Vector3(side * 0.03 * s, 0.005 * s, A.hips[A.n - 1] - 0.07 * s),
+      if (v('centipede.snares', 1)) for (const side of [1, -1]) { const o2 = 0.28, r2 = 0.5; C.feelers.push({ kind: 'snare', F: KIT.feeler({ root: new T.Vector3(side * 0.03 * s, 0.005 * s, -0.07 * s),
         way: new T.Vector3(side * Math.sin(o2) * Math.cos(r2), Math.sin(r2), -Math.cos(o2) * Math.cos(r2)), side, length: 1.4 * s * v('centipede.legLength', 1), links: 16, curl: 0.25, droop: 0.18 }, side > 0 ? 3 : 4),
         links: Array.from({ length: 16 }, () => block(cLeg, 0.9, false)), w: [0.011 * s, 0.003 * s] }); }
       KIT.refreshHulls && KIT.refreshHulls();
@@ -61,21 +61,24 @@
     }
     const key = () => ['size', 'pairs', 'legLength', 'legSpread', 'fan', 'skin', 'antennae', 'snares'].map((k) => v('centipede.' + k)).join('|');
 
-    const tA = new T.Vector3(), tB = new T.Vector3(), up = new T.Vector3(), qy = new T.Quaternion(), pivot = new T.Vector3();
+    const tA = new T.Vector3(), tB = new T.Vector3(), up = new T.Vector3(), qy = new T.Quaternion(), pivot = new T.Vector3(), rear = { p: new T.Vector3(), q: new T.Quaternion() };
     const bodyBlock = (b, P, q) => { tA.set(0, b.y, b.z0).applyQuaternion(q).add(P); tB.set(0, b.y, b.z1).applyQuaternion(q).add(P); up.copy(Yv).applyQuaternion(q); KIT.placeBlock(b.m, tA, tB, up, b.w, b.h); };
+    // a trunk block along the bend: both ends put on the curve
+    const trunkBlock = (b, W) => { const B = W.body; W.bent(0, b.y, b.z0, tA); tA.applyQuaternion(B.q).add(B.p); W.bent(0, b.y, b.z1, tB); tB.applyQuaternion(B.q).add(B.p); up.copy(Yv).applyQuaternion(B.q); KIT.placeBlock(b.m, tA, tB, up, b.w, b.h); };
+    // a frame on the curve at z: its point, turned by the bend there (and by extra yaw)
+    const frameAt = (W, z, yaw, F) => { const th = W.bent(0, 0, z, F.p); F.p.applyQuaternion(W.body.q).add(W.body.p); qy.setFromAxisAngle(Yv, th + yaw); F.q.copy(W.body.q).multiply(qy); return F; };
     C.update = (dt, ctl) => {
       if (key() !== C.built) build();
       const W = C.W, A = C.A, s = A.s;
       W.update(dt, ctl);
       const B = W.body;
-      for (const b of C.segs) bodyBlock(b, B.p, B.q);
-      for (const b of C.plates) bodyBlock(b, B.p, B.q);
+      for (const b of C.segs) trunkBlock(b, W);
+      for (const b of C.plates) trunkBlock(b, W);
       // the head turns a little into a turn
       C.headYaw.to((W.root.turn / Math.max(1e-6, (v('walk.turnRate', 150) * Math.PI) / 180)) * 0.22, dt);
-      qy.setFromAxisAngle(Yv, C.headYaw.x); C.head.q.copy(B.q).multiply(qy);
-      pivot.set(0, 0, 0.4 * s); C.head.p.copy(pivot).negate().applyQuaternion(qy).add(pivot).applyQuaternion(B.q).add(B.p);
-      bodyBlock({ m: C.headM, z0: 0.4 * s, z1: 0.5 * s, w: 0.11 * s, h: 0.07 * s, y: 0.004 * s }, C.head.p, C.head.q);
-      C.eyes.forEach((e, i) => { const sd = i ? -1 : 1; tA.set(sd * 0.05 * s, 0.016 * s, 0.47 * s).applyQuaternion(C.head.q).add(C.head.p); tB.set(sd * 0.05 * s, 0.016 * s, 0.44 * s).applyQuaternion(C.head.q).add(C.head.p);
+      frameAt(W, 0.4 * s, C.headYaw.x, C.head);   // the head: on the curve at the trunk's front, turned a little more into the turn
+      bodyBlock({ m: C.headM, z0: 0, z1: 0.1 * s, w: 0.11 * s, h: 0.07 * s, y: 0.004 * s }, C.head.p, C.head.q);
+      C.eyes.forEach((e, i) => { const sd = i ? -1 : 1; tA.set(sd * 0.05 * s, 0.016 * s, 0.07 * s).applyQuaternion(C.head.q).add(C.head.p); tB.set(sd * 0.05 * s, 0.016 * s, 0.04 * s).applyQuaternion(C.head.q).add(C.head.p);
         up.copy(Yv).applyQuaternion(C.head.q); KIT.placeBlock(e, tA, tB, up, 0.022 * s, 0.032 * s); });
       // legs, solved by the walker
       W.legs.forEach((L, i) => { const P = L.pose, m = C.legM[i], k = s / 2;
@@ -85,15 +88,16 @@
       // feelers
       const ant = { stiffness: 40, tipShare: 0.45, sweep: (v('centipede.sweep', 13) * Math.PI) / 180, lift: 0.1, period: 2.6, taps: v('centipede.taps', 0.45), tapDip: 0.55, tapTime: 0.35, give: 0.5, bend: 0.3 };
       const sn = { stiffness: 26, tipShare: 0.35, sweep: 0.08, lift: 0.06, period: 3.4, taps: 0, tapDip: 0.3, tapTime: 0.4, give: 0.4, bend: 0.22 };
-      const bodyFrame = { p: B.p, q: B.q };
+      frameAt(W, A.hips[A.n - 1], 0, rear);
       for (const f of C.feelers) {
-        f.F.update(dt, f.kind === 'ant' ? C.head : bodyFrame, g, f.kind === 'ant' ? ant : sn);
+        f.F.update(dt, f.kind === 'ant' ? C.head : rear, g, f.kind === 'ant' ? ant : sn);
         const n = f.links.length; up.copy(Yv);
         for (let j = 0; j < n; j++) { const w = f.w[0] + (f.w[1] - f.w[0]) * (j / Math.max(1, n - 1)); KIT.placeBlock(f.links[j], f.F.pts[j], f.F.pts[j + 1], up, w, w); }
       }
       C.target.position.set(B.p.x, (B.p.y - 0.8) * 2, B.p.z);   // the frame looks at y * 0.5 + 0.8: the body
     };
     build();
+    KIT.centipedeNow = C;   // for tests
     return C;
   };
   KIT.CENTIPEDE = { SKINS, GROUNDS };
