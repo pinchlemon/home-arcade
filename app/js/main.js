@@ -1,5 +1,6 @@
 // Hedron: app shell. Five tabs, one per Platonic solid, coloured to match the solids in Void Wizard's Void Archon preset:
-// Shelf (dodecahedron), Lab (cube), Sketchbook (icosahedron), Ideas (octahedron), Settings (tetrahedron).
+// Shelf (dodecahedron), Lab (cube), Studio (icosahedron), Ideas (tetrahedron), Settings (octahedron).
+// (The Studio tab is the style sandbox, folder sketchbook/. It isn't the old Studio editor, whose code is studio.js.)
 // The Lab works on the project selected on the Shelf (see games.js, projects.js). Full-screen tools open over the tabs.
 import { well, solidSvg, rasterSolid, paintSolid, icon, iconPlace } from './pixel.js';
 import * as S from './store.js';
@@ -24,9 +25,9 @@ import { applyOrder } from './arrange.js';
 export const SECTIONS = [
   { name: 'Shelf', solid: 'dodeca', color: '#ff4fd8', page: shelf },
   { name: 'Lab', solid: 'cube', color: '#7dff6a', page: lab },
-  { name: 'Sketchbook', solid: 'icosa', color: '#4d7cff', page: sketchbook },
-  { name: 'Ideas', solid: 'octa', color: '#ffd23f', page: ideas },
-  { name: 'Settings', solid: 'tetra', color: '#ff5a1f', page: settings }
+  { name: 'Studio', solid: 'icosa', color: '#4d7cff', page: sketchbook },
+  { name: 'Ideas', solid: 'tetra', color: '#ff5a1f', page: ideas },
+  { name: 'Settings', solid: 'octa', color: '#ffd23f', page: settings }
 ];
 
 const root = document.getElementById('app');

@@ -2,7 +2,7 @@
 :root{
   --bg:#060607;--plate:#0f0f12;--plate-edge:rgba(255,255,255,.10);--well:#000;
   --text:#e4e2dc;--muted:#b8b6b0;--dim:#8f8d88;--pixel:#e4e2dc;
-  --shelf:#ff4fd8;--lab:#7dff6a;--sketchbook:#4d7cff;--ideas:#ffd23f;--settings:#ff5a1f;
+  --shelf:#ff4fd8;--lab:#7dff6a;--studio:#4d7cff;--ideas:#ff5a1f;--settings:#ffd23f;
   --acc:var(--shelf);
   --r-btn:6px;--r-bar:8px;--r-plate:10px;
   --il:env(safe-area-inset-left,0px);--ir:env(safe-area-inset-right,0px);

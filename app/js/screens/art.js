@@ -104,7 +104,7 @@ function state(app) {
 function setFolder(app, fi) { const F = state(app).F; const f = F.list[(fi + F.list.length) % F.list.length]; app.ui.artFolder = f.id; app.ui.artSel = f.items[0] && f.items[0].id; app.saveUI(); app.render(); }
 function setSel(app, i) { const s = state(app); const it = s.f.items[Math.max(0, Math.min(s.f.items.length - 1, i))]; if (it) { app.ui.artSel = it.id; app.saveUI(); app.render(); } }
 
-// Art opens inside the Lab tab (lab.js), for projects whose Lab has art (projects.js). The Sketchbook has its own tab.
+// Art opens inside the Lab tab (lab.js), for projects whose Lab has art (projects.js). The style sandbox has its own tab (Studio).
 export default {
   render(app) { return renderArt(app); },
   pad(app, input) { padArt(app, input); }

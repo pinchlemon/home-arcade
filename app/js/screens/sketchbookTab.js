@@ -1,5 +1,6 @@
-// Sketchbook (icosahedron): the style sandbox (sketchbook/), apart from the games. Lists its studies
-// (sketchbook/studies.json); tap one to select it, tap again (or Open) to play it in the Sketchbook.
+// Studio (icosahedron): the style sandbox (folder sketchbook/, once called the Sketchbook), apart from the games.
+// Lists its studies (sketchbook/studies.json); tap one to select it, tap again (or Open) to play it there.
+// Its customization place is 'Sketchbook', so it doesn't share keys with the Lab, which keeps the old Studio editor's name.
 // Controller: D-pad picks, A opens the study.
 import { icon } from '../pixel.js';
 import { A, esc, row, pager, plateBtn, pageOf, emptyRow, rows } from '../ui.js';
@@ -25,11 +26,12 @@ function select(app, i) {
 }
 
 export default {
+  place() { return 'Sketchbook'; },
   render(app) {
     const all = load(app), si = Math.max(0, Math.min(all.length - 1, app.ui.sketchSel | 0)), it = all[si];
     const right = `
-      <span class="cap acc">Sketchbook${all.length ? ' · ' + String(si + 1).padStart(2, '0') + '/' + String(all.length).padStart(2, '0') : ''}</span>
-      <span class="title clamp2" data-of="${esc(it ? it.name : 'Sketchbook')}" data-f="title">${esc(it ? it.name : 'Sketchbook')}</span>
+      <span class="cap acc">Studio${all.length ? ' · ' + String(si + 1).padStart(2, '0') + '/' + String(all.length).padStart(2, '0') : ''}</span>
+      <span class="title clamp2" data-of="${esc(it ? it.name : 'Studio')}" data-f="title">${esc(it ? it.name : 'Studio')}</span>
       <span class="sub clamp2" style="white-space:normal">${it ? (it.looks ? it.looks + (it.looks === 1 ? ' look' : ' looks') + ' · ' : '') + 'a playable study' : 'Style sandbox'}</span>
       <div class="actions">
         ${plateBtn('play', 'Open', A(() => openSketchbook(it && it.id)))}
