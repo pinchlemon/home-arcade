@@ -124,5 +124,5 @@ def shot(page, name, folder='shots'):
 
 
 def wait_launch(page, timeout=20):
-    """The app plays its launch animation over itself; wait until it has finished (no-op elsewhere)."""
-    page.wait_for_function("!document.documentElement.classList.contains('launching')", timeout=timeout * 1000)
+    """The app plays its launch (the cutscene, or the pixel launch) over itself; wait until it has finished (no-op elsewhere)."""
+    page.wait_for_function("!document.documentElement.classList.contains('launching') && !document.getElementById('cutscene')", timeout=timeout * 1000)

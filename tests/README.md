@@ -30,7 +30,7 @@ takes about 5 minutes. On a computer with a graphics card it's much quicker.
 
 - `kit.py`: `serve()`, `launch()`, `open_page()` (phone size, fake controller, offline, errors in
   `page.errors` and 404s in `page.missing`), `press()`, `hold()`, `release()`, `stick()`, `step()`, `shot()`,
-  `wait_launch()` (the app's launch animation).
+  `wait_launch()` (the app's launch: the cutscene or the pixel launch).
 - `js/fakepad.js`: the fake controller (standard mapping). In the page: `__pad.hold('a')`,
   `__pad.release('a')`, `__pad.stick(x, y)`, `__pad.rstick(x, y)`, `__pads[1]` for a second controller,
   `__rumbles` lists every rumble asked for. `pad='hidden'` in `open_page` makes it appear on the first
