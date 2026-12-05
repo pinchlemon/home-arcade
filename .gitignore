@@ -1,0 +1,28 @@
+# Junk that should never be committed. Kept narrow on purpose:
+# game art, sounds and .aseprite files must still sync from the phone.
+
+# Operating system files
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# Editor backups and swap files
+*~
+*.swp
+*.swo
+*.bak
+*.orig
+*.tmp
+.vscode/
+.idea/
+
+# Blender autosave backups (the .blend itself is still allowed)
+*.blend1
+*.blend2
+
+# Test and tool output
+node_modules/
+test-results/
+playwright-report/
+*.log
