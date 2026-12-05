@@ -65,11 +65,12 @@ export default {
     } else {
       title = 'Display'; sub = 'Build ' + buildDate(CODE_BUILD) + (navigator.onLine ? '' : ' · offline');
       a = plateBtn('reset', 'Update', A(() => { app.toast('Updating…'); setTimeout(hardUpdate, 400); }));
-      b = plateBtn('reset', 'Reset', A(() => put({ reduceMotion: false, launchAnim: true, dots: true, textSize: 'NORMAL', spriteBg: 'CHECKER' })));
+      b = plateBtn('reset', 'Reset', A(() => put({ reduceMotion: false, launchAnim: true, launchStyle: 'CUTSCENE', dots: true, textSize: 'NORMAL', spriteBg: 'CHECKER' })));
       // one row for both motion settings, so this page stays at four rows (more is cut off on the phone)
-      const MOTION = ['FULL', 'NO LAUNCH', 'REDUCED'], mi = st.reduceMotion ? 2 : (st.launchAnim === false ? 1 : 0);
-      const setMotion = (m) => put(m === 2 ? { reduceMotion: true } : { reduceMotion: false, launchAnim: m === 0 });
-      rows = srow('Motion', 'Animations', stepper(MOTION[mi], A(() => setMotion((mi + 2) % 3)), A(() => setMotion((mi + 1) % 3)), 'motion', true)) + tog('dots', 'Dot grid', 'Background texture') + cyc('textSize', 'Text size', 'Labels and descriptions', ['NORMAL', 'LARGE'])
+      // the launch is the Blender cutscene or the older pixel one; no launch; or reduced motion (no launch, no wobbling)
+      const MOTION = ['CUTSCENE', 'PIXELS', 'NO LAUNCH', 'REDUCED'], mi = st.reduceMotion ? 3 : (st.launchAnim === false ? 2 : (st.launchStyle === 'PIXELS' ? 1 : 0));
+      const setMotion = (m) => put(m === 3 ? { reduceMotion: true } : m === 2 ? { reduceMotion: false, launchAnim: false } : { reduceMotion: false, launchAnim: true, launchStyle: MOTION[m] });
+      rows = srow('Motion', 'Animations', stepper(MOTION[mi], A(() => setMotion((mi + 3) % 4)), A(() => setMotion((mi + 1) % 4)), 'motion', true)) + tog('dots', 'Dot grid', 'Background texture') + cyc('textSize', 'Text size', 'Labels and descriptions', ['NORMAL', 'LARGE'])
         + cyc('spriteBg', 'Art background', 'Shown behind sprites', SPRITE_BGS);
     }
     const name = (GROUPS.find(x => x[0] === g) || GROUPS[0])[1];

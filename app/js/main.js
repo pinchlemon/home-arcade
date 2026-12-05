@@ -18,6 +18,7 @@ import ideas from './screens/ideas.js';
 import settings from './screens/settings.js';
 import { unseenCount } from './screens/sync.js';
 import * as launch from './launch.js';
+import * as cutscene from './cutscene.js';
 import * as artStore from './artStore.js';
 import { openIconEditor, slotOf, applySlots, HOST, hasText } from './iconEditor.js';
 import { applyOrder } from './arrange.js';
@@ -40,9 +41,10 @@ export const app = {
 
   saveUI() { S.setUI(this.ui); },
   setSettings(patch) {
-    const was = this.settings.launchAnim; this.settings = { ...this.settings, ...patch }; S.setSettings(this.settings);
+    const was = this.settings.launchAnim, wasStyle = this.settings.launchStyle; this.settings = { ...this.settings, ...patch }; S.setSettings(this.settings);
     input.refreshSettings(); snd.refreshSettings(); applySettings(); this.render();
-    if (patch.launchAnim === true && was === false && !this.overlay) setTimeout(() => playLaunch(true), 150); // turning it on shows it once
+    // turning it on, or picking the other one, shows it once
+    if (!this.overlay && this.settings.launchAnim !== false && !this.settings.reduceMotion && (was === false || this.settings.launchStyle !== wasStyle)) setTimeout(() => playLaunch(true), 150);
   },
   setTab(i, quiet) {
     i = (i + SECTIONS.length) % SECTIONS.length;
@@ -265,7 +267,7 @@ function paintSolids(t, force) {
 function frame(ms) {
   const t = ms / 1000;
   input.poll();
-  if (launch.launching()) { lastT = t; requestAnimationFrame(frame); return; } // the launch animation has the controller
+  if (launch.launching() || cutscene.cutscenePlaying()) { lastT = t; requestAnimationFrame(frame); return; } // the launch animation has the controller
   if (app.modal) app.modal.frame();
   else if (app.overlay) { if (app.overlay.frame) app.overlay.frame(t, app); }
   else {
@@ -276,8 +278,10 @@ function frame(ms) {
   }
   lastT = t;
   requestAnimationFrame(frame);
+// the launch: the Blender cutscene (cutscene.js) or the older pixel launch (launch.js), as picked in Settings › Display › Motion
 function playLaunch(preview) {
-  launch.play({ root, input, preview, tabSolids: () => SECTIONS.map((s, i) => root.querySelector(`[data-solid="tab${i}"]`)).filter(Boolean) });
+  if (app.settings.launchStyle === 'PIXELS') launch.play({ root, input, preview, tabSolids: () => SECTIONS.map((s, i) => root.querySelector(`[data-solid="tab${i}"]`)).filter(Boolean) });
+  else cutscene.play({ input, preview });
 }
 if (launch.shouldPlay(app)) playLaunch(false);
 }
@@ -304,7 +308,9 @@ games.listed.then(n => { if (n) { games.preload(() => { if (!app.overlay) render
 artStore.load().then(() => { if (!app.overlay) render(); });   // sprites drawn on this phone (their dots and thumbnails)
 checkVersion();
 requestAnimationFrame(frame);
+// the launch: the Blender cutscene (cutscene.js) or the older pixel launch (launch.js), as picked in Settings › Display › Motion
 function playLaunch(preview) {
-  launch.play({ root, input, preview, tabSolids: () => SECTIONS.map((s, i) => root.querySelector(`[data-solid="tab${i}"]`)).filter(Boolean) });
+  if (app.settings.launchStyle === 'PIXELS') launch.play({ root, input, preview, tabSolids: () => SECTIONS.map((s, i) => root.querySelector(`[data-solid="tab${i}"]`)).filter(Boolean) });
+  else cutscene.play({ input, preview });
 }
 if (launch.shouldPlay(app)) playLaunch(false);
