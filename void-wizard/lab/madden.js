@@ -72,14 +72,14 @@ LAB.shelf('madden', 'Passing', (game) => {
     }
     return [tx, tz];
   }
-  function pass(Y, R, h) {
-    const k = kindOf(h), g = game.G * game.solid.grav;
-    let [tx, tz] = aimAt(R, k), Tt = 1, d = 1, vh = 10;
+  function pass(Y, R, h, dartAt) {
+    const k = dartAt ? get('dartKind', 0.5) : kindOf(h), g = game.G * game.solid.grav;
+    let [tx, tz] = dartAt || aimAt(R, k), Tt = 1, d = 1, vh = 10;
     // accuracy: running, the demon close, and holding far too long all spread it
     const run = Math.min(1, Math.hypot(Y.vel.x, Y.vel.z) / runSpeed());
     let near = 99; if (game.demon.alive && !game.demon.dying) for (const q of game.demonParts()) near = Math.min(near, Math.hypot(q.x - Y.pos.x, q.z - Y.pos.z) - q.r);
     const pressure = near < 6 ? 1 - Math.max(0, near) / 6 : 0, over = Math.max(0, h - get('bullet', 0.5) - 0.6);
-    const err = get('runErr', 1.25) * run + get('pressure', 1) * pressure + over * 2.5;
+    const err = dartAt ? 0 : get('runErr', 1.25) * run + get('pressure', 1) * pressure + over * 2.5;   // a dart pass: its ring was the spread
     const a = Math.random() * Math.PI * 2, r = err * Math.sqrt(Math.random());
     tx += Math.cos(a) * r; tz += Math.sin(a) * r;
     d = Math.max(0.5, Math.hypot(tx - o.p.x, tz - o.p.z)); vh = lobV(d) + (bulV(d) - lobV(d)) * k; Tt = d / vh;
@@ -108,7 +108,33 @@ LAB.shelf('madden', 'Passing', (game) => {
 
   // ---------------------------------------------------------------- every frame
   let press = null, stale = null, wasHolding = false, map = null, lastNow = 0, winding = null;
-  function release(Y, p) { if (p.to === 'shot') shot(Y, p.t); else if (!(p.to.downT > 0)) pass(Y, p.to, p.t); }
+  function release(Y, p) {
+    if (p.to === 'shot') shot(Y, p.t);
+    else if (!(p.to.downT > 0)) {
+      if (p.dart) { const D = p.dart, a = Math.random() * Math.PI * 2, r = D.r * 0.9 * Math.sqrt(Math.random()); pass(Y, p.to, p.t, [D.sx + Math.cos(a) * r, D.sz + Math.sin(a) * r]); }
+      else pass(Y, p.to, p.t);
+    }
+  }
+  // ---- Dart aim: holding a pass button, a ring on the ground collapses from wide to tight while it wobbles; the left
+  // stick steers it, and where it is when you let go is where the pass lands (somewhere inside it). Held too long, it
+  // opens back up.
+  LAB.maddenPress = () => press;   // (for tests)
+  function dartStart(p) {
+    const [x, z] = aimAt(p.to, get('dartKind', 0.5));
+    p.dart = { x, z, r: get('dartStart', 5), sx: x, sz: z, ph: Math.random() * 10 };
+  }
+  function dartStep(p, dt) {
+    const D = p.dart, R = p.to, st = game.stick, steer = get('dartSteer', 9);
+    D.x += (R.vel.x * get('follow', 0.8) + st.x * steer) * dt; D.z += (R.vel.z * get('follow', 0.8) + st.z * steer) * dt;   // it moves with the receiver, and you steer it
+    const r0 = get('dartStart', 5), r1 = get('dartMin', 0.4), T1 = Math.max(0.2, get('dartTime', 1)), t = p.t;
+    const u = Math.min(1, t / T1), shrink = r0 + (r1 - r0) * (1 - Math.pow(1 - u, 2));
+    const over = get('dartReopen', 1) ? Math.max(0, t - T1 - get('dartHold', 0.35)) : 0;
+    D.r = Math.min(r0, shrink + over * (r0 - r1) / T1 * 0.8);
+    // the wobble: a slow sway and a quicker tremble, scaled to the ring, steadier as it tightens
+    const w = get('dartWobble', 1) * (0.25 * D.r + 0.25), ph = D.ph;
+    D.sx = D.x + (Math.sin(t * 2.3 + ph) * 0.7 + Math.sin(t * 7.1 + ph * 3) * 0.3) * w;
+    D.sz = D.z + (Math.cos(t * 1.7 + ph * 2) * 0.7 + Math.sin(t * 6.3 + ph) * 0.3) * w;
+  }
   function clear() {
     press = null; stale = null; winding = null; meter.style.display = 'none'; if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; }
     for (const e of icons.values()) e.style.display = 'none';
@@ -135,11 +161,12 @@ LAB.shelf('madden', 'Passing', (game) => {
       if (d && !press && !winding) {
         if (b === 5 && LAB.get('swords.on')) continue;   // with Swords, R1 swings the sword
         const to = b === 5 ? 'shot' : map.byBtn[b];
-        if (to && (to === 'shot' || !(to.downT > 0))) press = { b, t: 0, to };
+        if (to && (to === 'shot' || !(to.downT > 0))) { press = { b, t: 0, to }; if (to !== 'shot' && get('dart', 0)) dartStart(press); }
       }
     }
     if (press) {
       press.t += rdt;
+      if (press.dart) dartStep(press, rdt);
       if (!down(press.b)) {
         const p = press; press = null;
         // Throw time: the further it goes, the longer it takes to get it away (a wind-up before it leaves your hands)
@@ -164,19 +191,20 @@ LAB.shelf('madden', 'Passing', (game) => {
   // the lead ring: where the pass you're holding will come down (before any spread), on the ground, like newer football games
   let leadG = null;
   function leadRing(p) {
-    if (!p || !get('leadRing', 1)) { if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; } return; }
+    if (!p || !(get('leadRing', 1) || p.dart)) { if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; } return; }
     if (!leadG) {
       leadG = new T.Group(); game.scene.add(leadG); leadG.renderOrder = 4;
       const mk = (r0, r1, op) => { const m = new T.Mesh(new T.RingGeometry(r0, r1, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending })); m.rotation.x = -Math.PI / 2; leadG.add(m); return m; };
-      leadG.userData = { outer: mk(0.82, 1, 0.85), inner: mk(0.18, 0.3, 0.9), line: null };
+      leadG.userData = { outer: mk(0.82, 1, 0.85), inner: mk(0.18, 0.3, 0.9), dart: mk(0.95, 1, 0.9), line: null };
       const lg = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
       leadG.userData.line = new T.Line(lg, new T.LineDashedMaterial({ color: 0xffffff, dashSize: 0.4, gapSize: 0.3, transparent: true, opacity: 0.6, depthWrite: false })); game.scene.add(leadG.userData.line);
     }
-    const R = p.to, k = kindOf(p.t), [tx, tz] = aimAt(R, k), u = leadG.userData, t = game.time;
+    const R = p.to, k = kindOf(p.t), [tx, tz] = p.dart ? [p.dart.sx, p.dart.sz] : aimAt(R, k), u = leadG.userData, t = game.time;
     leadG.visible = true; u.line.visible = true;
-    leadG.position.set(tx, 0.06, tz); u.outer.scale.setScalar(0.9 + 0.12 * Math.sin(t * 8)); u.inner.rotation.z = t * 2;
+    leadG.position.set(tx, 0.06, tz); u.outer.visible = !p.dart; u.dart.visible = !!p.dart; u.outer.scale.setScalar(0.9 + 0.12 * Math.sin(t * 8)); u.inner.rotation.z = t * 2;
+    if (p.dart) { const r = Math.max(0.3, p.dart.r); u.dart.scale.setScalar(r); u.dart.material.opacity = 0.55 + 0.4 * (1 - Math.min(1, r / get('dartStart', 5))); }
     const col = LAB.solidOf && LAB.get('ball.own') ? LAB.solidOf(R).color : game.solid.color;
-    u.outer.material.color.copy(col).lerp(new T.Color(1, 1, 1), 0.4); u.inner.material.color.copy(u.outer.material.color);
+    u.outer.material.color.copy(col).lerp(new T.Color(1, 1, 1), 0.4); u.inner.material.color.copy(u.outer.material.color); u.dart.material.color.copy(u.outer.material.color);
     const a = u.line.geometry.attributes.position; a.setXYZ(0, R.pos.x, 0.07, R.pos.z); a.setXYZ(1, tx, 0.07, tz); a.needsUpdate = true; u.line.computeLineDistances();
     u.line.material.color.copy(u.outer.material.color);
   }
@@ -204,9 +232,9 @@ LAB.shelf('madden', 'Passing', (game) => {
       const s = screen(cam, Y.pos.x, Y.y + 1.9 * (Y.root.scale.y || 1), Y.pos.z);
       if (s) {
         s[1] -= 4 + (barsOn() ? 10 : 0);
-        const k = press.to === 'shot' ? Math.min(1, press.t / get('bullet', 0.5)) : kindOf(press.t);
-        const fill = press.to === 'shot' ? k : Math.min(1, press.t / (get('bullet', 0.5) + 0.6));
-        mLabel.textContent = press.to === 'shot' ? (k >= 1 ? 'FULL SHOT' : 'SHOT') : press.t > get('bullet', 0.5) + 0.6 ? 'TOO LONG' : k <= 0 ? 'LOB' : k >= 1 ? 'BULLET' : 'TOUCH';
+        const k = press.to === 'shot' ? Math.min(1, press.t / get('bullet', 0.5)) : kindOf(press.t), dt0 = press.dart, r0 = get('dartStart', 5), r1 = get('dartMin', 0.4);
+        const fill = dt0 ? 1 - (dt0.r - r1) / Math.max(0.01, r0 - r1) : press.to === 'shot' ? k : Math.min(1, press.t / (get('bullet', 0.5) + 0.6));
+        mLabel.textContent = dt0 ? (fill > 0.92 ? 'NOW' : press.t > get('dartTime', 1) ? 'OPENING' : 'AIM') : press.to === 'shot' ? (k >= 1 ? 'FULL SHOT' : 'SHOT') : press.t > get('bullet', 0.5) + 0.6 ? 'TOO LONG' : k <= 0 ? 'LOB' : k >= 1 ? 'BULLET' : 'TOUCH';
         mFill.style.width = (fill * 100).toFixed(0) + '%';
         mMark.style.left = press.to === 'shot' ? '100%' : (get('bullet', 0.5) / (get('bullet', 0.5) + 0.6) * 100).toFixed(0) + '%';
         meter.style.display = ''; meter.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px) translate(-50%,-100%)`;
@@ -228,6 +256,15 @@ LAB.shelf('madden', 'Passing', (game) => {
     { id: 'lobSpeed', label: 'Lob speed', help: 'How fast a lob travels (slower floats higher)', min: 5, max: 30, step: 0.5, value: 9, dice: false },
     { id: 'lobTop', label: 'Lob height', help: 'The highest a pass may rise over your hands: a lob that would go higher is thrown faster and flatter instead (OFF: no limit)', min: 0, max: 12, step: 0.5, value: 0, dice: false, fmt: (x) => (x ? x + ' M' : 'OFF') },
     { id: 'throwTime', label: 'Throw time', help: 'Longer passes and shots take longer to get away: a wind-up of this long for every 10 m (OFF: they leave at once)', min: 0, max: 0.5, step: 0.02, value: 0.1, dice: false, fmt: (x) => (x ? x.toFixed(2) + ' S / 10 M' : 'OFF') },
+    { id: 'dart', label: 'Dart aim', help: 'Passes aim like darts: holding a pass button, a ring collapses from wide to tight while it wobbles; steer it with the left stick, and let go when it\'s tight. The pass lands somewhere inside it. (Hold time no longer picks lob or bullet: Dart pass sets that)', kind: 'onoff', value: 0, dice: false },
+    { id: 'dartStart', label: 'Dart ring size', help: 'How wide the ring starts', min: 1, max: 12, step: 0.5, value: 5, dice: false, fmt: (x) => x + ' M' },
+    { id: 'dartMin', label: 'Dart ring tight', help: 'How small it gets', min: 0, max: 3, step: 0.1, value: 0.4, dice: false, fmt: (x) => x.toFixed(1) + ' M' },
+    { id: 'dartTime', label: 'Dart collapse', help: 'How long it takes to close', min: 0.3, max: 3, step: 0.05, value: 1, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
+    { id: 'dartWobble', label: 'Dart wobble', help: 'How much it sways and trembles (less as it tightens)', min: 0, max: 3, step: 0.1, value: 1, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'dartSteer', label: 'Dart steering', help: 'How fast the left stick moves the ring', min: 2, max: 20, step: 0.5, value: 9, dice: false, fmt: (x) => x + ' M/S' },
+    { id: 'dartReopen', label: 'Dart reopens', help: 'Hold too long and the ring opens back up', kind: 'onoff', value: 1, dice: false },
+    { id: 'dartHold', label: 'Dart sweet spot', help: 'How long it stays tight before it opens again', min: 0, max: 2, step: 0.05, value: 0.35, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
+    { id: 'dartKind', label: 'Dart pass', help: 'How a dart pass flies: 0 a high lob, 1 a bullet', min: 0, max: 1, step: 0.05, value: 0.5, dice: false, fmt: (x) => (x <= 0.15 ? 'LOB' : x >= 0.85 ? 'BULLET' : 'TOUCH') },
     { id: 'leadRing', label: 'Lead ring', help: 'While you hold a pass button, a ring on the ground shows where the pass will come down, with a line from the receiver to it', kind: 'onoff', value: 1, dice: false },
     { id: 'bulletSpeed', label: 'Bullet speed', help: 'How fast a bullet travels', min: 12, max: 40, step: 1, value: 22, dice: false },
     { id: 'lead', label: 'Lead', help: 'How far ahead the left stick puts the pass', min: 0, max: 10, step: 0.5, value: 4, dice: false },
