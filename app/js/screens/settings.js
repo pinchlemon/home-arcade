@@ -9,7 +9,9 @@ import { hardUpdate, buildDate } from '../update.js';
 import { openPhonePad } from './phonePad.js';
 import { BUILD as CODE_BUILD } from '../build.js';
 
-const YELLOW = '#ffd23f';   // Settings' colour (octahedron, yellow)
+const YELLOW = '#ffd23f';
+// changes to push: the Sync icon breathes like the Settings tab (same clock as main.js breathPhase)
+const breath = () => `--breath-at:-${((performance.now() / 1000) % 5).toFixed(2)}s`;   // Settings' colour (octahedron, yellow)
 export const BUILD = '0.1';
 export const SPRITE_BGS = ['CHECKER', 'BLACK', 'GRAY', 'LIGHT', 'SKY', 'GRASS'];
 const GROUPS = [['controller', 'Controller', 'controller'], ['sync', 'Sync', 'changes'], ['github', 'GitHub', 'github'], ['audio', 'Audio', 'sounds'], ['display', 'Display', 'display']];
@@ -75,7 +77,7 @@ export default {
     const body = `<div class="group">
       <div class="plate bar">
         <div role="tablist" aria-label="Settings groups" style="display:flex;align-items:center;gap:4px">
-          ${GROUPS.map(([k, l, ic]) => `<span class="dotwrap">${iconBtn(ic, A(() => { app.ui.setGroup = k; app.ui.setRow = -1; app.saveUI(); app.render(); }), { on: g === k, label: l, pressed: g === k })}${k === 'sync' && unseenCount() ? '<span class="dot" aria-hidden="true"></span>' : ''}</span>`).join('')}
+          ${GROUPS.map(([k, l, ic]) => `<span class="dotwrap${k === 'sync' && g !== k && unseenCount() ? ' breathe' : ''}" style="${breath()}">${iconBtn(ic, A(() => { app.ui.setGroup = k; app.ui.setRow = -1; app.saveUI(); app.render(); }), { on: g === k, label: l, pressed: g === k })}</span>`).join('')}
         </div>
         <span class="cap acc" style="padding-right:10px">${esc(name)}</span>
       </div>
