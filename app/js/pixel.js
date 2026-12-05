@@ -279,7 +279,9 @@ export function solid(kind) {
   if (solids[kind]) return solids[kind];
   const P = (1 + Math.sqrt(5)) / 2, I = 1 / P, pm = [1, -1];
   let v = [];
-  if (kind === 'tetra') v = [[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]];
+  // the tetrahedron stands on a face with a point straight up, so it spins around that point
+  // (lowered a little so it sits in the middle of its circle; a base corner comes first because the size is taken from the first point)
+  if (kind === 'tetra') { const h = Math.sqrt(8) / 3, dn = 1 / 6; v = [...[0, 1, 2].map(k => [h * Math.cos(k * 2.0944), -1 / 3 - dn, h * Math.sin(k * 2.0944)]), [0, 1 - dn, 0]]; }
   else if (kind === 'octa') v = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
   else if (kind === 'cube' || kind === 'dodeca') {
     pm.forEach(a => pm.forEach(b => pm.forEach(c => v.push([a, b, c]))));
