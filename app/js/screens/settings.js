@@ -10,7 +10,7 @@ import { openPhonePad } from './phonePad.js';
 import { BUILD as CODE_BUILD } from '../build.js';
 
 const YELLOW = '#ffd23f';
-// changes to push: the Sync icon breathes like the Settings tab (same clock as main.js breathPhase)
+// changes to push: the Sync icon wobbles like the Settings tab (same clock as main.js breathPhase)
 const breath = () => `--breath-at:-${((performance.now() / 1000) % 5).toFixed(2)}s`;   // Settings' colour (octahedron, yellow)
 export const BUILD = '0.1';
 export const SPRITE_BGS = ['CHECKER', 'BLACK', 'GRAY', 'LIGHT', 'SKY', 'GRASS'];

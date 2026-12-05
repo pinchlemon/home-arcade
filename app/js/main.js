@@ -71,18 +71,18 @@ if (!SECTIONS[app.ui.tab]) app.ui.tab = 0;
 function applySettings() {
   document.documentElement.classList.toggle('large', app.settings.textSize === 'LARGE');
   document.documentElement.classList.toggle('dots', !!app.settings.dots);
-  document.documentElement.classList.toggle('still', !!app.settings.reduceMotion);   // no breathing (app.css .breathe)
+  document.documentElement.classList.toggle('still', !!app.settings.reduceMotion);   // no wobbling (app.css .breathe)
   // the color behind sprites in the Art tab (Settings › Display)
   const bg = { CHECKER: '#000 repeating-conic-gradient(#141414 0 25%,#000 0 50%) 0 0/16px 16px', BLACK: '#000', GRAY: '#5a5a5a', LIGHT: '#e8e6df', SKY: '#9dd4cf', GRASS: '#5d8a4e' }[app.settings.spriteBg] || '#000';
   document.documentElement.style.setProperty('--spritebg', bg);
 }
 
-// every breath keeps time with the clock, so a redraw doesn't restart it from white
+// every wobble keeps time with the clock, so a redraw doesn't restart it from white
 export const breathPhase = () => `--breath-at:-${((performance.now() / 1000) % 5).toFixed(2)}s`;
 function tabBar() {
   const toPush = unseenCount(); // a dot on Settings while there are changes to push (Settings › Sync)
   return `<nav class="plate tabbar" aria-label="Sections">${SECTIONS.map((s, i) => {
-    // something waiting (changes to push, on Settings): the unselected tab's shape breathes in the tab's colour (app.css .breathe)
+    // something waiting (changes to push, on Settings): the unselected tab's shape wobbles every 5 s (app.css .breathe)
     const on = i === app.ui.tab, color = on ? s.color : '#ffffff', dot = s.name === 'Settings' && toPush;
     return `<button class="tab${dot && !on ? ' breathe' : ''}" ${A(() => app.setTab(i, true))} ${on ? 'aria-current="page"' : ''} style="color:${color};--acc:${s.color};${breathPhase()}"${dot ? ` aria-label="Settings, ${toPush} to push"` : ''}>
       ${well(40, (on ? '<span class="ring" style="border-color:currentColor"></span>' : '') + solidSvg(20, 30, color, `data-solid="tab${i}" style="opacity:${on ? 1 : 0.85}"`))}

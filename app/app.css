@@ -224,14 +224,12 @@ canvas.pix{display:block;image-rendering:pixelated;touch-action:none}
   .player .pad>*{pointer-events:auto}
 }
 .toast{position:fixed;left:50%;bottom:max(calc(env(safe-area-inset-bottom) + 110px),110px);transform:translateX(-50%);z-index:20;padding:10px 16px;border-radius:6px;font-size:12px;color:var(--text);pointer-events:none;max-width:90%}
-/* something waiting (changes to push): instead of a dot, the shape or icon breathes from white to its section's colour
-   and back, slowly, once every 5 seconds. The phase follows the clock (--breath-at) so redraws don't restart it.
-   With Reduce motion it just stays in the colour. */
-@keyframes breathe{0%,64%,100%{color:#fff}32%{color:var(--acc)}}
-@keyframes breathe-fill{0%,64%,100%{fill:#e4e2dc}32%{fill:var(--acc)}}
-.tab.breathe svg[data-solid]{animation:breathe 5s ease-in-out infinite;animation-delay:var(--breath-at,0s)}
-.dotwrap.breathe svg path{animation:breathe-fill 5s ease-in-out infinite;animation-delay:var(--breath-at,0s)}
-.still .tab.breathe svg[data-solid]{animation:none;color:var(--acc)}.still .dotwrap.breathe svg path{animation:none;fill:var(--acc)}
+/* something waiting (changes to push): instead of a dot, the shape or icon gives a quick wobble (it keeps spinning)
+   once every 5 seconds. The phase follows the clock (--breath-at) so redraws don't restart it.
+   With Reduce motion there's no wobble: it just shows in its section's colour. */
+@keyframes wobble{0%,86%,100%{transform:rotate(0) translateX(0)}88%{transform:rotate(-14deg) translateX(-1px)}90.5%{transform:rotate(12deg) translateX(1px)}93%{transform:rotate(-8deg)}95.5%{transform:rotate(5deg)}98%{transform:rotate(-2deg)}}
+.tab.breathe svg[data-solid],.dotwrap.breathe svg{animation:wobble 5s linear infinite;animation-delay:var(--breath-at,0s);transform-origin:50% 50%}
+.still .tab.breathe svg[data-solid]{animation:none;color:var(--acc)}.still .dotwrap.breathe svg{animation:none}.still .dotwrap.breathe svg path{fill:var(--acc)}
 .dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#4d7cff;box-shadow:0 0 0 2px #000;pointer-events:none}
 .dotwrap{position:relative;display:inline-flex}
 .dotwrap .dot{top:7px;right:7px}
