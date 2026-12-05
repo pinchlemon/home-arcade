@@ -8,6 +8,7 @@
   const W = 128;
   const PAL = [0x000000, 0x1d2b53, 0x7e2553, 0x008751, 0xab5236, 0x5f574f, 0xc2c3c7, 0xfff1e8,
     0xff004d, 0xffa300, 0xffec27, 0x00e436, 0x29adff, 0x83769c, 0xff77a8, 0xffccaa];
+  window.PICO_PAL = PAL.map(c => [c >> 16, (c >> 8) & 255, c & 255]);
   const ABGR = PAL.map(c => 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16));
   const scr = new Uint8Array(W * W), sheet = new Uint8Array(W * W);
   const dpal = [...Array(16).keys()];
@@ -153,7 +154,7 @@
       if (b(15) || ax > 0.4) padBits |= 2;
       if (b(12) || ay < -0.4) padBits |= 4;
       if (b(13) || ay > 0.4) padBits |= 8;
-      const o = b(0) || b(3), x = b(1) || b(2);
+      const o = b(0) || b(3), x = b(1) || b(2) || b(7);   // R2 reels too (on a PS5 controller its trigger pushes back)
       if (swapAB ? x : o) padBits |= 16;
       if (swapAB ? o : x) padBits |= 32;
       if (b(9)) padStart = true;

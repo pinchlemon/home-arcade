@@ -831,3 +831,42 @@ function bigtxt(s, y) {
   s = String(s);
   for (let i = 1; i <= s.length; i++) print('\x06w\x06t' + s[i - 1], 56 + i * 8 - s.length * 4, y, rbow(i + tt * 12));
 }
+
+// ------------------------------------------------------------------ feel (not in the cart)
+// Each sound has a matching rumble on a controller that can rumble (Hedron's Settings › Controller › Vibration
+// turns it off). iPhone Safari can't rumble controllers; Chrome and Edge on a computer can, and with a PS5
+// controller connected through its PS5 PAD chip (engine/dualsense.js) R2 reels with a trigger that pushes back
+// harder as the line tightens and buzzes before a thrash or a shock, and the light bar shows the hooked fish.
+const FEEL = {   // sfx: [strong, weak, ms]
+  0: [0, 0.2, 40], 2: [0.1, 0.25, 60], 3: [0, 0.3, 35], 4: [0.5, 0.8, 120], 5: [0.8, 0.6, 150], 6: [0.08, 0.12, 40],
+  7: [0, 0.35, 60], 8: [0.75, 0.4, 450], 9: [0.25, 0.5, 50], 10: [1, 0.7, 260], 11: [0.6, 1, 220], 12: [0.06, 0, 40],
+  13: [0.3, 0.1, 70], 14: [0.15, 0, 80], 15: [0.3, 0.5, 120], 16: [0.2, 0.5, 50], 17: [0.3, 0.7, 120], 18: [0, 0.2, 30],
+  19: [0.8, 0.3, 400], 39: [0, 0.6, 90], 40: [0, 0.5, 80], 41: [1, 1, 350], 42: [0, 0.25, 30]
+};
+let feelOn = true;
+try { feelOn = JSON.parse(localStorage.getItem('ha.settings') || '{}').rumble !== false; } catch (e) {}
+function feel(strong, weak, ms) {
+  if (!feelOn) return;
+  for (const p of navigator.getGamepads ? navigator.getGamepads() : []) {
+    if (p && p.connected && p.vibrationActuator) {
+      try { p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {}); } catch (e) {}
+      break;
+    }
+  }
+}
+const playSfx = window.sfx;
+window.sfx = (n, ...a) => { const f = FEEL[n]; if (f && state !== 'title') feel(...f); playSfx(n, ...a); };
+window.PS5_GAME = {
+  // the light bar: the hooked fish's colour, the sonar's blue, else the dark water
+  light() { const c = rod && rod.f ? chc[rod.f.kind] : sonar ? 12 : 1; return PICO_PAL[c]; },
+  // R2 (reel): firmer the tighter the line; a slow buzz before a thrash, a hard one while a shock is live
+  triggers() {
+    if (state !== 'play' || !hd) return null;
+    const d = hd;
+    let r;
+    if (d.zap && (d.warn > 0 || d.surge > 0)) r = { type: 'buzz', freq: 40, amp: d.surge > 0 ? 255 : 140 };
+    else if (d.warn > 0) r = { type: 'buzz', freq: 12, amp: 100 };
+    else r = { type: 'rigid', start: 60, force: Math.round(30 + Math.min(1, d.ten) * 200) };
+    return { r, l: null };
+  }
+};

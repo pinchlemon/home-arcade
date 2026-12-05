@@ -9,6 +9,8 @@
 // - Light bar: the game's Solid colour when there is one (FEATURES.game.solid), else the section colour.
 // - Triggers LIVE: R2 stiffens while you hold the Solid (harder as a throw charges); both buzz while the boss
 //   winds up an attack.
+// - Any other game can steer them too: window.PS5_GAME = { light() -> [r,g,b] or null, triggers() -> { r, l } or null },
+//   each trigger { type: 'rigid', start, force } or { type: 'buzz', freq, amp } (0-255), or null for free.
 // Output report layout as in Linux's hid-playstation driver (USB report 0x02; Bluetooth 0x31 with a CRC32).
 (function () {
   if (!('hid' in navigator)) return;
@@ -129,6 +131,11 @@
       // gently: a light press stays free, and it only firms up as a throw charges
       if (Y && o && o.state === 'held' && o.holder === Y) out.tr = rigid(110, 20 + Math.round(Math.min(1, Y.charge || Y.labShoot || 0) * 70));
       if (D && D.alive && D.state === 'windup') { out.tr = buzz(20, 50); out.tl = buzz(20, 50); }
+    }
+    const H = window.PS5_GAME;
+    if (H) {
+      if (set.light && H.light) { const c = H.light(); if (c) out.rgb = c; }
+      if (set.triggers && H.triggers) { const t = H.triggers(); const ef = (e) => (!e ? off() : e.type === 'rigid' ? rigid(e.start, e.force) : e.type === 'buzz' ? buzz(e.freq, e.amp) : off()); if (t) { out.tr = ef(t.r); out.tl = ef(t.l); } }
     }
     sync(performance.now() - lastSend > 2000);   // now and then even unchanged, in case it missed one
   }, 120);
