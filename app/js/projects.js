@@ -12,6 +12,7 @@ export const TOOLS = {
   'crab-platformer': ['scene', 'objects', 'logic', 'art', 'sound', 'settings'],
   'void-wizard': ['lab', 'features', 'settings'],
   'phosphor': [],
+  'phosphor-dream': [],
   'purgatory-bowl': [],
   'circuit-crush': [],
   'night-rack': []

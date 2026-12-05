@@ -7,6 +7,7 @@ export const CODE_GAMES = [
   { name: 'Crab Platformer', path: '../crab-platformer/', kind: '2D · Canvas', size: '97 KB', file: 'crab-platformer', editable: true, mode: 'Waves' },
   { name: 'Void Wizard', path: '../void-wizard/', kind: '3D · three.js', size: '97 KB', file: 'void-wizard', editable: true },
   { name: 'Phosphor', path: '../phosphor/', kind: '2D · Canvas', size: '239 KB', file: 'phosphor' },
+  { name: 'Phosphor: Dream', path: '../phosphor-dream/', kind: 'PICO-8 · 128×128', size: '96 KB', file: 'phosphor-dream' },
   { name: 'Purgatory Bowl', path: '../purgatory-bowl/', kind: '3D · three.js + cannon', size: '287 KB', file: 'purgatory-bowl' },
   { name: 'Circuit Crush', path: '../circuit-crush/', kind: '2D · Canvas · study game', size: '371 KB', file: 'circuit-crush' },
   { name: 'Night Rack', path: '../night-rack/', kind: '3D · three.js · modular synth', size: '1.2 MB', file: 'night-rack' }

@@ -1,0 +1,79 @@
+<!doctype html><html><head><link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Phosphor: Dream</title>
+<!-- swipe in from the left edge: back to Hedron -->
+<script>(function(){var x0=null,y0=0;
+addEventListener('touchstart',function(e){var t=e.touches[0];x0=(e.touches.length===1&&t.clientX<18)?t.clientX:null;y0=t.clientY;},{passive:true,capture:true});
+addEventListener('touchend',function(e){if(x0===null)return;var t=e.changedTouches[0];if(t.clientX-x0>90&&Math.abs(t.clientY-y0)<80)location.href='../';x0=null;},{passive:true,capture:true});
+})();</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(){});});</script>
+<style>
+html,body{height:100%;margin:0;background:#000;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box;font:600 13px ui-monospace,Menlo,monospace;color:#c2c3c7}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;background:#000}
+.pad{display:none;width:min(100%,420px);align-items:center;justify-content:space-between;padding:0 18px;box-sizing:border-box}
+body.touch:not(.pad-on) .pad{display:flex}
+.dpad{position:relative;width:132px;height:132px;border-radius:50%;background:#111;border:1px solid #2a2a2e}
+.dpad i{position:absolute;width:40px;height:40px;background:#1d1d21;border-radius:8px}
+.dpad i.u{left:46px;top:6px}.dpad i.d{left:46px;bottom:6px}.dpad i.l{left:6px;top:46px}.dpad i.r{right:6px;top:46px}
+.dpad i.on{background:#3a3a40}
+.mid{display:flex;flex-direction:column;align-items:center;gap:8px}
+.mid button{width:58px;height:26px;border-radius:13px;background:#111;border:1px solid #2a2a2e;color:#83769c;font:inherit;font-size:10px;letter-spacing:1px}
+.ab{display:flex;gap:14px;align-items:center}
+.ab button{width:62px;height:62px;border-radius:50%;background:#1d1d21;border:1px solid #2a2a2e;color:#c2c3c7;font:inherit;font-size:16px}
+.ab button[data-b="5"]{transform:translateY(-22px)}
+.ab button.on{background:#3a3a40}
+@media (orientation:landscape){body{flex-direction:row;gap:12px}body.touch:not(.pad-on) .pad{display:contents}.dpad{order:0}canvas{order:1}.mid{order:2;position:absolute;top:12px;right:12px}.ab{order:3}}
+</style>
+</head><body>
+<canvas id="screen" width="128" height="128" aria-label="Phosphor: Dream"></canvas>
+<div class="pad" aria-hidden="true">
+  <div class="dpad" id="dpad"><i class="u"></i><i class="d"></i><i class="l"></i><i class="r"></i></div>
+  <div class="mid"><button id="menu">MENU</button></div>
+  <div class="ab"><button data-b="4">Z</button><button data-b="5">X</button></div>
+</div>
+<script src="pico.js"></script>
+<script src="game.js"></script>
+<script>
+(function(){
+  var cv=document.getElementById('screen');
+  if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
+  addEventListener('touchstart',function(){document.body.classList.add('touch');},{passive:true});
+  // fit the 128x128 screen: whole multiples when there's room, crisp pixels either way
+  function fit(){
+    var pad=document.body.classList.contains('touch')&&!document.body.classList.contains('pad-on');
+    var land=innerWidth>innerHeight;
+    var w=innerWidth-(land&&pad?320:16), h=innerHeight-(!land&&pad?190:16);
+    var s=Math.max(64,Math.min(w,h)); if(s>=256)s=Math.floor(s/128)*128;
+    cv.style.width=cv.style.height=s+'px';
+  }
+  addEventListener('resize',fit); new MutationObserver(fit).observe(document.body,{attributes:true,attributeFilter:['class']}); fit();
+  // d-pad: the finger's direction from the centre (eight ways)
+  var dp=document.getElementById('dpad'), parts={0:dp.querySelector('.l'),1:dp.querySelector('.r'),2:dp.querySelector('.u'),3:dp.querySelector('.d')};
+  function setDir(e){
+    var r=dp.getBoundingClientRect(), x=e?e.clientX-r.left-r.width/2:0, y=e?e.clientY-r.top-r.height/2:0, on=e&&Math.hypot(x,y)>12;
+    var a=Math.atan2(y,x), s=[on&&Math.cos(a)<-0.38,on&&Math.cos(a)>0.38,on&&Math.sin(a)<-0.38,on&&Math.sin(a)>0.38];
+    for(var i=0;i<4;i++){picoTouch(i,s[i]);parts[i].classList.toggle('on',!!s[i]);}
+  }
+  dp.addEventListener('pointerdown',function(e){dp.setPointerCapture(e.pointerId);setDir(e);e.preventDefault();});
+  dp.addEventListener('pointermove',function(e){if(dp.hasPointerCapture(e.pointerId))setDir(e);});
+  ['pointerup','pointercancel'].forEach(function(t){dp.addEventListener(t,function(){setDir(null);});});
+  document.querySelectorAll('.ab button').forEach(function(b){
+    var i=+b.dataset.b;
+    b.addEventListener('pointerdown',function(e){b.setPointerCapture(e.pointerId);picoTouch(i,true);b.classList.add('on');e.preventDefault();});
+    ['pointerup','pointercancel'].forEach(function(t){b.addEventListener(t,function(){picoTouch(i,false);b.classList.remove('on');});});
+  });
+  document.getElementById('menu').addEventListener('click',function(){picoMenu();});
+  document.addEventListener('contextmenu',function(e){e.preventDefault();});
+  // the cart's own sound data, then start
+  fetch('phosphor_dream.p8').then(function(r){return r.text();}).then(picoLoadAudio).catch(function(){}).then(function(){picoStart(cv);});
+})();
+</script>
+<!-- PS5 controller on computers with WebHID (Chrome, Edge): rumble, light bar and triggers driven directly (engine/dualsense.js) -->
+<script>addEventListener('load',function(){setTimeout(function(){if(!('hid' in navigator))return;var s=document.createElement('script');s.src='../engine/dualsense.js';document.head.appendChild(s);},1600);});</script>
+</body></html>
