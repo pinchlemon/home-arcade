@@ -1,7 +1,7 @@
 // Lab (cube): the tools of the project selected on the Shelf (projects.js says which it has).
 // Crab Platformer's own editor (levels, objects, logic, art and its sprite editor), Void Wizard's Lab,
 // features and settings. Every project has its Refs and the Shared refs (refs.js).
-// Art, Sound and Refs open inside this tab (their own screens, art.js and soundTab.js); Back or B returns to the list.
+// Art, Sound and Refs open inside this tab (art.js, soundTab.js, refs.js); B, or tapping the Lab tab again, goes back to the list.
 // Controller: D-pad picks, A opens, X plays, B goes back from Art or Sound. Nothing here switches tabs: the tab bar does.
 import { icon } from '../pixel.js';
 import { A, esc, row, plateBtn, pager, pageOf, emptyRow, rows } from '../ui.js';
@@ -54,20 +54,15 @@ function parts(app, g, k) {
   };
   return toolsOf(g).map(id => ({ id, tag: 'Open', ...ALL[id] }));
 }
+// back to the Lab's list: B, or tapping the Lab tab again (main.js asks retap)
 const back = (app) => { const v = app.ui.labView, p = v && SUB[v]; if (p && p.leave) p.leave(app); app.ui.labView = null; app.saveUI(); app.render(); };
-// a Back button after the sub-screen's own buttons
-function withBack(app, r) {
-  const b = plateBtn('left', 'Lab', A(() => back(app)));
-  r.right = /<div class="actions">[\s\S]*<\/div>\s*$/.test(r.right) ? r.right.replace(/<\/div>\s*$/, b + '</div>') : r.right + `<div class="actions">${b}</div>`;
-  return r;
-}
 const subOf = (app) => { const g = games.currentGame(app), v = app.ui.labView; return v && SUB[v] && toolsOf(g).includes(v) ? SUB[v] : null; };
 
 export default {
   place(app) { return PLACE[app.ui.labView] && subOf(app) ? PLACE[app.ui.labView] : 'Studio'; },
   render(app) {
     const g = games.currentGame(app);
-    const sp = subOf(app); if (sp) return withBack(app, sp.render(app));
+    const sp = subOf(app); if (sp) return sp.render(app);
     if (!g) return { right: '<span class="cap acc">Lab</span><span class="title">No project</span>', body: '' };
     const all = parts(app, g, needsGame(g) ? info(app, g) : null);
     const right = `
@@ -95,6 +90,7 @@ export default {
   },
   mount(root, app) { const sp = subOf(app); if (sp && sp.mount) sp.mount(root, app); },
   leave(app) { const sp = subOf(app); if (sp && sp.leave) sp.leave(app); },
+  retap(app) { if (!subOf(app)) return false; back(app); return true; },
   pad(app, input) {
     const g = games.currentGame(app); if (!g) return;
     const sp = subOf(app);
