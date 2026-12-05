@@ -127,4 +127,6 @@ body.console canvas { max-width: none; outline: none !important; }
 
 <script src="../../engine/boot.js"></script>
 
+<!-- PS5 controller on computers with WebHID (Chrome, Edge): rumble, light bar and triggers driven directly (engine/dualsense.js) -->
+<script>addEventListener('load',function(){setTimeout(function(){if(!('hid' in navigator))return;var s=document.createElement('script');s.src='../engine/dualsense.js';document.head.appendChild(s);},1600);});</script>
 </body></html>
