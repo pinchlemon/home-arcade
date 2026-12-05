@@ -12,9 +12,16 @@
 // near it (Shy), ripples run out from a pulse, and it grows in from the root.
 //   const R = KIT.reef(scene); each frame R.update(dt, handLocal or null); R.pulse(localPoint); R.regrow();
 //   R.cast(ray) gives where a ray meets the creature (or null); R.group is the creature (turn and scale it).
+// Many at once (a tank): KIT.reef(scene, { spec, backdrop: false, physics: true }). spec is a snapshot of the Reef
+//   knobs ({ 'reef.body': 1, ... }, see KIT.REEF.snapshot()) read instead of the shelf. With physics the body is a
+//   skeleton of joints (one per segment end) that R.physStep moves: segment lengths kept, the whole shape pulled back
+//   to its rest pose by shape matching (so arms spring back, and a free one can tumble), roots pinned when anchored,
+//   a joint held by the hand. Each segment's move (where its start went, how it turned) goes to the shader in a small
+//   float texture, and every vertex and part follows the segment it grew on.
 (() => {
   const game = LAB.game, T = game.THREE;
-  const v = (id, d) => LAB.get(id) ?? d;
+  let SPEC = null;   // the creature being built or moved: its own knobs (a tank's), else the shelf
+  const v = (id, d) => (SPEC && SPEC[id] !== undefined ? SPEC[id] : LAB.get(id)) ?? d;
   const BODIES = ['WORM', 'CORAL', 'FAN', 'BLOBS', 'STAR'];
   const PARTS = ['SPINE', 'BEAD', 'TUBE', 'CUP', 'PETAL', 'HAIR', 'STALK', 'FRILL'];
   const WHERE = ['ALL', 'ROOT', 'MIDDLE', 'TIPS', 'RIDGE', 'EDGES', 'ENDS', 'PATCHES'];
@@ -152,14 +159,15 @@
   }
 
   // ---------------------------------------------------------------- the shader: shared uniforms
-  const U = {
+  const makeU = () => ({
     uTime: { value: 0 }, uSway: { value: 0.1 }, uSpeed: { value: 1 }, uCurrent: { value: V(0.1, 0, 0) },
     uHand: { value: V(99, 99, 99) }, uHandR: { value: 0.8 }, uPush: { value: 0.6 }, uShy: { value: 0.5 },
     uGrow: { value: 1 }, uRip: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, -99)) }, uRipAmp: { value: 0.7 },
     uBend: { value: 0 }, uBendK: { value: 3 }, uBendSpeed: { value: 1 }, uRooted: { value: 0 }, uWave: { value: 0 }, uWaveK: { value: 8 },
     uTip: { value: new T.Color(0) }, uTipAmt: { value: 0 }, uWax: { value: 0.3 }, uSSS: { value: 0.3 },
-    uFur: { value: 0 }, uFurD: { value: 40 }, uFurTip: { value: new T.Color(1, 1, 1) }
-  };
+    uFur: { value: 0 }, uFurD: { value: 40 }, uFurTip: { value: new T.Color(1, 1, 1) },
+    uSegs: { value: null }, uSegW: { value: 1 }
+  });
   const VHEAD = `uniform float uTime, uSway, uSpeed, uHandR, uPush, uShy, uGrow, uRipAmp, uBend, uBendK, uBendSpeed, uRooted, uWave, uWaveK, uFur; uniform vec3 uCurrent, uHand; uniform vec4 uRip[4];
 attribute float aOrder; varying float vH;
 #ifdef REEF_BODY
@@ -167,6 +175,12 @@ attribute vec3 aAnchor;
 #endif
 #ifdef REEF_FUR
 attribute float aShell; varying float vShell; varying vec3 vBase;
+#endif
+#ifdef REEF_SEGS
+uniform sampler2D uSegs; uniform float uSegW; attribute float aSeg;
+vec4 segAt(float k) { return texture2D(uSegs, vec2((aSeg * 3.0 + k + 0.5) / uSegW, 0.5)); }
+vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+vec3 segMove(vec3 p) { return segAt(0.0).xyz + qrot(segAt(1.0), p - segAt(2.0).xyz); }
 #endif
 // the whole body bending: a wave travelling along it (a worm) or swaying more toward the tips (rooted things)
 vec3 bodyMove(float t, vec3 p) {
@@ -180,6 +194,9 @@ float hh = clamp(position.y, 0.0, 1.0); vH = hh;
   mvPosition.xyz *= smoothstep(aOrder, aOrder + 0.08, uGrow * 1.1);   // grows out from its base
   mvPosition = instanceMatrix * mvPosition;
   vec3 base = instanceMatrix[3].xyz; float len = length(instanceMatrix[1].xyz), w = hh * hh * len;
+#ifdef REEF_SEGS
+  mvPosition.xyz = segMove(mvPosition.xyz); base = segMove(base);   // carried by its segment
+#endif
   float ph = dot(base, vec3(1.7, 2.3, 1.3));
   // pulled back toward the base: ripples going by, waves travelling along the body, a hand close by (Shy)
   float back = uWave * pow(0.5 + 0.5 * sin(aOrder * uWaveK - uTime * uSpeed * 1.4), 6.0) - 0.06 * sin(uTime * uSpeed * 0.7 + ph);
@@ -202,7 +219,10 @@ vShell = aShell; vBase = position;
 transformed += normal * aShell * uFur;
 transformed += (uCurrent + vec3(sin(uTime * uSpeed + position.x * 3.0), 0.0, cos(uTime * uSpeed * 0.8 + position.z * 3.0)) * uSway) * aShell * aShell * uFur * 2.0;
 #endif
-transformed = mix(aAnchor, transformed, gg) + bodyMove(aOrder, aAnchor);`;
+transformed = mix(aAnchor, transformed, gg) + bodyMove(aOrder, aAnchor);
+#ifdef REEF_SEGS
+transformed = segMove(transformed);
+#endif`;
   const FHEAD = `uniform vec3 uTip, uFurTip; uniform float uTipAmt, uWax, uSSS, uFurD; varying float vH;
 #ifdef REEF_FUR
 varying float vShell; varying vec3 vBase;
@@ -216,21 +236,29 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
   if (vShell > h || length(f) > 0.6 * (1.0 - vShell / h) + 0.04) discard;
   diffuseColor.rgb = mix(diffuseColor.rgb * 0.55, uFurTip, vShell * 0.85); }
 #endif`;
-  function hook(m, kind) {   // kind: 'P' parts, 'B' body, 'F' fur
+  function hook(m, kind, U, segs) {   // kind: 'P' parts, 'B' body, 'F' fur; segs: follows a skeleton
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U);
-      const defs = (kind !== 'P' ? '#define REEF_BODY\n' : '') + (kind === 'F' ? '#define REEF_FUR\n' : '');
+      const defs = (kind !== 'P' ? '#define REEF_BODY\n' : '') + (kind === 'F' ? '#define REEF_FUR\n' : '') + (segs ? '#define REEF_SEGS\n' : '');
       s.vertexShader = defs + VHEAD + (kind !== 'P' ? s.vertexShader.replace('#include <begin_vertex>', VBODY) : s.vertexShader.replace('#include <project_vertex>', VPART));
+      if (segs) s.vertexShader = s.vertexShader.replace('#include <defaultnormal_vertex>', `vec3 transformedNormal = objectNormal;
+#ifdef USE_INSTANCING
+mat3 im3 = mat3(instanceMatrix); transformedNormal /= vec3(dot(im3[0], im3[0]), dot(im3[1], im3[1]), dot(im3[2], im3[2])); transformedNormal = im3 * transformedNormal;
+#endif
+transformedNormal = normalMatrix * qrot(segAt(1.0), transformedNormal);
+#ifdef FLIP_SIDED
+transformedNormal = - transformedNormal;
+#endif`);
       s.fragmentShader = defs + FHEAD + s.fragmentShader
         .replace('#include <color_fragment>', FCOLOUR)
         .replace('#include <dithering_fragment>', m.isMeshBasicMaterial ? '#include <dithering_fragment>'
           : '{ float fr = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); gl_FragColor.rgb += diffuseColor.rgb * uWax * (0.3 + fr * fr * 1.4) + pow(diffuseColor.rgb, vec3(2.2)) * uSSS; }\n#include <dithering_fragment>');
     };
-    m.customProgramCacheKey = () => 'reef' + kind + m.type;
+    m.customProgramCacheKey = () => 'reef' + kind + m.type + (segs ? 'S' : '');
     return m;
   }
   let grad = null, gradN = 0;
-  function material(col, vc, kind) {
+  function material(col, vc, kind, U, segs) {
     const sh = v('stage.shade', 0), base = { color: col, vertexColors: vc, side: T.DoubleSide };
     let m;
     if (sh === 1) m = new T.MeshBasicMaterial(base);
@@ -238,20 +266,23 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
     else { const n = v('stage.bands', 3); if (!grad || gradN !== n) { gradN = n; const d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const g = Math.round(55 + (175 * i) / (n - 1)); d.set([g, g, g, 255], i * 4); }
       grad = new T.DataTexture(d, n, 1, T.RGBAFormat); grad.minFilter = grad.magFilter = T.NearestFilter; grad.generateMipmaps = false; grad.needsUpdate = true; }
       m = new T.MeshToonMaterial({ ...base, gradientMap: grad }); }
-    return hook(m, kind);
+    return hook(m, kind, U, segs);
   }
 
   // ---------------------------------------------------------------- the creature
-  KIT.reef = (scene) => {
-    const R = { group: new T.Group(), segs: [], grow: 1, growT: 0, radius: 2 };
+  KIT.reef = (scene, opts = {}) => {
+    const R = { group: new T.Group(), segs: [], grow: 1, growT: 0, radius: 2, spec: opts.spec || null, physics: !!opts.physics };
+    const U = makeU(); R.U = U;
+    const mat = (col, vc, kind) => material(col, vc, kind, U, R.physics);
     scene.add(R.group);
     // the studio backdrop: a big sphere, light above and darker below
     const backGeo = new T.SphereGeometry(60, 24, 16), backCol = new Float32Array(backGeo.attributes.position.count * 3);
     backGeo.setAttribute('color', new T.BufferAttribute(backCol, 3));
     const back = new T.Mesh(backGeo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, depthWrite: false, fog: false }));
-    back.renderOrder = -10; scene.add(back);
+    back.renderOrder = -10; if (opts.backdrop !== false) scene.add(back);
     let backAt = -1;
     function backdrop() {
+      if (opts.backdrop === false) return;
       const b = v('reef.backdrop', 0); if (b === backAt) return; backAt = b; back.visible = b !== 3; if (b === 3) return;
       const top = new T.Color(BACKS[b][1]), bot = new T.Color(BACKS[b][2]), p = backGeo.attributes.position, c = new T.Color();
       for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 60, k = Math.max(0, Math.min(1, 0.45 + y * 0.7)); c.copy(bot).lerp(top, k * k * (3 - 2 * k)); backCol.set([c.r, c.g, c.b], i * 3); }
@@ -261,7 +292,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
     const clear = () => { for (const m of meshes) { R.group.remove(m); m.geometry.dispose(); m.material.dispose(); } meshes = []; };
     const keep = (m) => { m.frustumCulled = false; R.group.add(m); meshes.push(m); return m; };
 
-    R.build = () => {
+    R.build = () => { const was = SPEC; SPEC = R.spec; try { build(); } finally { SPEC = was; } };
+    function build() {
       clear(); backdrop();
       const rnd = rngOf(v('reef.seed', 1) * 7919 + 13), segs = body(rnd); R.segs = segs;
       const pal = PALS[v('reef.palette', 0)], kind = v('reef.body', 0);
@@ -269,34 +301,35 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
       U.uRooted.value = kind === 1 || kind === 2 || kind === 4 ? 1 : 0; U.uBendK.value = [6, 2, 2, 2.5, 4][kind];
       // ---- the body: a tube per segment and a ball at each end, with what it grows from (anchor) and when (order)
       const pieces = [];
-      const add = (g, anchor, orderOf) => {
-        const p = g.attributes.position, an = new Float32Array(p.count * 3), or = new Float32Array(p.count), col = new Float32Array(p.count * 3).fill(1);
+      const add = (g, anchor, orderOf, si) => {
+        const p = g.attributes.position, an = new Float32Array(p.count * 3), or = new Float32Array(p.count), col = new Float32Array(p.count * 3).fill(1), sg = new Float32Array(p.count).fill(si);
         for (let i = 0; i < p.count; i++) { an.set([anchor.x, anchor.y, anchor.z], i * 3); or[i] = orderOf(i); }
+        g.setAttribute('aSeg', new T.BufferAttribute(sg, 1));
         g.setAttribute('aAnchor', new T.BufferAttribute(an, 3)); g.setAttribute('aOrder', new T.BufferAttribute(or, 1)); g.setAttribute('color', new T.BufferAttribute(col, 3));
         pieces.push(g);
       };
       const up = V(0, 1, 0), q = new T.Quaternion();
-      for (const s of segs) {
+      segs.forEach((s, si) => {
         const L = s.a.distanceTo(s.b);
         if (L > 1e-5) {
           const g = new T.CylinderGeometry(s.rb, s.ra, L, 12, 2, true);   // CylinderGeometry: top is +y
           q.setFromUnitVectors(up, s.b.clone().sub(s.a).normalize());
           const top = []; for (let i = 0; i < g.attributes.position.count; i++) top.push(g.attributes.position.getY(i) / L + 0.5);
           g.translate(0, L / 2, 0).applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(q)).translate(s.a.x, s.a.y, s.a.z);
-          add(g, s.a, (i) => s.ta + (s.tb - s.ta) * top[i]);
+          add(g, s.a, (i) => s.ta + (s.tb - s.ta) * top[i], si);
         }
-        for (const [c, r, t, end] of [[s.a, s.ra, s.ta, 0], [s.b, s.rb, s.tb, 1]]) { if (L <= 1e-5 && end) continue; add(new T.SphereGeometry(r, 12, 9).translate(c.x, c.y, c.z), s.a, () => t); }
-      }
-      const bg = merge(pieces); for (const k of ['aAnchor', 'aOrder', 'color']) { let n = 0; const size = k === 'aOrder' ? 1 : 3, arr = new Float32Array(bg.attributes.position.count * size); for (const g of pieces) { arr.set(g.attributes[k].array, n); n += g.attributes[k].array.length; } bg.setAttribute(k, new T.BufferAttribute(arr, size)); }
+        for (const [c, r, t, end] of [[s.a, s.ra, s.ta, 0], [s.b, s.rb, s.tb, 1]]) { if (L <= 1e-5 && end) continue; add(new T.SphereGeometry(r, 12, 9).translate(c.x, c.y, c.z), s.a, () => t, si); }
+      });
+      const bg = merge(pieces); for (const k of ['aAnchor', 'aOrder', 'color', 'aSeg']) { let n = 0; const size = k === 'aOrder' || k === 'aSeg' ? 1 : 3, arr = new Float32Array(bg.attributes.position.count * size); for (const g of pieces) { arr.set(g.attributes[k].array, n); n += g.attributes[k].array.length; } bg.setAttribute(k, new T.BufferAttribute(arr, size)); }
       pieces.forEach(g => g.dispose());
-      keep(new T.Mesh(bg, material(new T.Color(pal[1]), false, 'B')));
+      keep(new T.Mesh(bg, mat(new T.Color(pal[1]), false, 'B')));
       // ---- fur: the body again, several times, each a little further out, each keeping fewer strands
       const fur = v('reef.fur', 0), S = v('reef.size', 1);
       if (fur > 0) {
         const n = Math.round(v('reef.furLayers', 8)), fg = bg.clone(), sh = new Float32Array(n);
         for (let i = 0; i < n; i++) sh[i] = (i + 1) / n;
         fg.setAttribute('aShell', new T.InstancedBufferAttribute(sh, 1));
-        const im = new T.InstancedMesh(fg, material(new T.Color(pal[1]), false, 'F'), n);
+        const im = new T.InstancedMesh(fg, mat(new T.Color(pal[1]), false, 'F'), n);
         const id = new T.Matrix4(); for (let i = 0; i < n; i++) im.setMatrixAt(i, id);
         keep(im);
       }
@@ -308,7 +341,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
       const inside = (p, skip) => { for (let j = 0; j < segs.length; j++) { if (j === skip) continue; const s = segs[j], ab = s.b.clone().sub(s.a), L2 = ab.lengthSq();
         const u = L2 > 1e-10 ? Math.max(0, Math.min(1, p.clone().sub(s.a).dot(ab) / L2)) : 0; const r = s.ra + (s.rb - s.ra) * u; if (p.distanceToSquared(s.a.clone().addScaledVector(ab, u)) < r * r * 0.92) return true; } return false; };
       // free ends (pom-poms go there) and patches
-      const ends = []; for (const s of segs) { if (s.tip) ends.push({ c: s.b, r: s.rb, out: s.b.clone().sub(s.a).normalize(), t: s.tb }); if (s.head) ends.push({ c: s.a, r: s.ra, out: s.a.clone().sub(s.b).normalize(), t: s.ta }); }
+      const ends = []; segs.forEach((s, si) => { if (s.tip) ends.push({ c: s.b, r: s.rb, out: s.b.clone().sub(s.a).normalize(), t: s.tb, si }); if (s.head) ends.push({ c: s.a, r: s.ra, out: s.a.clone().sub(s.b).normalize(), t: s.ta, si }); });
       const spot = () => { for (let k = 0; k < 20; k++) { const x = surface(); if (x) return x; } return null; };
       function surface() {   // a random spot on the surface: { p, n, along, t, si }
         const r0 = rnd(); let si = cum.findIndex(c => c >= r0); if (si < 0) si = segs.length - 1; const s = segs[si];
@@ -325,13 +358,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
         return { p, n, along, t: s.ta + (s.tb - s.ta) * u, si };
       }
       const patches = []; for (let k = 0; k < 6 + Math.floor(rnd() * 6); k++) { const x = spot(); if (x) patches.push(x.p); }
-      if (!ends.length) for (let k = 0; k < 6; k++) { const x = spot(); if (x) ends.push({ c: x.p.clone().addScaledVector(x.n, -0.05), r: 0.12 * S, out: x.n, t: x.t }); }
+      if (!ends.length) for (let k = 0; k < 6; k++) { const x = spot(); if (x) ends.push({ c: x.p.clone().addScaledVector(x.n, -0.05), r: 0.12 * S, out: x.n, t: x.t, si: x.si }); }
       const soft = (x, a, b) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
       const upPerp = (along) => { const u = Math.abs(along.y) < 0.95 ? V(0, 1, 0) : V(0, 0, 1); return u.sub(along.clone().multiplyScalar(u.dot(along))).normalize(); };
       function zoned(where) {   // a spot in a zone, or null (try again)
         if (where === 6) {   // ENDS: a ball of parts at a free end
           const e = ends[Math.floor(rnd() * ends.length)], n = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().addScaledVector(e.out, 0.9).normalize();
-          return { p: e.c.clone().addScaledVector(n, e.r * 0.9), n, along: e.out, t: e.t, si: -1 };
+          return { p: e.c.clone().addScaledVector(n, e.r * 0.9), n, along: e.out, t: e.t, si: e.si };
         }
         const x = surface(); if (!x) return null;
         const t = x.t, r = rnd();
@@ -363,13 +396,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
           const dir = x.n.clone().addScaledVector(x.along, kk === 7 ? 0 : comb).add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(splay * (kk === 7 ? 0.5 : 2))).normalize();
           const prof = Ly.where === 6 ? 1 : 1 - taper * (kind === 0 ? Math.pow(Math.abs(t * 2 - 1), 1.5) : t * 0.6);
           const L1 = len0 * Math.max(0.15, prof) * (1 - variety * 0.5 + variety * rnd()) * (k ? 0.45 : 1);
-          lists[k].push({ p: x.p, dir, along: x.along, L: L1, t, r: rnd(), spin: rnd() * Math.PI * 2 });
+          lists[k].push({ p: x.p, dir, along: x.along, L: L1, t, r: rnd(), spin: rnd() * Math.PI * 2, si: x.si });
         }
         let maxL = 1e-6; for (const l of lists) for (const e of l) maxL = Math.max(maxL, e.L);
         lists.forEach((list, k) => {
           if (!list.length) return;
-          const kk = kinds[k], g = partGeo(kk), ord = new Float32Array(list.length);
-          const im = new T.InstancedMesh(g, material(new T.Color(1.2, 1.2, 1.2), true, 'P'), list.length);
+          const kk = kinds[k], g = partGeo(kk), ord = new Float32Array(list.length), sgs = new Float32Array(list.length);
+          const im = new T.InstancedMesh(g, mat(new T.Color(1.2, 1.2, 1.2), true, 'P'), list.length);
           list.forEach((e, i) => {
             qq.setFromUnitVectors(up, e.dir);
             if (kk === 7) {   // a frill's length runs along the body, rippling with where it is
@@ -385,9 +418,9 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
             else if (Ly.col === 3) col.copy(bodyC).lerp(ramp[0], e.r * 0.3);
             else rampAt(cBy === 0 ? e.t : cBy === 1 ? e.L / maxL : e.r < 0.5 ? e.r * 0.4 : 0.6 + e.r * 0.4, col);
             const j = 1 + (rnd() - 0.5) * jit * 2; col.r *= j; col.g *= j; col.b *= j; im.setColorAt(i, col);
-            ord[i] = e.t;
+            ord[i] = e.t; sgs[i] = e.si;
           });
-          g.setAttribute('aOrder', new T.InstancedBufferAttribute(ord, 1));
+          g.setAttribute('aOrder', new T.InstancedBufferAttribute(ord, 1)); g.setAttribute('aSeg', new T.InstancedBufferAttribute(sgs, 1));
           im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
           keep(im);
         });
@@ -398,45 +431,143 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
       R.radius = rad + reach * 0.8;
       shadeAt = v('stage.shade', 0) + '|' + v('stage.bands', 3);
       U.uTip.value.set(pal[5]);
+      R.minY = Math.min(...segs.map(s => Math.min(s.a.y - s.ra, s.b.y - s.rb)));   // its lowest point (to sit on a floor)
+      if (R.physics) skeleton(segs);
     };
+
+    // ---- the skeleton (physics): a joint at each segment end, kept apart by the segments' lengths and across each
+    // bend, pulled back toward the rest pose (anchored: the pose as built, roots pinned; free: the pose turned to fit
+    // where the joints are now, so it can roll and tumble). Each segment's move goes to the shader.
+    let P = null;
+    function skeleton(segs) {
+      const map = new Map(), J0 = [], rad = [], tj = [];
+      const joint = (p, r, t) => { const k = p.x.toFixed(4) + ',' + p.y.toFixed(4) + ',' + p.z.toFixed(4); let i = map.get(k);
+        if (i === undefined) { i = J0.length; map.set(k, i); J0.push(p.clone()); rad.push(r); tj.push(t); } else { rad[i] = Math.max(rad[i], r); tj[i] = Math.min(tj[i], t); } return i; };
+      const SG = segs.map(s => ({ ja: joint(s.a, s.ra, s.ta), jb: joint(s.b, s.rb, s.tb), L: s.a.distanceTo(s.b) }));
+      const starts = new Map(); SG.forEach((g, i) => { if (!starts.has(g.ja)) starts.set(g.ja, []); starts.get(g.ja).push(i); });
+      const bends = []; SG.forEach(g => { if (g.ja === g.jb) return; for (const k of starts.get(g.jb) || []) { const h = SG[k]; if (h.jb !== h.ja && h.jb !== g.ja) bends.push([g.ja, h.jb, J0[g.ja].distanceTo(J0[h.jb])]); } });
+      const n = J0.length, c0 = V(); J0.forEach(p => c0.add(p)); c0.divideScalar(n);
+      const minT = Math.min(...tj);
+      P = { n, J0, rad, t: tj, x: J0.map(p => p.clone()), prev: J0.map(p => p.clone()), SG, bends, root: tj.map(t => t <= minT + 1e-6), q: new T.Quaternion(), c0, grab: -1, grabAt: V() };
+      const W = Math.max(1, segs.length * 3); P.data = new Float32Array(W * 4);
+      P.tex = new T.DataTexture(P.data, W, 1, T.RGBAFormat, T.FloatType); P.tex.magFilter = P.tex.minFilter = T.NearestFilter; P.tex.generateMipmaps = false;
+      U.uSegs.value = P.tex; U.uSegW.value = W; R.joints = P;
+      writeSegs(false);
+    }
+    const qa = new T.Quaternion(), qb = new T.Quaternion(), d0 = V(), d1 = V(), tmp = V(), gl = V();
+    function writeSegs(free) {
+      P.SG.forEach((g, i) => {
+        const a = P.x[g.ja], o = i * 12;
+        if (g.ja === g.jb) qa.copy(free ? P.q : qb.identity());
+        else {
+          d0.subVectors(P.J0[g.jb], P.J0[g.ja]).normalize(); if (free) d0.applyQuaternion(P.q);
+          d1.subVectors(P.x[g.jb], a).normalize(); qa.setFromUnitVectors(d0, d1); if (free) qa.multiply(P.q);
+        }
+        P.data[o] = a.x; P.data[o + 1] = a.y; P.data[o + 2] = a.z; P.data[o + 4] = qa.x; P.data[o + 5] = qa.y; P.data[o + 6] = qa.z; P.data[o + 7] = qa.w;
+        const a0 = P.J0[g.ja]; P.data[o + 8] = a0.x; P.data[o + 9] = a0.y; P.data[o + 10] = a0.z;
+      });
+      P.tex.needsUpdate = true;
+    }
+    // the best rotation from the rest pose to now (Muller et al. 2016, iterated from last frame's)
+    const om = V(), ca = V(), cb = V(), qr = new T.Quaternion(), cm = V();
+    function fitRotation() {
+      cm.set(0, 0, 0); for (const p of P.x) cm.add(p); cm.divideScalar(P.n);
+      for (let it = 0; it < 4; it++) {
+        om.set(0, 0, 0); let den = 0;
+        for (let i = 0; i < P.n; i++) { ca.subVectors(P.J0[i], P.c0).applyQuaternion(P.q); cb.subVectors(P.x[i], cm); om.add(tmp.crossVectors(ca, cb)); den += ca.dot(cb); }
+        om.divideScalar(Math.abs(den) + 1e-9); const w = om.length(); if (w < 1e-9) break;
+        qr.setFromAxisAngle(om.divideScalar(w), w); P.q.premultiply(qr).normalize();
+      }
+      return cm;
+    }
+    // env: { mode: 1 anchored, 2 free, gravity (vector, creature space), drag (/s), stiff (0..1), current (vector), collide(p, r) }
+    R.physStep = (dt, env) => {
+      if (!P) return;
+      const free = env.mode === 2; R.freeNow = free; const n = P.n, steps = 2, h = Math.min(dt, 1 / 30) / steps, damp = Math.exp(-env.drag * h);
+      for (let st = 0; st < steps; st++) {
+        const time = U.uTime.value;
+        for (let i = 0; i < n; i++) {
+          if (!free && P.root[i]) { P.x[i].copy(P.J0[i]); P.prev[i].copy(P.J0[i]); continue; }
+          const x = P.x[i], pv = P.prev[i]; tmp.subVectors(x, pv).multiplyScalar(damp); pv.copy(x); x.add(tmp);
+          const sway = (0.4 + P.t[i]) * (0.7 + 0.3 * Math.sin(time * 0.9 + i * 0.7));
+          x.addScaledVector(env.gravity, h * h).addScaledVector(env.current, sway * h * h);
+        }
+        const goal = free ? fitRotation() : null;
+        for (let it = 0; it < 6; it++) {
+          if (P.grab >= 0) P.x[P.grab].lerp(P.grabAt, 0.5);   // pulled toward the hand, but still held by its segments
+          for (const g of P.SG) { if (g.ja === g.jb) continue; stick(g.ja, g.jb, g.L, 1); }
+          for (const [a, b, L] of P.bends) stick(a, b, L, 0.35);
+          for (let i = 0; i < n; i++) {
+            if (!free && P.root[i]) continue; if (i === P.grab) continue;
+            if (free) gl.subVectors(P.J0[i], P.c0).applyQuaternion(P.q).add(goal); else gl.copy(P.J0[i]);
+            P.x[i].lerp(gl, env.stiff * (free ? 0.5 : 1));
+          }
+          if (env.collide) for (let i = 0; i < n; i++) env.collide(P.x[i], P.rad[i] * 0.85);
+        }
+      }
+      writeSegs(free);
+    };
+    function stick(a, b, L, k) {
+      const A = P.x[a], B = P.x[b]; tmp.subVectors(B, A); const d = tmp.length(); if (d < 1e-9) return;
+      const wa = P.root[a] && !R.freeNow ? 0 : 1, wb = P.root[b] && !R.freeNow ? 0 : 1; if (!wa && !wb) return;
+      tmp.multiplyScalar(((d - L) / d) * k / (wa + wb)); A.addScaledVector(tmp, wa); B.addScaledVector(tmp, -wb);
+    }
+    R.nearestJoint = (p) => { if (!P) return -1; let best = -1, bd = 1e9; P.x.forEach((x, i) => { const d = x.distanceTo(p) - P.rad[i]; if (d < bd) { bd = d; best = i; } }); return best; };
+    R.grab = (i, p) => { if (!P) return; P.grab = i; P.grabAt.copy(p); };
+    R.release = () => { if (P) P.grab = -1; };
+    R.resetPose = () => { if (!P) return; P.x.forEach((x, i) => x.copy(P.J0[i])); P.prev.forEach((x, i) => x.copy(P.J0[i])); P.q.identity(); writeSegs(false); };
     R.regrow = () => { R.growT = 0; U.uGrow.value = 0; };
     R.pulse = (p) => { const r = U.uRip.value.reduce((a, b) => (b.w < a.w ? b : a)); r.set(p.x, p.y, p.z, U.uTime.value); };
     // where a ray meets the creature: the closest segment it passes within its radius plus the parts' length
     R.cast = (ray) => {
       const inv = new T.Matrix4().copy(R.group.matrixWorld).invert(), r = ray.clone().applyMatrix4(inv);
-      let best = null, bt = 1e9; const P = V(), Q = V();
-      for (const s of R.segs) {
-        const d2 = s.a.distanceToSquared(s.b) < 1e-10 ? (r.closestPointToPoint(s.a, P), P.distanceToSquared(s.a)) : r.distanceSqToSegment(s.a, s.b, P, Q), rad = Math.max(s.ra, s.rb) + R.reach * 0.8;
-        if (d2 < rad * rad) { const t = P.distanceTo(r.origin) - Math.sqrt(Math.max(0, rad * rad - d2)); if (t < bt) { bt = t; best = r.at(Math.max(0, t), V()); } }
+      let best = null, bt = 1e9; const Pr = V(), Qs = V();
+      const segList = P ? P.SG.map((g, i) => ({ a: P.x[g.ja], b: P.x[g.jb], ra: R.segs[i].ra, rb: R.segs[i].rb })) : R.segs;
+      for (const s of segList) {
+        const d2 = s.a.distanceToSquared(s.b) < 1e-10 ? (r.closestPointToPoint(s.a, Pr), Pr.distanceToSquared(s.a)) : r.distanceSqToSegment(s.a, s.b, Pr, Qs), rad = Math.max(s.ra, s.rb) + R.reach * 0.8;
+        if (d2 < rad * rad) { const t = Pr.distanceTo(r.origin) - Math.sqrt(Math.max(0, rad * rad - d2)); if (t < bt) { bt = t; best = r.at(Math.max(0, t), V()); } }
       }
       return best;   // in the creature's own space
     };
-    R.update = (dt, hand) => {
+    R.update = (dt, hand) => { const was = SPEC; SPEC = R.spec; try { update(dt, hand); } finally { SPEC = was; } };
+    function update(dt, hand) {
       const now = (U.uTime.value += dt);
       if (U.uGrow.value < 1) { R.growT += dt; U.uGrow.value = Math.min(1, R.growT / v('reef.growT', 2.5)); }
       const S = v('reef.size', 1);
       U.uSway.value = v('reef.sway', 0.12); U.uSpeed.value = v('reef.speed', 1); U.uCurrent.value.set(v('reef.current', 0.1), 0, v('reef.current', 0.1) * 0.4);
       U.uPush.value = v('reef.push', 0.6); U.uShy.value = v('reef.shy', 0.5); U.uRipAmp.value = v('reef.ripple', 0.7);
-      U.uBend.value = v('reef.bend', 0.3) * 0.4 * S; U.uBendSpeed.value = v('reef.bendSpeed', 1); U.uWave.value = v('reef.wave', 0.3); U.uWaveK.value = 4 + v('reef.waveCount', 2) * 6;
+      U.uBend.value = R.bendOff ? 0 : v('reef.bend', 0.3) * 0.4 * S; U.uBendSpeed.value = v('reef.bendSpeed', 1); U.uWave.value = v('reef.wave', 0.3); U.uWaveK.value = 4 + v('reef.waveCount', 2) * 6;
       U.uTipAmt.value = v('reef.tips', 0); U.uWax.value = v('reef.wax', 0.3); U.uSSS.value = v('reef.sss', 0.4); U.uHandR.value = 0.5 + R.reach * 1.5;
       if (hand) U.uHand.value.lerp(hand, Math.min(1, dt * 14)); else U.uHand.value.set(99, 99, 99);
       const every = v('reef.breathe', 0); if (every && now - (R.lastBreath || 0) > every) { R.lastBreath = now; const s = R.segs[0]; if (s) R.pulse(s.a); }
-      R.group.position.y = Math.sin(now * 0.6) * 0.06 * S;   // floating
+      if (opts.float !== false) R.group.position.y = Math.sin(now * 0.6) * 0.06 * S;   // floating
       const key = STRUCT.map(k => v('reef.' + k)).join('|');
       if (key !== R.key) { R.key = key; R.build(); }
       else if (v('stage.shade', 0) + '|' + v('stage.bands', 3) !== shadeAt) R.build();
       backdrop();
-    };
-    R.key = STRUCT.map(k => v('reef.' + k)).join('|'); R.build();
+    }
+    { const was = SPEC; SPEC = R.spec; R.key = STRUCT.map(k => v('reef.' + k)).join('|'); SPEC = was; } R.build();
     return R;
   };
-  KIT.REEF = { BODIES, PARTS, PALS, WHERE, LCOL, STRUCT };
+  KIT.REEF = { BODIES, PARTS, PALS, WHERE, LCOL, STRUCT, snapshot: () => Object.fromEntries(KNOBS().map(k => ['reef.' + k.id, LAB.get('reef.' + k.id)])) };
 
   const part = (pre, label, value, off) => ({ id: pre + 'part', label, help: (off ? 'OFF, or ' : '') + 'SPINE, BEAD, TUBE (polyps), CUP, PETAL, HAIR, STALK (a ball on a stem), FRILL (a ruffle along the body)',
     min: 0, max: PARTS.length - (off ? 0 : 1), step: 1, value, fmt: (x) => (off ? ['OFF', ...PARTS][x] : PARTS[x]) });
   const where = (pre, value) => ({ id: pre + 'where', label: 'Where', help: 'ALL over, ROOT, MIDDLE, TIPS, a RIDGE along the top, the EDGES (both sides), ENDS (pom-poms at the free ends), PATCHES', min: 0, max: WHERE.length - 1, step: 1, value, fmt: (x) => WHERE[x] });
   const lcol = (pre, value) => ({ id: pre + 'col', label: 'Colour', help: 'RAMP (the palette ramp), TIP colour, LIGHT end of the ramp, BODY colour', min: 0, max: LCOL.length - 1, step: 1, value, fmt: (x) => LCOL[x] });
-  LAB.shelf('reef', 'Reef', () => [
+  // a random species: the knobs Mutate rolls (a body, parts, layers, palette, fur, motion)
+  KIT.REEF.random = () => {
+  const r = Math.random, pick = (n) => Math.floor(r() * n), P = { BODIES, PARTS, PALS, WHERE };
+    const body = pick(P.BODIES.length), part = pick(P.PARTS.length);
+    const lay = (pre, on) => on ? { [pre + 'part']: 1 + pick(P.PARTS.length), [pre + 'where']: pick(P.WHERE.length), [pre + 'density']: 200 + pick(15) * 100, [pre + 'len']: 0.1 + r() * 0.4, [pre + 'width']: 0.1 + r() * 0.5, [pre + 'col']: pick(4) } : { [pre + 'part']: 0 };
+    const vals = { 'reef.body': body, 'reef.part': part, 'reef.where': r() < 0.7 ? 0 : pick(P.WHERE.length), 'reef.col': r() < 0.7 ? 0 : pick(4), 'reef.accentPart': pick(P.PARTS.length), 'reef.accent': r() < 0.6 ? 0 : 0.1 + r() * 0.3, 'reef.palette': pick(P.PALS.length),
+      'reef.colourBy': pick(3), 'reef.len': part === 1 ? 0.05 + r() * 0.15 : 0.1 + r() * 0.45, 'reef.width': 0.1 + r() * 0.4, 'reef.splay': r() * 0.6, 'reef.comb': r() < 0.5 ? 0 : (r() - 0.3) * 1.4,
+      'reef.taper': r(), 'reef.variety': r() * 0.8, 'reef.curl': r() * 1.2, 'reef.branch': r(), 'reef.thick': 0.6 + r() * 1.1, 'reef.tips': r() < 0.5 ? 0 : r(), 'reef.seed': 1 + pick(999),
+      'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.2 + r() * 0.7, 'reef.wave': r() * 0.6, 'reef.sss': 0.3 + r() * 0.4,
+      ...lay('reef.l2', r() < 0.75), ...lay('reef.l3', r() < 0.4) };
+    return vals;
+  };
+  const KNOBS = () => [
     { id: 'seed', label: 'Species', help: 'Which one: every number is a different creature with the same knobs', min: 1, max: 999, step: 1, value: 1 },
     { id: 'body', label: 'Body', help: 'WORM, CORAL (branching), FAN (branching flat), BLOBS, STAR', min: 0, max: BODIES.length - 1, step: 1, value: 0, fmt: (x) => BODIES[x] },
     { id: 'palette', label: 'Palette', help: 'Body colour, a ramp of three for the parts, and a tip colour', min: 0, max: PALS.length - 1, step: 1, value: 0, fmt: (x) => PALS[x][0] },
@@ -483,5 +614,6 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uTip, smoothstep(0.55, 1.0, vH) * uTipA
     { id: 'wax', label: 'Wax', help: 'Light seeming to glow through the edges (soft, waxy)', min: 0, max: 1.2, step: 0.05, value: 0.3 },
     { id: 'sss', label: 'Glow through', help: 'Shadows filled with the colour itself instead of grey, as if light passes through', min: 0, max: 1.5, step: 0.05, value: 0.4 },
     { id: 'backdrop', label: 'Backdrop', help: 'Studio sweep: LIGHT, DARK, WARM, or NONE (the Stage sky)', min: 0, max: BACKS.length - 1, step: 1, value: 0, fmt: (x) => BACKS[x][0] }
-  ]);
+  ];
+  LAB.shelf('reef', 'Reef', KNOBS);
 })();

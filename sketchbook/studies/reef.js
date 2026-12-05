@@ -9,7 +9,7 @@ SKETCH.study({
   actName: 'New',
   hopName: 'Mutate',
   idea: 'Sea creatures grown from a few numbers: a body, thousands of tiny parts. Brush them, pulse them, roll new species.',
-  hint: '<b>Touch / mouse</b> brush the creature · drag beside it to spin it · <b>New</b> another of its kind · <b>Mutate</b> a new species<br><b>Controller</b> stick moves the hand · A pulse · B new · X mutate · <b>Look</b> L1/R1 · <b>Snap</b> Select · <b>Panel</b> Start',
+  hint: '<b>Touch / mouse</b> brush the creature · drag beside it to spin it · <b>New</b> another of its kind · <b>Mutate</b> a new species<br><b>Controller</b> stick moves the hand · A pulse · B new · X mutate · L3 keep · <b>Look</b> L1/R1 · <b>Snap</b> Select · <b>Panel</b> Start',
   looks: [
     { name: 'Velvet worm', how: 'A worm in short velvet fur (stacked see-through shells) and a fine coat of hairs, with a ruffled frill running along both edges. It undulates as a wave travels down it; red shadows instead of grey make it look lit from inside.',
       recipe: { 'stage.shade': 2, 'reef.body': 0, 'reef.palette': 8, 'reef.thick': 1.2, 'reef.curl': 0.6, 'reef.part': 5, 'reef.density': 2500, 'reef.len': 0.16, 'reef.width': 0.3, 'reef.fur': 1,
@@ -59,17 +59,19 @@ SKETCH.study({
     const set = (id, val) => (SKETCH.tweak ? SKETCH.tweak(id, val) : LAB.tweak(id, val));
     const fresh = () => { set('reef.seed', 1 + Math.floor(Math.random() * 999)); R.update(0, null); R.regrow(); kit.say(name()); };
     const mutate = () => {
-      const r = Math.random, pick = (n) => Math.floor(r() * n), P = KIT.REEF;
-      const body = pick(P.BODIES.length), part = pick(P.PARTS.length);
-      const lay = (pre, on) => on ? { [pre + 'part']: 1 + pick(P.PARTS.length), [pre + 'where']: pick(P.WHERE.length), [pre + 'density']: 200 + pick(15) * 100, [pre + 'len']: 0.1 + r() * 0.4, [pre + 'width']: 0.1 + r() * 0.5, [pre + 'col']: pick(4) } : { [pre + 'part']: 0 };
-      const vals = { 'reef.body': body, 'reef.part': part, 'reef.where': r() < 0.7 ? 0 : pick(P.WHERE.length), 'reef.col': r() < 0.7 ? 0 : pick(4), 'reef.accentPart': pick(P.PARTS.length), 'reef.accent': r() < 0.6 ? 0 : 0.1 + r() * 0.3, 'reef.palette': pick(P.PALS.length),
-        'reef.colourBy': pick(3), 'reef.len': part === 1 ? 0.05 + r() * 0.15 : 0.1 + r() * 0.45, 'reef.width': 0.1 + r() * 0.4, 'reef.splay': r() * 0.6, 'reef.comb': r() < 0.5 ? 0 : (r() - 0.3) * 1.4,
-        'reef.taper': r(), 'reef.variety': r() * 0.8, 'reef.curl': r() * 1.2, 'reef.branch': r(), 'reef.thick': 0.6 + r() * 1.1, 'reef.tips': r() < 0.5 ? 0 : r(), 'reef.seed': 1 + pick(999),
-        'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.2 + r() * 0.7, 'reef.wave': r() * 0.6, 'reef.sss': 0.3 + r() * 0.4,
-        ...lay('reef.l2', r() < 0.75), ...lay('reef.l3', r() < 0.4) };
+      const vals = KIT.REEF.random();
       for (const id in vals) set(id, vals[id]);
       R.update(0, null); R.regrow(); kit.say(name());
     };
+    // Keep: this creature (every Reef knob) into the collection the Tank places from
+    const keepIt = () => {
+      let kept = []; try { kept = JSON.parse(localStorage.getItem('ha.reef.kept') || '[]'); } catch (e) {}
+      kept.push({ name: name(), spec: KIT.REEF.snapshot(), at: Date.now() }); try { localStorage.setItem('ha.reef.kept', JSON.stringify(kept)); } catch (e) {}
+      kit.say('Kept · ' + kept.length);
+    };
+    const keepBtn = document.createElement('button'); keepBtn.className = 'k reef-keep'; keepBtn.textContent = 'KEEP';
+    Object.assign(keepBtn.style, { position: 'fixed', right: '12px', top: '72px', zIndex: 6, padding: '8px 14px' });
+    keepBtn.addEventListener('click', (e) => { e.stopPropagation(); keepIt(); }); document.body.appendChild(keepBtn);
     const pulseAt = () => { const p = hand.local || (R.segs[0] && R.segs[0].a); if (p) R.pulse(p); };
     kit.say(name());
     return {
@@ -103,6 +105,7 @@ SKETCH.study({
         if (hand.mode !== 'spin') { spin.vel *= Math.exp(-1.6 * dt); if (spin.idle > 4) spin.vel += (0.25 - spin.vel) * Math.min(1, dt * 0.5); R.group.rotation.y += spin.vel * dt;
           R.group.rotation.x *= Math.exp(-0.4 * dt); }
         if (kit.pressed('x')) mutate();
+        if (kit.pressed('l3')) keepIt();
         // fitted to the screen: as big as the camera shows across the narrower way, whatever its shape
         const fov = (cam.fov * Math.PI) / 180, half = Math.tan(fov / 2) * v('view.dist'), fit = Math.min(half * 0.8, half * cam.aspect * 1.2);
         R.group.scale.setScalar(fit / (R.radius || 1));
@@ -111,7 +114,7 @@ SKETCH.study({
       },
       act(src) { if (src === 'touch') fresh(); else pulseAt(); },
       hop(src) { if (src === 'touch') mutate(); else fresh(); },
-      key(k) { if (k === 'KeyN') { fresh(); return true; } if (k === 'KeyM') { mutate(); return true; } return false; }
+      key(k) { if (k === 'KeyN') { fresh(); return true; } if (k === 'KeyM') { mutate(); return true; } if (k === 'KeyV') { keepIt(); return true; } return false; }
     };
   }
 });
