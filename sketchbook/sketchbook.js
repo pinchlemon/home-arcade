@@ -47,9 +47,9 @@ window.SKETCH = { study: (def) => studies.push(def), resize, tweak: (id, v) => {
 
 // ---------------------------------------------------------------- loading: the Lab's shelves, the kit, the studies
 const one = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.appendChild(s); });
-const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js', 'kit/legs.js', 'kit/creature.js', 'kit/spider.js', 'kit/flop.js', 'kit/paper.js', 'kit/reef.js', 'kit/walker.js', 'kit/centipede.js'];
+const SHELF_FILES = ['../void-wizard/lab/look.js', '../void-wizard/lab/effects.js', '../void-wizard/lab/ps1.js', 'kit/ink.js', 'kit/stage.js', 'kit/spring.js', 'kit/wizard.js', 'kit/legs.js', 'kit/creature.js', 'kit/spider.js', 'kit/flop.js', 'kit/paper.js', 'kit/reef.js', 'kit/walker.js', 'kit/centipede.js', 'kit/tank.js'];
 // the order shelves show in the Knobs tab (Moments is left out: it answers to Void Wizard's fights)
-const SHELF_ORDER = ['stage', 'view', 'wizard', 'creature', 'spider', 'flop', 'paper', 'reef', 'centipede', 'walk', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
+const SHELF_ORDER = ['stage', 'view', 'wizard', 'creature', 'spider', 'flop', 'paper', 'reef', 'tank', 'centipede', 'walk', 'spring', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
 let DECK = [], study = null, run = null, lookAt = 0;
 
 async function boot() {
@@ -62,7 +62,7 @@ async function boot() {
   KIT.setup(scene);
   lookAt = Math.min(S.looks[study.id] || 0, study.looks.length - 1);
   run = study.build({ THREE: T, scene, camera, canvas, follow: (o) => { follow = o; game.you.root = o; }, shake: (a) => { shakeAmt = Math.max(shakeAmt, a); },
-    held: (n) => !!padNow[PAD[n]] || (KEYHOLD[n] || []).some(k => keys.has(k)), pressed: (n) => pressed(n), padValue: (n) => padVal[PAD[n]] || 0, panelOpen: () => panelOpen,
+    held: (n) => !!padNow[PAD[n]] || (KEYHOLD[n] || []).some(k => keys.has(k)), pressed: (n) => pressed(n), padValue: (n) => padVal[PAD[n]] || 0, panelOpen: () => panelOpen, turnCamera: (dx, dy) => { camYaw -= dx * 0.008; camTilt += dy * 0.005; },
     say: (t) => say(t), label: (which, t) => { const el = $('.acts [data-a=' + which + '] .nm'); if (el) el.textContent = t; } });
   if (study.hint) $('.hint').innerHTML = study.hint;
   // a recipe opened from the journal in another study comes through here
@@ -226,7 +226,7 @@ function frame(now) {
   LAB.frame(dt);
   const p0 = LAB.get('view.pitch') * Math.PI / 180, fov = LAB.get('view.fov');
   camTilt = Math.min(1.5 - p0, Math.max(0.05 - p0, camTilt));   // stays between just above the ground and straight down
-  const d = LAB.get('view.dist') * camZoom, p = p0 + camTilt;
+  const d = LAB.get('view.dist') * camZoom * (run && run.camScale ? run.camScale() : 1), p = p0 + camTilt;
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (follow) {   // the camera's look point follows on a spring (Springs › Camera)
     lookV.set(follow.position.x, follow.position.y * 0.5 + 0.8, follow.position.z);

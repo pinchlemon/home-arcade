@@ -8,6 +8,7 @@
     { "id": "flop", "file": "flop.js" },
     { "id": "paper", "file": "paper.js" },
     { "id": "reef", "file": "reef.js" },
+    { "id": "tank", "file": "tank.js" },
     { "id": "centipede", "file": "centipede.js" }
   ]
 }
