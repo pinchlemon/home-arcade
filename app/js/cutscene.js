@@ -1,12 +1,13 @@
 // Launch cutscene: a pre-rendered clip (Blender, Cycles) of the five glass solids tumbling in a blue void, like the PS2's start-up.
+// It rises out of black (glints first, then the solids, then the mist) while everything eases up to speed.
 // The other four fly off, the mist and sparks fade, and the spinning dodecahedron shrinks into the O of HEDRON (Syne 600), lands
 // face-on and turns into the app icon's dodecahedron; then the clip fades to black and the app fades in.
-// It is an animated WebP (app/media/splash.webp, 640x480, 30 fps, 6.5 s), not a video: iOS won't autoplay video in Low Power Mode.
+// It is an animated WebP (app/media/splash.webp, 640x480, 30 fps, 7.7 s), not a video: iOS won't autoplay video in Low Power Mode.
 // The Blender file, its frames and the scripts that add the lettering live on the owner's computer (Documents/Blender/Hedron Splash).
 // Plays once per app session like launch.js (the older pixel launch); Settings › Display › Motion picks which (CUTSCENE or PIXELS).
 // Tap, any key or a controller button skips it.
 const SRC = 'media/splash.webp';
-const LEN = 6.5, HOLD = 0, FADE = 0.45, WAIT = 2.5; // seconds: clip (it ends on black), hold, fade to the app, longest wait for the file
+const LEN = 7.7, HOLD = 0, FADE = 0.45, WAIT = 2.5; // seconds: clip (it ends on black), hold, fade to the app, longest wait for the file
 const SEEN = 'ha.launched';
 
 let playing = false;

@@ -9,7 +9,7 @@ import sys, time
 from playwright.sync_api import sync_playwright
 import kit
 
-CLIP = 6.5 + 0.45   # cutscene.js: LEN + FADE
+CLIP = 7.7 + 0.45   # cutscene.js: LEN + FADE
 
 
 def main():
@@ -25,7 +25,7 @@ def main():
         # plays to the end and hands over to the app; not again in the same session
         page = kit.open_page(browser, app)
         page.wait_for_selector('#cutscene img', timeout=5000); t0 = time.time()
-        for at in (1.0, 3.5, 5.6):
+        for at in (1.0, 4.5, 6.8):
             page.wait_for_timeout(int(max(0, at - (time.time() - t0)) * 1000))
             kit.shot(page, f'portrait-{at:.1f}s', 'launch')
         page.wait_for_selector('#cutscene', state='detached', timeout=int((CLIP + 3) * 1000))
