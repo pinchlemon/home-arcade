@@ -15,9 +15,12 @@
   let pen = 6, camX = 0, camY = 0;
 
   // ---- maths, as PICO-8 has them
+  // PICO-8 numbers are exact to 1/65536; the browser's aren't, so 72 can come out as 71.9999999 and a floor puts it a
+  // pixel off (the kayak flickered). Every floor first rounds to PICO-8's precision.
+  const fl = v => Math.floor(Math.round(v * 65536) / 65536);
   const G = window;
   G.M = (a, b) => a - b * Math.floor(a / b);
-  G.flr = Math.floor; G.ceil = Math.ceil; G.abs = Math.abs; G.sqrt = Math.sqrt;
+  G.flr = fl; G.ceil = Math.ceil; G.abs = Math.abs; G.sqrt = Math.sqrt;
   G.cos = t => Math.cos(t * 2 * Math.PI);
   G.sin = t => -Math.sin(t * 2 * Math.PI);
   G.atan2 = (dx, dy) => G.M(Math.atan2(-dy, dx) / (2 * Math.PI), 1);
@@ -31,18 +34,18 @@
 
   // ---- drawing
   const put = (x, y, c) => {
-    x = Math.floor(x) - camX; y = Math.floor(y) - camY;
+    x = fl(x) - camX; y = fl(y) - camY;
     if (x < 0 || y < 0 || x >= W || y >= W) return;
     scr[y * W + x] = dpal[c & 15];
   };
   G.cls = (c = 0) => { scr.fill(c & 15); };
   G.color = c => { pen = c & 15; };
-  G.camera = (x = 0, y = 0) => { camX = Math.floor(x); camY = Math.floor(y); };
+  G.camera = (x = 0, y = 0) => { camX = fl(x); camY = fl(y); };
   G.pal = (a, b) => { if (a === undefined) { for (let i = 0; i < 16; i++) dpal[i] = i; } else dpal[a & 15] = b & 15; };
   G.pset = (x, y, c) => { if (c !== undefined) pen = c & 15; put(x, y, pen); };
   G.line = (x0, y0, x1, y1, c) => {
     if (c !== undefined) pen = c & 15;
-    x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.floor(x1); y1 = Math.floor(y1);
+    x0 = fl(x0); y0 = fl(y0); x1 = fl(x1); y1 = fl(y1);
     const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
     let e = dx + dy, n = 0;
     for (;;) {
@@ -55,20 +58,20 @@
   };
   G.rectfill = (x0, y0, x1, y1, c) => {
     if (c !== undefined) pen = c & 15;
-    x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.floor(x1); y1 = Math.floor(y1);
+    x0 = fl(x0); y0 = fl(y0); x1 = fl(x1); y1 = fl(y1);
     if (x0 > x1) [x0, x1] = [x1, x0]; if (y0 > y1) [y0, y1] = [y1, y0];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(x, y, pen);
   };
   G.rect = (x0, y0, x1, y1, c) => {
     if (c !== undefined) pen = c & 15;
-    x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.floor(x1); y1 = Math.floor(y1);
+    x0 = fl(x0); y0 = fl(y0); x1 = fl(x1); y1 = fl(y1);
     if (x0 > x1) [x0, x1] = [x1, x0]; if (y0 > y1) [y0, y1] = [y1, y0];
     for (let x = x0; x <= x1; x++) { put(x, y0, pen); put(x, y1, pen); }
     for (let y = y0; y <= y1; y++) { put(x0, y, pen); put(x1, y, pen); }
   };
   function circle(cx, cy, r, c, fill) {
     if (c !== undefined) pen = c & 15;
-    cx = Math.floor(cx); cy = Math.floor(cy); r = Math.floor(r);
+    cx = fl(cx); cy = fl(cy); r = fl(r);
     if (r < 0) return;
     let x = r, y = 0, d = 1 - r;
     while (x >= y) {
@@ -85,10 +88,10 @@
   }
   G.circ = (x, y, r, c) => circle(x, y, r, c, false);
   G.circfill = (x, y, r, c) => circle(x, y, r, c, true);
-  G.sset = (x, y, c) => { x = Math.floor(x); y = Math.floor(y); if (x >= 0 && y >= 0 && x < W && y < W) sheet[y * W + x] = c & 15; };
+  G.sset = (x, y, c) => { x = fl(x); y = fl(y); if (x >= 0 && y >= 0 && x < W && y < W) sheet[y * W + x] = c & 15; };
   // sprite sheet to screen, unscaled; colour 0 is see-through
   G.sspr = (sx, sy, sw, sh, dx, dy) => {
-    dx = Math.floor(dx); dy = Math.floor(dy);
+    dx = fl(dx); dy = fl(dy);
     for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
       const c = sheet[(sy + y) * W + sx + x];
       if (c) put(dx + x, dy + y, c);
@@ -114,12 +117,12 @@
     s = String(s);
     let k = 1;
     if (s.startsWith('\x06w\x06t')) { k = 2; s = s.slice(4); }
-    let cx = Math.floor(x), cy = Math.floor(y);
+    let cx = fl(x), cy = fl(y);
     for (const ch of s.toLowerCase()) {
-      if (ch === '\n') { cx = Math.floor(x); cy += 6 * k; continue; }
+      if (ch === '\n') { cx = fl(x); cy += 6 * k; continue; }
       const g = F[ch];
       if (g) for (let i = 0; i < 15; i++) if (g[i] === '1') {
-        const gx = cx + (i % 3) * k, gy = cy + Math.floor(i / 3) * k;
+        const gx = cx + (i % 3) * k, gy = cy + fl(i / 3) * k;
         for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) put(gx + a, gy + b, pen);
       }
       cx += 4 * k;
