@@ -1471,5 +1471,7 @@ resize(); goTitle(); updateLegend();
 (document.fonts&&document.fonts.ready||Promise.resolve()).then(()=>{});
 requestAnimationFrame(frame);
 </script>
+<!-- PS5 controller on computers with WebHID (Chrome, Edge): rumble, light bar and triggers driven directly (engine/dualsense.js) -->
+<script>addEventListener('load',function(){setTimeout(function(){if(!('hid' in navigator))return;var s=document.createElement('script');s.src='../engine/dualsense.js';document.head.appendChild(s);},1600);});</script>
 </body>
 </html>

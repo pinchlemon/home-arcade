@@ -40,9 +40,10 @@ export default {
     let title, sub, a, b, c = '', rows;
     if (g === 'controller') {
       title = pad ? input.padName() : 'No controller'; sub = pad ? 'Connected' : 'Press any button';
-      a = plateBtn('controller', 'Test', A(() => openTester(app)));
-      c = plateBtn('controller', 'Phone pad', A(() => openPhonePad(app)));   // this phone as the controller of a game on a computer
-      b = plateBtn('controller', 'Rumble', A(() => { if (!input.rumble(300, 1, true)) app.toast(pad ? 'Vibration is not supported here' : 'No controller connected'); }));
+      // Rumble: on a computer with WebHID (Chrome, Edge) it opens the PS5 controller panel (engine/dualsense.js: connect, test,
+      // strength, light bar, triggers), which then drives the rumble of the app and every game; elsewhere it buzzes the controller.
+      a = plateBtn('controller', 'Rumble', A(() => { if (window.__ps5 && window.__ps5.show) { window.__ps5.show(true); return; } if (!input.rumble(300, 1, true)) app.toast(pad ? 'Vibration is not supported here' : 'No controller connected'); }));
+      b = plateBtn('controller', 'Phone pad', A(() => openPhonePad(app)));   // this phone as the controller of a game on a computer
       rows = cyc('labels', 'Button labels', 'Match your controller', ['XBOX', 'PS', 'SWITCH']) + tog('rumble', 'Vibration', 'Rumble on hits') + num('deadzone', 'Stick deadzone', 'Ignore small stick drift', 0, 9) + tog('swapAB', 'Swap A and B', 'Use B to jump and confirm');
     } else if (g === 'sync') {
       ({ title, sub, a, b, rows } = syncGroup(app, plateBtn, A, rowCount()));

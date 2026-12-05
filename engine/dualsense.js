@@ -1,6 +1,7 @@
 // PS5 PAD: a PS5 DualSense controller driven straight over WebHID (Chrome and Edge on a computer), for rumble the
 // browser's own Gamepad API doesn't give it, plus its light bar and adaptive triggers.
-// - A PS5 PAD chip (computers with WebHID only) opens a small panel: CONNECT picks the controller once (Chrome
+// - Loaded by Hedron and every game (computers with WebHID only). A PS5 PAD chip opens a small panel (in Hedron,
+//   Settings › Controller › Rumble opens it instead: window.PS5_NO_CHIP): CONNECT picks the controller once (Chrome
 //   remembers it, so later visits connect by themselves), TEST buzzes it, and settings for rumble strength, the
 //   light bar and the triggers (kept in localStorage 'ha.ps5').
 // - Rumble: navigator.getGamepads is wrapped so a Sony pad's vibrationActuator sends the game's ordinary
@@ -166,9 +167,10 @@
       '.ps-t{color:#e8b64a;margin-bottom:10px}.ps-st{min-height:3em;color:#7dff6a;margin-bottom:6px}.ps-row{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap}' +
       '.ps-row button{font:inherit;color:#c9ceff;background:#14162c;border:1px solid rgba(120,128,220,.5);border-radius:6px;padding:5px 10px;cursor:pointer}.ps-row .ps-c{color:#7dff6a;padding:7px 18px}.ps-d{margin-top:8px;font-size:9px;color:#8a90c0;word-break:break-word}';
     document.head.appendChild(css);
-    chip = document.createElement('div'); chip.className = 'ps-chip'; chip.onclick = () => show(!panel); document.body.appendChild(chip); draw();
+    if (!window.PS5_NO_CHIP) { chip = document.createElement('div'); chip.className = 'ps-chip'; chip.onclick = () => show(!panel); document.body.appendChild(chip); }
+    draw();
     auto();
   }
-  window.__ps5 = { out, set, get dev() { return dev; }, get bt() { return bt; }, get usbLen() { return usbLen; }, get err() { return sendErr; }, rumble, common };   // for tests
+  window.__ps5 = { out, set, get dev() { return dev; }, get bt() { return bt; }, get usbLen() { return usbLen; }, get err() { return sendErr; }, rumble, common, show };   // show: Hedron's Settings › Controller › Rumble; the rest for tests
   if (document.body) boot(); else addEventListener('DOMContentLoaded', boot);
 })();

@@ -1,5 +1,5 @@
 // Shelf (dodecahedron): every project. The one you select here is the one the Lab tab opens.
-// Controller: D-pad picks, A plays, X opens its Lab.
+// Controller: D-pad picks, A plays, X opens its Lab (there's no Lab button: the Lab tab is right next door).
 import { A, esc, row, digits, pager, plateBtn, pageOf, rows } from '../ui.js';
 import { CODE_GAMES, launch } from '../games.js';
 import { toolsOf, hasLab } from '../projects.js';
@@ -26,7 +26,6 @@ export default {
       <span class="sub clamp2" style="white-space:normal">${esc(sel.kind)}<span class="dsep">${esc(line(sel))}</span></span>
       <div class="actions">
         ${plateBtn('play', 'Play', A(() => launch(sel)))}
-        ${plateBtn('flask', 'Lab', A(() => openLab(app)))}
       </div>`;
     const rowHtml = pg.slice.map((g, j) => {
       const i = pg.p * rows() + j, on = i === app.ui.sel;
