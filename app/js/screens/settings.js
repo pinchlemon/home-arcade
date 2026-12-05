@@ -9,7 +9,7 @@ import { hardUpdate, buildDate } from '../update.js';
 import { openPhonePad } from './phonePad.js';
 import { BUILD as CODE_BUILD } from '../build.js';
 
-const YELLOW = '#ff5a1f';   // Settings' colour (tetrahedron, orange); the name is kept from when it was yellow
+const YELLOW = '#ffd23f';   // Settings' colour (octahedron, yellow)
 export const BUILD = '0.1';
 export const SPRITE_BGS = ['CHECKER', 'BLACK', 'GRAY', 'LIGHT', 'SKY', 'GRASS'];
 const GROUPS = [['controller', 'Controller', 'controller'], ['sync', 'Sync', 'changes'], ['github', 'GitHub', 'github'], ['audio', 'Audio', 'sounds'], ['display', 'Display', 'display']];
