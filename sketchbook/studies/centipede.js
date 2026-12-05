@@ -9,7 +9,7 @@ SKETCH.study({
   actName: 'Wander',
   hopName: 'Targets',
   idea: 'One wave of steps along many legs. The walking engine every creature here can share.',
-  hint: '<b>Move</b> stick / WASD · <b>Sprint</b> RT / G · <b>Wander</b> A / Space · <b>Targets</b> B / K · <b>Chart</b> X · <b>Look</b> L1/R1 · <b>Panel</b> Start',
+  hint: '<b>Move</b> stick / WASD · <b>Sprint</b> RT / G · <b>Wander</b> A / Space · <b>Targets</b> B / K · <b>Chart</b> X · <b>Camera</b> right stick · <b>Zoom</b> R3 / pinch · <b>Look</b> L1/R1 · <b>Panel</b> Start',
   looks: [
     { name: 'House centipede', how: '14 pairs of long legs, the wave running tail to head, left and right alternating. Antennae sweep and tap ahead; the snare legs are held up behind.',
       recipe: { 'stage.sky': 0, 'stage.outline': 0.01, 'centipede.skin': 0, 'view.dist': 4.5, 'view.pitch': 32, 'view.fov': 45 } },

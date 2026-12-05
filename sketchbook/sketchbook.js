@@ -121,7 +121,7 @@ function grab() {   // straight after drawing, while the picture is still there
 // ---------------------------------------------------------------- input: controller, touch, keys
 // keys that count as holding a controller button, for studies that read held buttons (kit.held)
 const KEYHOLD = { a: ['Space'], b: ['KeyK'], x: ['KeyX'], lt: ['KeyF'], rt: ['KeyG'], l3: ['KeyN'] };
-const PAD = { l3: 10, a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
+const PAD = { l3: 10, r3: 11, a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
 let padVal = [], padPrev = [], padNow = [], padAxes = [0, 0, 0, 0], usedPad = (() => { try { return sessionStorage.getItem('ha.pad') === '1'; } catch (e) { return false; } })();   // the app says when a controller is in use (iOS hides it until a press)
 const keys = new Set();
 const stick = { x: 0, z: 0, id: null, ox: 0, oy: 0 };
@@ -182,9 +182,26 @@ canvas.addEventListener('pointermove', (e) => {
 });
 const stickUp = (e) => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.z = 0; $('.stick').classList.remove('on'); $('.stick b').style.transform = ''; };
 canvas.addEventListener('pointerup', stickUp); canvas.addEventListener('pointercancel', stickUp);
+// camera by touch: drag on the right half to turn and tilt it; two fingers anywhere pinch to zoom
+const touchesNow = new Map(); let camDrag = null, pinch = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  touchesNow.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touchesNow.size === 2) { const [a, b] = [...touchesNow.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); camDrag = null; return; }
+  if (!direct() && e.clientX > innerWidth * 0.55 && camDrag === null) { camDrag = e.pointerId; canvas.setPointerCapture(e.pointerId); hideHint(); }
+});
+canvas.addEventListener('pointermove', (e) => {
+  const was = touchesNow.get(e.pointerId); if (!was) return;
+  const dx = e.clientX - was.x, dy = e.clientY - was.y; was.x = e.clientX; was.y = e.clientY;
+  if (touchesNow.size === 2 && pinch > 0) { const [a, b] = [...touchesNow.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (d > 10) { camZoom = Math.min(4, Math.max(0.4, camZoom * pinch / d)); pinch = d; } return; }
+  if (e.pointerId === camDrag) { camYaw -= dx * 0.008; camTilt += dy * 0.005; }
+});
+const touchUp = (e) => { touchesNow.delete(e.pointerId); if (e.pointerId === camDrag) camDrag = null; if (touchesNow.size < 2) pinch = 0; };
+canvas.addEventListener('pointerup', touchUp); canvas.addEventListener('pointercancel', touchUp);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); camZoom = Math.min(4, Math.max(0.4, camZoom * Math.exp(e.deltaY * 0.0015))); }, { passive: false });
 
 // ---------------------------------------------------------------- the frame
-let camS = null, last = performance.now(), follow = null, camYaw = 0, shakeAmt = 0;
+let camS = null, last = performance.now(), follow = null, camYaw = 0, shakeAmt = 0, camTilt = 0, camZoom = 1;
+const ZOOMS = [1, 1.8, 3, 0.6];
 const target = new T.Vector3(), lookV = new T.Vector3();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -199,10 +216,17 @@ function frame(now) {
   }
   if (pressed('select')) snapshot();
   // camera: turned by the right stick (or J/L), follows the character
+  // camera: right stick turns it all the way round and tilts it; R3 steps the zoom (wheel, -/= keys, pinch too)
   camYaw -= (padAxes[2] + (keys.has('KeyJ') ? -1 : 0) + (keys.has('KeyL') ? 1 : 0)) * dt * 2.2;
+  camTilt += padAxes[3] * dt * 1.4;
+  if (pressed('r3')) { const i = ZOOMS.findIndex(z => Math.abs(z - camZoom) < 0.05); camZoom = ZOOMS[(i + 1) % ZOOMS.length]; }
+  if (keys.has('Minus')) camZoom *= Math.exp(dt * 1.2); if (keys.has('Equal')) camZoom *= Math.exp(-dt * 1.2);
+  camZoom = Math.min(4, Math.max(0.4, camZoom));
   run && run.frame(dt, moveInput(), camYaw);
   LAB.frame(dt);
-  const d = LAB.get('view.dist'), p = LAB.get('view.pitch') * Math.PI / 180, fov = LAB.get('view.fov');
+  const p0 = LAB.get('view.pitch') * Math.PI / 180, fov = LAB.get('view.fov');
+  camTilt = Math.min(1.5 - p0, Math.max(0.05 - p0, camTilt));   // stays between just above the ground and straight down
+  const d = LAB.get('view.dist') * camZoom, p = p0 + camTilt;
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (follow) {   // the camera's look point follows on a spring (Springs › Camera)
     lookV.set(follow.position.x, follow.position.y * 0.5 + 0.8, follow.position.z);
@@ -267,7 +291,7 @@ function drawHud() {
 }
 let hintGone = false;
 function hideHint() { if (hintGone) return; hintGone = true; $('.hint').style.opacity = 0; }
-$('.hint').innerHTML = `<b>Walk</b> stick, left half or WASD · <b class="act">Act</b> A or Space · <b class="hop">Hop</b> B or K<br><b>Look</b> L1/R1 or Q/E · <b>Dice</b> Y or R · <b>Snap</b> Select or P · <b>Panel</b> Start or Tab`;
+$('.hint').innerHTML = `<b>Walk</b> stick, left half or WASD · <b class="act">Act</b> A or Space · <b class="hop">Hop</b> B or K<br><b>Camera</b> right stick, right half, J/L · <b>Zoom</b> R3, pinch, wheel, -/= · <b>Look</b> L1/R1 or Q/E · <b>Dice</b> Y or R · <b>Snap</b> Select or P · <b>Panel</b> Start or Tab`;
 setTimeout(hideHint, 9000);
 
 // ---------------------------------------------------------------- the panel: Study, Looks, Knobs, Cards, Journal
