@@ -26,3 +26,7 @@ node_modules/
 test-results/
 playwright-report/
 *.log
+
+# Test pictures and diffs (tests/README.md)
+tests/out/
+tests/__pycache__/
