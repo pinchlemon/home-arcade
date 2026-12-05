@@ -5,7 +5,7 @@
 import { svgText } from '../pixel.js';
 import { A, esc, plateBtn, iconBtn } from '../ui.js';
 
-const YELLOW = '#ffd23f', KEY = 'ha.padlink.phone';
+const YELLOW = '#ff5a1f', KEY = 'ha.padlink.phone';
 const LIGHTS = [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [4, 'LB'], [5, 'RB'], [6, 'LT'], [7, 'RT'], [12, 'UP'], [13, 'DOWN'], [14, 'LEFT'], [15, 'RIGHT'], [8, 'VIEW'], [9, 'MENU']];
 
 function load(src) {
