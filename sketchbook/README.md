@@ -41,6 +41,8 @@ The idea: a look comes out of how a thing plays and out of making lots of small 
 - **Centipede** (`centipede.js`): the Walker on a centipede. Stick walks (turned with the camera), RT sprints, A wander on/off (on, it wanders when left alone), B targets, X stepping chart. Looks: House centipede, Scolopendra (wave head to tail), Millipede (pairs in step), Wire (the mechanics on show).
 - **Reef** (`reef.js`): a made-up sea creature on a studio backdrop. Touch it to brush it and send a ripple through it, drag beside it to spin it; **New** grows another of its kind, **Mutate** rolls a new species (the knobs it turns are kept as tweaks, through `SKETCH.tweak`). Controller: stick moves the hand, A pulse, B new, X mutate; keys WASD, Space, N, M. Looks: Velvet worm, Coral bloom, Lagoon blobs, Urchin worm, Anemone, Ink anemone.
 
+The camera, in every study: the right stick turns it all the way round and tilts it (also J/L keys, or a drag on the right half of the screen when the study doesn't take touches itself); R3 steps the zoom (1, 1.8, 3, 0.6 times View › Distance), and pinch, the mouse wheel and -/= zoom smoothly. Tilt and zoom aren't saved.
+
 A study can name its two buttons with `actName` and `hopName` (shown on the touch buttons and in the hint). It can also: take the canvas's touches and mouse itself (`pointer: true` and a `pointer(type, x, y, e)` method), read held buttons (`kit.held('a')`, `kit.pressed('x')`, `kit.padValue('rt')`), handle keys (`key(code)` returning true), show its own `hint`, `kit.say(text)`, relabel a touch button (`kit.label('act', text)`, or `actLabel()`); `act(src)` and `hop(src)` say where the press came from ('pad', 'touch' or 'key').
 
 ## A study
