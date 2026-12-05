@@ -123,20 +123,31 @@ LAB.shelf('madden', 'Passing', (game) => {
     const [x, z] = aimAt(p.to, get('dartKind', 0.5));
     p.dart = { x, z, r: get('dartStart', 5), sx: x, sz: z, ph: Math.random() * 10 };
   }
+  // which stick steers the ring: RIGHT (so you can keep running; the camera leaves the right stick alone meanwhile), or LEFT
+  const fwd = new T.Vector3();
+  function dartStick() {
+    if (!get('dartRight', 1)) return game.stick;
+    const gp = game.pad; if (!gp) return { x: 0, z: 0 };
+    const dz = (a) => (Math.abs(a) < 0.15 ? 0 : (a - Math.sign(a) * 0.15) / 0.85), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
+    game.camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize();
+    return { x: fwd.x * -ry - fwd.z * rx, z: fwd.z * -ry + fwd.x * rx };   // up is away from the camera, right is to its right
+  }
   function dartStep(p, dt) {
-    const D = p.dart, R = p.to, st = game.stick, steer = get('dartSteer', 9);
+    const D = p.dart, R = p.to, steer = get('dartSteer', 9), st = dartStick();
     D.x += (R.vel.x * get('follow', 0.8) + st.x * steer) * dt; D.z += (R.vel.z * get('follow', 0.8) + st.z * steer) * dt;   // it moves with the receiver, and you steer it
-    const r0 = get('dartStart', 5), r1 = get('dartMin', 0.4), T1 = Math.max(0.2, get('dartTime', 1)), t = p.t;
+    // running while you aim makes it harder: shakier, and it never gets quite as tight
+    const Y = game.you, run = Y ? Math.min(1, Math.hypot(Y.vel.x, Y.vel.z) / runSpeed()) : 0, hard = get('dartRun', 0.8) * run;
+    const r0 = get('dartStart', 5), r1 = get('dartMin', 0.4) + hard * 0.6, T1 = Math.max(0.2, get('dartTime', 1)), t = p.t;
     const u = Math.min(1, t / T1), shrink = r0 + (r1 - r0) * (1 - Math.pow(1 - u, 2));
     const over = get('dartReopen', 1) ? Math.max(0, t - T1 - get('dartHold', 0.35)) : 0;
     D.r = Math.min(r0, shrink + over * (r0 - r1) / T1 * 0.8);
     // the wobble: a slow sway and a quicker tremble, scaled to the ring, steadier as it tightens
-    const w = get('dartWobble', 1) * (0.25 * D.r + 0.25), ph = D.ph;
+    const w = get('dartWobble', 1) * (1 + hard) * (0.25 * D.r + 0.25), ph = D.ph;
     D.sx = D.x + (Math.sin(t * 2.3 + ph) * 0.7 + Math.sin(t * 7.1 + ph * 3) * 0.3) * w;
     D.sz = D.z + (Math.cos(t * 1.7 + ph * 2) * 0.7 + Math.sin(t * 6.3 + ph) * 0.3) * w;
   }
   function clear() {
-    press = null; stale = null; winding = null; meter.style.display = 'none'; if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; }
+    press = null; stale = null; winding = null; game.labStickBusy = false; meter.style.display = 'none'; if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; }
     for (const e of icons.values()) e.style.display = 'none';
     for (const W of game.ALL) W.labMadden = false;
     LAB.skip('madden', null);
@@ -164,6 +175,7 @@ LAB.shelf('madden', 'Passing', (game) => {
         if (to && (to === 'shot' || !(to.downT > 0))) { press = { b, t: 0, to }; if (to !== 'shot' && get('dart', 0)) dartStart(press); }
       }
     }
+    game.labStickBusy = !!(press && press.dart && get('dartRight', 1));
     if (press) {
       press.t += rdt;
       if (press.dart) dartStep(press, rdt);
@@ -262,6 +274,8 @@ LAB.shelf('madden', 'Passing', (game) => {
     { id: 'dartTime', label: 'Dart collapse', help: 'How long it takes to close', min: 0.3, max: 3, step: 0.05, value: 1, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'dartWobble', label: 'Dart wobble', help: 'How much it sways and trembles (less as it tightens)', min: 0, max: 3, step: 0.1, value: 1, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'dartSteer', label: 'Dart steering', help: 'How fast the left stick moves the ring', min: 2, max: 20, step: 0.5, value: 9, dice: false, fmt: (x) => x + ' M/S' },
+    { id: 'dartRight', label: 'Dart stick', help: 'Which stick steers the ring: RIGHT, so you can keep running with the left (the camera doesn\'t turn while you aim), or LEFT', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => (x ? 'RIGHT' : 'LEFT') },
+    { id: 'dartRun', label: 'Dart on the run', help: 'How much harder running makes it: shakier, and it won\'t close as tight (at full speed)', min: 0, max: 3, step: 0.1, value: 0.8, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'dartReopen', label: 'Dart reopens', help: 'Hold too long and the ring opens back up', kind: 'onoff', value: 1, dice: false },
     { id: 'dartHold', label: 'Dart sweet spot', help: 'How long it stays tight before it opens again', min: 0, max: 2, step: 0.05, value: 0.35, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'dartKind', label: 'Dart pass', help: 'How a dart pass flies: 0 a high lob, 1 a bullet', min: 0, max: 1, step: 0.05, value: 0.5, dice: false, fmt: (x) => (x <= 0.15 ? 'LOB' : x >= 0.85 ? 'BULLET' : 'TOUCH') },
