@@ -845,14 +845,16 @@ const FEEL = {   // sfx: [strong, weak, ms]
 };
 let feelOn = true;
 try { feelOn = JSON.parse(localStorage.getItem('ha.settings') || '{}').rumble !== false; } catch (e) {}
+// (like Void Wizard: the controller you're pressing, its live object, 40 ms at least)
 function feel(strong, weak, ms) {
   if (!feelOn) return;
-  for (const p of navigator.getGamepads ? navigator.getGamepads() : []) {
-    if (p && p.connected && p.vibrationActuator) {
-      try { p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {}); } catch (e) {}
-      break;
-    }
-  }
+  const gp = picoPad(); if (!gp) return;
+  const dur = Math.max(40, ms);
+  try {
+    const a = gp.vibrationActuator;
+    if (a && a.playEffect) { const pr = a.playEffect(a.type || 'dual-rumble', { startDelay: 0, duration: dur, strongMagnitude: strong, weakMagnitude: weak }); if (pr && pr.catch) pr.catch(() => {}); }
+    else if (gp.hapticActuators && gp.hapticActuators[0] && gp.hapticActuators[0].pulse) gp.hapticActuators[0].pulse(Math.max(strong, weak), dur);
+  } catch (e) {}
 }
 const playSfx = window.sfx;
 window.sfx = (n, ...a) => { const f = FEEL[n]; if (f && state !== 'title') feel(...f); playSfx(n, ...a); };

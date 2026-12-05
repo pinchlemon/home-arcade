@@ -142,11 +142,15 @@
   addEventListener('blur', () => keys.clear());
   G.picoTouch = (i, on) => { touch[i] = on ? 1 : 0; if (on) unlock(); };
   G.picoMenu = () => { unlock(); togglePause(); };
-  let padSeen = false, lastStart = false;
+  // the controller in use: the one whose buttons were pressed last (Windows can list a virtual one first)
+  let padSeen = false, lastStart = false, padIdx = -1;
   function pollPad() {
     padBits = 0; padStart = false;
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const p of pads) {
+    const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])];
+    const pressed = p => p && p.connected && (p.buttons.some(x => x && x.pressed) || p.axes.some(a => Math.abs(a) > 0.4));
+    const hit = pads.findIndex(pressed); if (hit >= 0) padIdx = hit;
+    const order = padIdx >= 0 && pads[padIdx] ? [pads[padIdx]] : pads;
+    for (const p of order) {
       if (!p || !p.connected) continue;
       const b = i => p.buttons[i] && p.buttons[i].pressed;
       const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
@@ -165,6 +169,8 @@
     lastStart = padStart;
   }
   const allBits = () => { let v = padBits; keys.forEach(i => { v |= 1 << i; }); touch.forEach((t, i) => { if (t) v |= 1 << i; }); return v; };
+  // the live controller object in use, for rumble
+  G.picoPad = () => { const pads = navigator.getGamepads ? navigator.getGamepads() : []; return (padIdx >= 0 && pads[padIdx]) || [...pads].find(p => p && p.connected) || null; };
   G.btn = i => { const v = allBits(); return i === undefined ? v : !!(v >> i & 1); };
 
   // ---- cartdata: 64 numbers kept on this device
