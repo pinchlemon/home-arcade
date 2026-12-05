@@ -147,7 +147,7 @@ LAB.shelf('madden', 'Passing', (game) => {
     D.sz = D.z + (Math.cos(t * 1.7 + ph * 2) * 0.7 + Math.sin(t * 6.3 + ph) * 0.3) * w;
   }
   function clear() {
-    press = null; stale = null; winding = null; game.labStickBusy = false; meter.style.display = 'none'; if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; }
+    press = null; stale = null; winding = null; pcAim = null; game.labStickBusy = false; meter.style.display = 'none'; if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; }
     for (const e of icons.values()) e.style.display = 'none';
     for (const W of game.ALL) W.labMadden = false;
     LAB.skip('madden', null);
@@ -176,6 +176,8 @@ LAB.shelf('madden', 'Passing', (game) => {
       }
     }
     game.labStickBusy = !!(press && press.dart && get('dartRight', 1));
+    pcAim = press;
+    if (!pcHooked) { pcHooked = true; window.FEATURES.on('camera', passCam, 'lab'); }
     if (press) {
       press.t += rdt;
       if (press.dart) dartStep(press, rdt);
@@ -192,6 +194,26 @@ LAB.shelf('madden', 'Passing', (game) => {
       if (winding.Y !== Y) winding = null;
       else if (winding.t >= winding.len) { const w = winding; winding = null; release(Y, w.p); }
     }
+  }
+  // ---- Pass camera: while you aim a pass, the camera swings behind you to look at the receiver (or the dart ring),
+  // and eases back after. Hooked on the first frame, so it comes after every other camera change (Camera shelf, lean).
+  const pcPos = new T.Vector3(), pcLook = new T.Vector3(), pcOff = new T.Vector3();
+  let pcW = 0, pcLast = 0, pcHooked = false, pcAim = null, pcY = null;
+  function passCam(cam, look) {
+    const now = performance.now() / 1000, dt = Math.min(0.1, now - (pcLast || now)); pcLast = now;
+    const mode = get('passCam', 1), p = pcAim;
+    const want = p && game.you && p.to !== 'shot' && (mode === 2 || (mode === 1 && p.dart)) ? 1 : 0;
+    if (want) pcY = game.you; const Y = pcY;   // easing back, it stays on the thrower
+    pcW += (want - pcW) * (1 - Math.exp(-get('passCamSpeed', 5) * dt));
+    if (pcW < 0.002 || !Y) return;
+    if (want) { const [ax, az] = p.dart ? [p.dart.sx, p.dart.sz] : aimAt(p.to, kindOf(p.t)); pcOff.set(ax, 0, az); pcLook.copy(pcOff); }   // where you're throwing
+    else pcOff.copy(pcLook);
+    const ax = pcOff.x, az = pcOff.z, dx = ax - Y.pos.x, dz = az - Y.pos.z, dist = Math.hypot(dx, dz) || 1, ux = dx / dist, uz = dz / dist;
+    const off = cam.position.clone().sub(look), back = Math.hypot(off.x, off.z) + dist * 0.25, h = Math.max(2, off.y);
+    pcPos.set(Y.pos.x - ux * back, h, Y.pos.z - uz * back);
+    const L = new T.Vector3(Y.pos.x + dx * 0.5, 1, Y.pos.z + dz * 0.5), w = pcW * pcW * (3 - 2 * pcW);
+    cam.position.lerp(pcPos, w); L.lerp(look, 1 - w); cam.lookAt(L);
+    const n = Math.max(0.3, Math.min(cam.near, cam.position.distanceTo(L) * 0.4)); if (n < cam.near - 0.05) { cam.near = n; cam.updateProjectionMatrix(); }
   }
   // icons and the meter sit over the heads, placed after the camera has moved
   const at = new T.Vector3();
@@ -276,6 +298,8 @@ LAB.shelf('madden', 'Passing', (game) => {
     { id: 'dartSteer', label: 'Dart steering', help: 'How fast the left stick moves the ring', min: 2, max: 20, step: 0.5, value: 9, dice: false, fmt: (x) => x + ' M/S' },
     { id: 'dartRight', label: 'Dart stick', help: 'Which stick steers the ring: RIGHT, so you can keep running with the left (the camera doesn\'t turn while you aim), or LEFT', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => (x ? 'RIGHT' : 'LEFT') },
     { id: 'dartRun', label: 'Dart on the run', help: 'How much harder running makes it: shakier, and it won\'t close as tight (at full speed)', min: 0, max: 3, step: 0.1, value: 0.8, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'passCam', label: 'Pass camera', help: 'While you aim a pass, the camera swings behind you to look at who you\'re throwing to (and the ring), then eases back. DART: only with Dart aim. ALL: every pass', min: 0, max: 2, step: 1, value: 1, dice: false, fmt: (x) => ['OFF', 'DART', 'ALL'][x] },
+    { id: 'passCamSpeed', label: 'Pass camera speed', help: 'How quickly it swings round and back', min: 1, max: 15, step: 0.5, value: 5, dice: false },
     { id: 'dartReopen', label: 'Dart reopens', help: 'Hold too long and the ring opens back up', kind: 'onoff', value: 1, dice: false },
     { id: 'dartHold', label: 'Dart sweet spot', help: 'How long it stays tight before it opens again', min: 0, max: 2, step: 0.05, value: 0.35, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'dartKind', label: 'Dart pass', help: 'How a dart pass flies: 0 a high lob, 1 a bullet', min: 0, max: 1, step: 0.05, value: 0.5, dice: false, fmt: (x) => (x <= 0.15 ? 'LOB' : x >= 0.85 ? 'BULLET' : 'TOUCH') },
