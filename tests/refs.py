@@ -91,10 +91,31 @@ def main():
         page.once('dialog', lambda d: d.accept('Moodboards'))
         page.click('button[aria-label="New folder"]'); page.wait_for_timeout(400)
         check(page.locator('.group .row-empty').count() == 1, 'the new folder opens, empty')
+        check(page.locator('button.plate.btn').filter(has_text=re.compile('^Lab$', re.I)).count() == 0, 'no Lab button')
+        # a throwaway link in it, then delete one ref (asks first: say no, then yes)
+        page.click('button[aria-label="Add to Moodboards"]'); page.wait_for_timeout(300)
+        fill(page, '#rf-url', 'example.com/one')
+        page.get_by_role('button', name='Add link').click(); page.wait_for_timeout(400)
+        page.click('button[aria-label="Add to Moodboards"]'); page.wait_for_timeout(300)
+        fill(page, '#rf-url', 'example.com/two')
+        page.get_by_role('button', name='Add link').click(); page.wait_for_timeout(400)
+        asked = []
+        page.once('dialog', lambda d: (asked.append(d.message), d.dismiss()))
+        page.locator('button.plate.btn').filter(has_text=re.compile('^Delete$', re.I)).click(); page.wait_for_timeout(300)
+        check(page.locator('.group .row').count() == 2 and asked, f'saying no keeps it (asked: {asked})')
+        page.once('dialog', lambda d: d.accept())
+        page.locator('button.plate.btn').filter(has_text=re.compile('^Delete$', re.I)).click(); page.wait_for_timeout(400)
+        check(page.locator('.group .row').count() == 1, 'saying yes deletes the ref')
+        # delete the whole folder with its last ref
         page.click('button[aria-label="Folders"]'); page.wait_for_timeout(300)
+        check(row(page, 'Moodboards').get_attribute('aria-pressed') == 'true', 'the folder is selected')
+        page.once('dialog', lambda d: (asked.append(d.message), d.accept()))
+        page.locator('button.plate.btn').filter(has_text=re.compile('^Delete$', re.I)).click(); page.wait_for_timeout(400)
+        check(row(page, 'Moodboards').count() == 0, 'the folder is gone')
+        check(any('1 ref' in m for m in asked), f'the question counts its refs ({asked})')
 
-        # the shared board: back to the Lab, open Shared refs
-        page.locator('button.plate.btn').filter(has_text=re.compile('^Lab$')).click(); page.wait_for_timeout(300)
+        # the shared board: tap the Lab tab to get back to its list, open Shared refs
+        page.locator('button.tab[aria-current="page"]').click(); page.wait_for_timeout(300)
         check('3 refs' in row(page, 'Refs').inner_text(), 'the Lab counts the refs')
         open_row(page, 'Shared refs'); open_row(page, 'General')
         page.click('button[aria-label="Add to General"]'); page.wait_for_timeout(300)
@@ -119,7 +140,7 @@ def main():
             for need in ['void-wizard/refs/refs.json', 'void-wizard/refs/README.md', 'refs/refs.json', 'refs/README.md']:
                 check(need in paths, need + ' pushed')
             doc = json.loads(next(e['content'] for e in gh.trees[0] if e['path'] == 'void-wizard/refs/refs.json'))
-            check([f['name'] for f in doc['folders']] == ['General', 'Moodboards'], 'folders in refs.json')
+            check([f['name'] for f in doc['folders']] == ['General'], 'folders in refs.json')
             check(any(i.get('note') == 'Night sky gradient' for i in doc['items']), 'edited note in refs.json')
             readme = next(e['content'] for e in gh.trees[0] if e['path'] == 'void-wizard/refs/README.md')
             print('\n' + readme)

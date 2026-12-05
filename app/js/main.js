@@ -48,7 +48,7 @@ export const app = {
   },
   setTab(i, quiet) {
     i = (i + SECTIONS.length) % SECTIONS.length;
-    if (i === this.ui.tab && !this.overlay) return;
+    if (i === this.ui.tab && !this.overlay) { const pg = (SECTIONS[i] || {}).page; if (pg && pg.retap && pg.retap(this)) { if (!quiet) snd.click(); } return; }   // tapping the open tab: back to its top (the Lab's list)
     leave(); this.ui.tab = i; this.ui.setRow = -1; this.saveUI();
     if (this.overlay) { const o = this.overlay; this.overlay = null; if (o.onClose) o.onClose(); } // a jump from a full-screen tool to a tab
     if (!quiet) snd.click(); this.render();

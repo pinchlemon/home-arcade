@@ -1,6 +1,7 @@
 // Refs: a project's references (pictures, GIFs, videos, PDFs, links) in folders, each with a note; and the shared board
 // every project uses. Opens inside the Lab tab (lab.js), like Art. refs.js keeps the list and pushes it with Sync.
-// Two levels: the folders, then a folder's refs. Controller: D-pad picks, A opens, X edits a ref, B goes back to the folders.
+// Two levels: the folders, then a folder's refs. Controller: D-pad picks, A opens, X edits a ref, Y deletes (after asking),
+// B goes back to the folders, then to the Lab's list.
 import { well, icon } from '../pixel.js';
 import { A, esc, row, pager, plateBtn, iconBtn, pageOf, emptyRow, rows, stepper } from '../ui.js';
 import * as games from '../games.js';
@@ -79,16 +80,16 @@ export function refsScreen(kind) {
           <div class="actions">
             ${plateBtn('folder', 'Open', A(() => open(f)))}
             ${plateBtn('rename', 'Rename', A(() => { const v = prompt('Folder name', f.name); if (v && v.trim()) { R.renameFolder(B.b, f.id, v.trim(), boardName(app, kind)); app.render(); } }))}
+            ${plateBtn('trash', 'Delete', A(() => delFolder(app, kind, s)))}
           </div>`;
         const rowHtml = pg.slice.map((x, j) => {
           const i = pg.p * per + j, on = i === s.fi, c = s.d.items.filter(it => it.folder === x.id).length;
           return row({ art: icon('folder', on ? 'var(--acc)' : '#e4e2dc'), artOff: icon('folder', '#e4e2dc'), name: x.name, meta: c ? plural(c, 'ref', 'refs') : 'Empty', tag: on ? 'Open' : '', selected: on, act: A(() => (on ? open(x) : pick(i))) });
         }).join('');
-        const del = F.length > 1 && !n.length ? iconBtn('trash', A(() => { if (!confirm('Delete the folder ' + f.name + '?')) return; R.deleteFolder(B.b, f.id, boardName(app, kind)); pick(s.fi - 1); }), { color: '#fff', label: 'Delete folder ' + f.name }) : '';
         const body = `<div class="group">
           <div class="plate bar">
             ${pager('Folders ' + pg.range, A(() => pick(Math.max(0, pg.p - 1) * per)), A(() => pick(Math.min(pg.pages - 1, pg.p + 1) * per)))}
-            <span style="display:flex;gap:2px">${del}${iconBtn('folderPlus', A(() => newFolder(app, kind)), { color: '#fff', label: 'New folder' })}</span>
+            <span style="display:flex;gap:2px">${iconBtn('folderPlus', A(() => newFolder(app, kind)), { color: '#fff', label: 'New folder' })}</span>
           </div>
           ${rowHtml}
         </div>`;
@@ -104,6 +105,7 @@ export function refsScreen(kind) {
         <div class="actions">
           ${plateBtn(it.kind === 'link' ? 'out' : 'select', it.kind === 'link' ? 'Visit' : 'View', A(() => openItem(app, s, it)))}
           ${plateBtn('edit', 'Edit', A(() => openEdit(app, kind, it)))}
+          ${plateBtn('trash', 'Delete', A(() => delItem(app, kind, s, it)))}
         </div>` : `<span class="cap acc ell">${esc(B.cap)}</span><span class="title clamp2">${esc(folder.name)}</span><span class="sub">Empty</span>
         <div class="actions">${plateBtn('plus', 'Add', A(() => openEdit(app, kind, null)))}</div>`;
       const rowHtml = pg.slice.map((x, j) => {
@@ -130,6 +132,7 @@ export function refsScreen(kind) {
         if (inp.pressed('down')) go(s.fi + 1);
         else if (inp.pressed('up')) go(s.fi - 1);
         else if (inp.pressed('a')) { s.u.folder = s.d.folders[s.fi].id; s.u.i = 0; save(app); }
+        else if (inp.pressed('y')) delFolder(app, kind, s);
         return;
       }
       const go = (i) => { s.u.i = Math.max(0, Math.min(s.items.length - 1, i)); save(app); };
@@ -137,10 +140,25 @@ export function refsScreen(kind) {
       else if (inp.pressed('up')) go(s.ii - 1);
       else if (inp.pressed('a')) { if (s.it) openItem(app, s, s.it); else openEdit(app, kind, null); }
       else if (inp.pressed('x')) openEdit(app, kind, s.it || null);
+      else if (inp.pressed('y') && s.it) delItem(app, kind, s, s.it);
     }
   };
 }
 const boardName = (app, kind) => (kind === 'shared' ? 'Shared refs' : 'Refs · ' + games.currentGame(app).name);
+// deleting asks first; a folder goes with every ref in it
+async function delItem(app, kind, s, it) {
+  if (!confirm('Delete ' + it.name + '?')) return;
+  await R.remove(s.B.b, it, boardName(app, kind));
+  s.u.i = Math.max(0, (s.u.i | 0) - 1); save(app);
+}
+async function delFolder(app, kind, s) {
+  const f = s.d.folders[s.fi], inside = s.d.items.filter(it => it.folder === f.id);
+  if (!confirm(inside.length ? `Delete ${f.name} and its ${plural(inside.length, 'ref', 'refs')}?` : `Delete ${f.name}?`)) return;
+  const bn = boardName(app, kind);
+  for (const it of inside) await R.remove(s.B.b, it, bn);
+  R.deleteFolder(s.B.b, f.id, bn);
+  s.u.f = Math.max(0, s.fi - 1); s.u.folder = null; save(app);
+}
 function newFolder(app, kind) {
   const v = prompt('New folder', ''); if (!v || !v.trim()) return;
   const B = board(app, kind), id = R.addFolder(B.b, v.trim(), boardName(app, kind)), d = R.view(B.b);
