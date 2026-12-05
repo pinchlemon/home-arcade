@@ -2,7 +2,7 @@
 // Crab Platformer's own editor (levels, objects, logic, art and its sprite editor), Void Wizard's Lab,
 // features and settings. A project with no tools yet shows an empty Lab slot.
 // Art and Sound open inside this tab (their own screens, art.js and soundTab.js); Back or B returns to the list.
-// Controller: D-pad picks, A opens, X plays, B goes back.
+// Controller: D-pad picks, A opens, X plays, B goes back from Art or Sound. Nothing here switches tabs: the tab bar does.
 import { icon } from '../pixel.js';
 import { A, esc, row, plateBtn, pager, pageOf, emptyRow, rows } from '../ui.js';
 import * as games from '../games.js';
@@ -11,7 +11,6 @@ import { openGameEditor } from './gameEditor.js';
 import art from './art.js';
 import sound from './soundTab.js';
 
-const SHELF_TAB = 0;
 const SUB = { art, sound };
 // the old screen names, so icons, text and button orders already customized there still apply
 const PLACE = { art: 'Art', sound: 'Sound' };
@@ -42,13 +41,13 @@ function parts(app, g, k) {
   const dots = '…';
   const ALL = {
     lab: { icon: 'flask', name: 'Lab', meta: k ? plural(k.protos, 'prototype', 'prototypes') + ' · ' + plural(k.ideas, 'idea', 'ideas') : dots, go: edit('lab') },
-    features: { icon: 'wand', name: 'Features', meta: k ? (k.features ? plural(k.features, 'feature', 'features') + ' · ' + k.featuresOn + ' on' : 'None yet · ask Claude for one') : dots, go: edit('features') },
+    features: { icon: 'wand', name: 'Features', meta: k ? (k.features ? plural(k.features, 'feature', 'features') + ' · ' + k.featuresOn + ' on' : 'None yet') : dots, go: edit('features') },
     scene: { icon: 'scene', name: 'Levels', meta: k ? plural(k.scenes, 'scene', 'scenes') + (k.levels ? ' · ' + plural(k.levels, 'level', 'levels') : '') : dots, go: edit('scene') },
-    objects: { icon: 'objects', name: 'Objects', meta: k ? plural(k.objects, 'object', 'objects') + ' · behaviors' : dots, go: edit('objects') },
+    objects: { icon: 'objects', name: 'Objects', meta: k ? plural(k.objects, 'object', 'objects') : dots, go: edit('objects') },
     logic: { icon: 'events', name: 'Logic', meta: k ? (k.graphs ? plural(k.graphs, 'graph', 'graphs') + ' · ' + plural(k.boxes, 'box', 'boxes') : 'No boxes yet') : dots, go: edit('logic') },
-    art: { icon: 'sprites', name: 'Art', meta: k ? (k.art ? plural(k.art, 'picture', 'pictures') + ' · sprite editor' : 'Sprite editor') : dots, go: sub('art') },
-    sound: { icon: 'sounds', name: 'Sound', meta: k ? (k.sounds ? plural(k.sounds, 'sound', 'sounds') : 'Its own sounds') : dots, go: sub('sound') },
-    settings: { icon: 'controller', name: 'Settings', meta: k ? (k.groups.length ? plural(k.groups.length, 'group', 'groups') + ' · ' + k.groups.slice(0, 3).join(', ') : 'Its numbers') : dots, go: edit('settings') }
+    art: { icon: 'sprites', name: 'Art', meta: k ? (k.art ? plural(k.art, 'picture', 'pictures') : 'No pictures yet') : dots, go: sub('art') },
+    sound: { icon: 'sounds', name: 'Sound', meta: k ? (k.sounds ? plural(k.sounds, 'sound', 'sounds') : 'No sounds yet') : dots, go: sub('sound') },
+    settings: { icon: 'controller', name: 'Settings', meta: k ? (k.groups.length ? plural(k.groups.length, 'group', 'groups') + ' · ' + k.groups.slice(0, 3).join(', ') : 'None yet') : dots, go: edit('settings') }
   };
   return toolsOf(g).map(id => ({ id, tag: 'Open', ...ALL[id] }));
 }
@@ -71,12 +70,11 @@ export default {
     const right = `
       <span class="cap acc">Lab</span>
       <span class="title clamp2" data-of="${esc(g.name)}" data-f="title">${esc(g.name)}</span>
-      <span class="sub clamp2" style="white-space:normal">${esc(all.length ? games.editLine(g) : 'No Lab yet')}</span>
+      <span class="sub clamp2" style="white-space:normal">${esc(all.length ? games.editLine(g) : 'No tools yet')}</span>
       <div class="actions">
         ${plateBtn('play', 'Play', A(() => games.launch(g)))}
-        ${plateBtn('left', 'Shelf', A(() => app.setTab(SHELF_TAB)))}
       </div>`;
-    if (!all.length) return { right, body: `<div class="group">${emptyRow('flask', g.name + ' has no Lab yet. This is where its own tools will go once it gets them.')}</div>` };
+    if (!all.length) return { right, body: `<div class="group">${emptyRow('flask', 'No tools yet')}</div>` };
     const sel = Math.max(0, Math.min(all.length - 1, app.ui.labSel | 0)), pg = pageOf(all, Math.floor(sel / rows()));
     const pick = (i) => { app.ui.labSel = i; app.saveUI(); app.render(); };
     const rowHtml = pg.slice.map((x, j) => {
@@ -104,6 +102,5 @@ export default {
     else if (input.pressed('up')) pick(i - 1);
     else if (input.pressed('a') && all.length) all[Math.min(i, all.length - 1)].go();
     else if (input.pressed('x') || input.pressed('start')) games.launch(g);
-    else if (input.pressed('b')) app.setTab(SHELF_TAB);
   }
 };

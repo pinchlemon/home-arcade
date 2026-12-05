@@ -496,15 +496,15 @@ export function openGameEditor(app, g) {
     const text = `Hedron feature request for ${g.name} (repo pinchlemon/home-arcade, folder ${folder}).\n` +
       `Read CLAUDE.md and engine/features.md, then make this a new feature with its own Studio controls, switched on, and open a PR:\n\n${what.trim()}\n\n` +
       (have.length ? 'Features it has now:\n' + have.join('\n') + '\n' : 'It has no features yet.\n');
-    const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => app.toast('Copied: paste it to Claude')).catch(() => prompt('Copy this and paste it to Claude:', text));
+    const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => app.toast('Copied')).catch(() => prompt('Copy this and paste it to Claude:', text));
     if (navigator.share) navigator.share({ title: 'Feature for ' + g.name, text }).catch(e => { if (!e || e.name !== 'AbortError') copy(); });
     else copy();
   }
   function featuresPanel(n) {
     const fs = ed.game.schema.features || [], k = Math.min(ed.fgroup || 0, Math.max(0, fs.length - 1)), f = fs[k];
-    const ask = `<div class="grow"><span class="t"><span class="cap">New feature</span><span class="sub">Describe a mechanic; Claude builds it with its own controls</span></span>${bareBtn('wand', 'Ask Claude', A(askClaude))}</div>`;
+    const ask = `<div class="grow"><span class="t"><span class="cap">New feature</span><span class="sub">Share a request with Claude</span></span>${bareBtn('wand', 'Ask Claude', A(askClaude))}</div>`;
     if (!f) return `<div class="plate bar" style="flex:none"><span class="cap acc" style="padding-left:6px">Features</span></div>
-      <div class="plate inspector" style="margin-top:8px"><div class="grow"><span class="t"><span class="cap">No features yet</span><span class="sub">A feature is a mechanic or effect with an on/off switch and its own settings here.</span></span></div>${ask}</div>`;
+      <div class="plate inspector" style="margin-top:8px"><div class="grow"><span class="t"><span class="cap">No features yet</span></span></div>${ask}</div>`;
     const on = { path: 'features.' + f.id + '.on', label: 'On', help: 'Switch ' + f.name + ' on or off', min: 0, max: 1, step: 1, show: 'onoff' };
     const isOn = !!val(on.path);
     return `<div class="plate bar gap20" style="flex:none" data-pad="pager">
@@ -526,7 +526,7 @@ export function openGameEditor(app, g) {
     const req = `Hedron Lab idea for ${g.name} (repo pinchlemon/home-arcade, folder ${folder}).\n` +
       `Read CLAUDE.md and engine/features.md (the Lab part), then build this as new Lab toys on the right shelf (or a new shelf), and open a PR:\n\n${text.trim()}\n\n` +
       'Shelves it has now: ' + ((val('lab.shelves') || []).join(', ') || 'none') + '\n' + (id ? 'Its id is ' + id + ': once built, remove it from lab.ideas and add the id to lab.done.\n' : '');
-    const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(req) : Promise.reject()).then(() => app.toast('Copied: paste it to Claude')).catch(() => prompt('Copy this and paste it to Claude:', req));
+    const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(req) : Promise.reject()).then(() => app.toast('Copied')).catch(() => prompt('Copy this and paste it to Claude:', req));
     if (navigator.share) navigator.share({ title: 'Lab idea for ' + g.name, text: req }).catch(e => { if (!e || e.name !== 'AbortError') copy(); });
     else copy();
   }
@@ -544,7 +544,7 @@ export function openGameEditor(app, g) {
     const startRow = rowOf('Start mix', stOn ? summary(st) : 'The game starts plain. Set it in the game: Lab, Saved shelf, SET.',
       stOn ? iconBtn('trash', A(() => set('lab.start', {})), { color: '#fff', label: 'Clear the start mix' }) : '', stOn);
     if (page === 1) {
-      body = rowOf('New idea', 'A mechanic or look to try. Claude can build it as Lab toys', bareBtn('plus', 'Add', A(() => { const t = prompt('Your idea:', ''); if (t && t.trim()) setIdeas(l => l.unshift({ id: 'i' + Date.now().toString(36), text: t.trim().slice(0, 600), made: Date.now() })); })))
+      body = rowOf('New idea', 'A mechanic or look to try', bareBtn('plus', 'Add', A(() => { const t = prompt('Your idea:', ''); if (t && t.trim()) setIdeas(l => l.unshift({ id: 'i' + Date.now().toString(36), text: t.trim().slice(0, 600), made: Date.now() })); })))
         + I.map((it, i) => rowOf('Idea ' + (I.length - i), it.text,
           iconBtn('wand', A(() => askIdea(it.text, it.id)), { color: '#fff', label: 'Ask Claude to build it' }) +
           iconBtn('rename', A(() => { const t = prompt('Your idea:', it.text); if (t !== null && t.trim()) setIdeas(l => { l[i].text = t.trim().slice(0, 600); }); }), { color: '#fff', label: 'Change idea' }) +
@@ -556,8 +556,8 @@ export function openGameEditor(app, g) {
         body = rowOf('Name', p.name, iconBtn('rename', A(() => { const t = prompt('Prototype name', p.name); if (t && t.trim()) setProtos(l => { l[k].name = t.trim().slice(0, 40); }); }), { color: '#fff', label: 'Rename' }))
           + rowOf('Note', p.note || 'Empty', iconBtn('rename', A(() => { const t = prompt('Note: what is it, what to try next', p.note || ''); if (t !== null) setProtos(l => { l[k].note = t.trim().slice(0, 300); }); }), { color: '#fff', label: 'Change note' }))
           + `<div class="grow"><span class="t"><span class="cap">Knobs</span><span class="sub" style="white-space:normal">${esc(summary(p))}</span></span></div>`
-          + rowOf('Play it', 'Fine-tune it in the game Lab, then Save', bareBtn('play', 'Play', A(() => playProto(p))))
-          + rowOf('Copy', 'A copy to branch off', bareBtn('dup', 'Copy', A(() => setProtos(l => l.splice(k + 1, 0, { ...structuredClone(p), id: 'p' + Date.now().toString(36), name: (p.name + ' copy').slice(0, 40), made: Date.now() })))))
+          + rowOf('Play it', 'Opens the game with these knobs', bareBtn('play', 'Play', A(() => playProto(p))))
+          + rowOf('Copy', 'Make a copy', bareBtn('dup', 'Copy', A(() => setProtos(l => l.splice(k + 1, 0, { ...structuredClone(p), id: 'p' + Date.now().toString(36), name: (p.name + ' copy').slice(0, 40), made: Date.now() })))))
           + rowOf('Delete', 'Undo brings it back', bareBtn('trash', 'Delete', A(() => { setProtos(l => l.splice(k, 1)); ed.labSel = null; rerender(); })))
           + rowOf('All prototypes', P.length + ' saved', bareBtn('back', 'Back', A(() => { ed.labSel = null; rerender(); })));
       } else {
