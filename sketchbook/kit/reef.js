@@ -448,7 +448,7 @@ transformedNormal = - transformedNormal;
       const bends = []; SG.forEach(g => { if (g.ja === g.jb) return; for (const k of starts.get(g.jb) || []) { const h = SG[k]; if (h.jb !== h.ja && h.jb !== g.ja) bends.push([g.ja, h.jb, J0[g.ja].distanceTo(J0[h.jb])]); } });
       const n = J0.length, c0 = V(); J0.forEach(p => c0.add(p)); c0.divideScalar(n);
       const minT = Math.min(...tj);
-      P = { n, J0, rad, t: tj, x: J0.map(p => p.clone()), prev: J0.map(p => p.clone()), SG, bends, root: tj.map(t => t <= minT + 1e-6), q: new T.Quaternion(), c0, grab: -1, grabAt: V() };
+      P = { n, G0: J0.map(p => p.clone()), J0, rad, t: tj, x: J0.map(p => p.clone()), prev: J0.map(p => p.clone()), SG, bends, root: tj.map(t => t <= minT + 1e-6), q: new T.Quaternion(), c0, grab: -1, grabAt: V() };
       const W = Math.max(1, segs.length * 3); P.data = new Float32Array(W * 4);
       P.tex = new T.DataTexture(P.data, W, 1, T.RGBAFormat, T.FloatType); P.tex.magFilter = P.tex.minFilter = T.NearestFilter; P.tex.generateMipmaps = false;
       U.uSegs.value = P.tex; U.uSegW.value = W; R.joints = P;
@@ -460,11 +460,11 @@ transformedNormal = - transformedNormal;
         const a = P.x[g.ja], o = i * 12;
         if (g.ja === g.jb) qa.copy(free ? P.q : qb.identity());
         else {
-          d0.subVectors(P.J0[g.jb], P.J0[g.ja]).normalize(); if (free) d0.applyQuaternion(P.q);
+          d0.subVectors(P.G0[g.jb], P.G0[g.ja]).normalize(); if (free) d0.applyQuaternion(P.q);
           d1.subVectors(P.x[g.jb], a).normalize(); qa.setFromUnitVectors(d0, d1); if (free) qa.multiply(P.q);
         }
         P.data[o] = a.x; P.data[o + 1] = a.y; P.data[o + 2] = a.z; P.data[o + 4] = qa.x; P.data[o + 5] = qa.y; P.data[o + 6] = qa.z; P.data[o + 7] = qa.w;
-        const a0 = P.J0[g.ja]; P.data[o + 8] = a0.x; P.data[o + 9] = a0.y; P.data[o + 10] = a0.z;
+        const a0 = P.G0[g.ja]; P.data[o + 8] = a0.x; P.data[o + 9] = a0.y; P.data[o + 10] = a0.z;
       });
       P.tex.needsUpdate = true;
     }
@@ -500,7 +500,7 @@ transformedNormal = - transformedNormal;
           for (let i = 0; i < n; i++) {
             if (!free && P.root[i]) continue; if (i === P.grab) continue;
             if (free) gl.subVectors(P.J0[i], P.c0).applyQuaternion(P.q).add(goal); else gl.copy(P.J0[i]);
-            P.x[i].lerp(gl, env.stiff * (free ? 0.5 : 1));
+            P.x[i].lerp(gl, env.stiff * (free ? 0.5 : 1) * (P.grab >= 0 ? 0.15 : 1));   // held: the rest of it gives way to the hand
           }
           if (env.collide) for (let i = 0; i < n; i++) env.collide(P.x[i], P.rad[i] * 0.85);
         }
@@ -515,6 +515,16 @@ transformedNormal = - transformedNormal;
     R.nearestJoint = (p) => { if (!P) return -1; let best = -1, bd = 1e9; P.x.forEach((x, i) => { const d = x.distanceTo(p) - P.rad[i]; if (d < bd) { bd = d; best = i; } }); return best; };
     R.grab = (i, p) => { if (!P) return; P.grab = i; P.grabAt.copy(p); };
     R.release = () => { if (P) P.grab = -1; };
+    // the shape it springs back to: kept as bent (on letting go of an arm), set from a saved pose, or unbent
+    R.keepPose = () => {
+      if (!P) return;
+      if (R.freeNow) { const cm = V(); P.x.forEach(p => cm.add(p)); cm.divideScalar(P.n); const qi = P.q.clone().invert(); P.x.forEach((p, i) => P.J0[i].copy(p).sub(cm).applyQuaternion(qi).add(P.c0)); }
+      else P.x.forEach((p, i) => P.J0[i].copy(p));
+    };
+    R.getPose = () => (P ? P.J0.map(p => [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]) : null);
+    R.setPose = (arr) => { if (!P || !arr || arr.length !== P.n) return false; arr.forEach((a, i) => P.J0[i].set(a[0], a[1], a[2])); R.resetPose(); return true; };
+    R.unbend = () => { if (!P) return; P.G0.forEach((p, i) => P.J0[i].copy(p)); R.resetPose(); };
+    R.bent = () => !!P && P.J0.some((p, i) => p.distanceToSquared(P.G0[i]) > 1e-8);
     R.resetPose = () => { if (!P) return; P.x.forEach((x, i) => x.copy(P.J0[i])); P.prev.forEach((x, i) => x.copy(P.J0[i])); P.q.identity(); writeSegs(false); };
     R.regrow = () => { R.growT = 0; U.uGrow.value = 0; };
     R.pulse = (p) => { const r = U.uRip.value.reduce((a, b) => (b.w < a.w ? b : a)); r.set(p.x, p.y, p.z, U.uTime.value); };
@@ -524,7 +534,7 @@ transformedNormal = - transformedNormal;
       let best = null, bt = 1e9; const Pr = V(), Qs = V();
       const segList = P ? P.SG.map((g, i) => ({ a: P.x[g.ja], b: P.x[g.jb], ra: R.segs[i].ra, rb: R.segs[i].rb })) : R.segs;
       for (const s of segList) {
-        const d2 = s.a.distanceToSquared(s.b) < 1e-10 ? (r.closestPointToPoint(s.a, Pr), Pr.distanceToSquared(s.a)) : r.distanceSqToSegment(s.a, s.b, Pr, Qs), rad = Math.max(s.ra, s.rb) + R.reach * 0.8;
+        const d2 = s.a.distanceToSquared(s.b) < 1e-10 ? (r.closestPointToPoint(s.a, Pr), Pr.distanceToSquared(s.a)) : r.distanceSqToSegment(s.a, s.b, Pr, Qs), rad = Math.max(s.ra, s.rb) + R.reach * 0.45;
         if (d2 < rad * rad) { const t = Pr.distanceTo(r.origin) - Math.sqrt(Math.max(0, rad * rad - d2)); if (t < bt) { bt = t; best = r.at(Math.max(0, t), V()); } }
       }
       return best;   // in the creature's own space
