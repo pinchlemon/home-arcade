@@ -1,10 +1,8 @@
 // Shelf (dodecahedron): every project. The one you select here is the one the Lab tab opens.
-// Controller: D-pad picks, A plays, X opens its Lab (there's no Lab button: the Lab tab is right next door).
+// Controller: D-pad picks, A plays. Its tools are in the Lab tab (nothing here switches tabs: the tab bar does).
 import { A, esc, row, digits, pager, plateBtn, pageOf, rows } from '../ui.js';
 import { CODE_GAMES, launch } from '../games.js';
-import { toolsOf, hasLab } from '../projects.js';
 
-const LAB_TAB = 1;
 const list = () => CODE_GAMES;
 function select(app, i) {
   const all = list();
@@ -12,8 +10,6 @@ function select(app, i) {
   app.ui.page = Math.floor(app.ui.sel / rows()); app.ui.labView = null; app.ui.labSel = 0;
   app.saveUI(); app.render();
 }
-const openLab = (app) => app.setTab(LAB_TAB);
-const line = (g) => (hasLab(g) ? toolsOf(g).length + ' tools in its Lab' : 'No Lab yet');
 
 export default {
   render(app) {
@@ -23,14 +19,14 @@ export default {
     const right = `
       <span class="cap acc">Selected · ${String(app.ui.sel + 1).padStart(2, '0')}/${String(all.length).padStart(2, '0')}</span>
       <span class="title clamp2" data-of="${esc(sel.name)}" data-f="title">${esc(sel.name)}</span>
-      <span class="sub clamp2" style="white-space:normal">${esc(sel.kind)}<span class="dsep">${esc(line(sel))}</span></span>
+      <span class="sub clamp2" style="white-space:normal">${esc(sel.kind)}</span>
       <div class="actions">
         ${plateBtn('play', 'Play', A(() => launch(sel)))}
       </div>`;
     const rowHtml = pg.slice.map((g, j) => {
       const i = pg.p * rows() + j, on = i === app.ui.sel;
       return row({ art: digits(i + 1, on ? 'var(--acc)' : 'var(--muted)'), artOff: digits(i + 1, 'var(--muted)'), name: g.name, meta: g.kind + ' · ' + g.size,
-        tag: on ? 'Play' : hasLab(g) ? 'Lab' : '', selected: on, tagColor: on || hasLab(g) ? 'var(--acc)' : 'var(--muted)',
+        tag: on ? 'Play' : '', selected: on, tagColor: 'var(--acc)',
         act: A(() => (on ? launch(g) : select(app, i))) });
     }).join('');
     const body = `<div class="group">
@@ -48,6 +44,5 @@ export default {
     else if (input.pressed('right')) select(app, app.ui.sel + rows());
     else if (input.pressed('left')) select(app, app.ui.sel - rows());
     else if (input.pressed('a') || input.pressed('start')) launch(all[app.ui.sel]);
-    else if (input.pressed('x')) openLab(app);
   }
 };

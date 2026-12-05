@@ -32,7 +32,7 @@ export default {
     const right = `
       <span class="cap acc">Studio${all.length ? ' · ' + String(si + 1).padStart(2, '0') + '/' + String(all.length).padStart(2, '0') : ''}</span>
       <span class="title clamp2" data-of="${esc(it ? it.name : 'Studio')}" data-f="title">${esc(it ? it.name : 'Studio')}</span>
-      <span class="sub clamp2" style="white-space:normal">${it ? (it.looks ? it.looks + (it.looks === 1 ? ' look' : ' looks') + ' · ' : '') + 'a playable study' : 'Style sandbox'}</span>
+      <span class="sub clamp2" style="white-space:normal">${it ? (it.looks ? it.looks + (it.looks === 1 ? ' look' : ' looks') : 'Study') : 'Loading…'}</span>
       <div class="actions">
         ${plateBtn('play', 'Open', A(() => openSketchbook(it && it.id)))}
       </div>`;
@@ -46,7 +46,7 @@ export default {
       <div class="plate bar">
         ${pager('Studies ' + pg.range, A(() => select(app, Math.max(0, pg.p - 1) * rows())), A(() => select(app, Math.min(pg.pages - 1, pg.p + 1) * rows())))}
       </div>
-      ${rowHtml || emptyRow('books', 'Loading the studies…')}
+      ${rowHtml || emptyRow('books', 'Loading…')}
     </div>`;
     return { right, body };
   },

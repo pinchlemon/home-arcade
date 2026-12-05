@@ -55,7 +55,7 @@ export default {
       b = plateBtn('out', 'Sign out', A(() => { if (!st.token) { app.toast('No token saved'); return; } if (confirm('Remove the GitHub token from this phone?')) { put({ token: '' }); app.toast('Signed out'); } }));
       rows = srow('Repository', 'Push destination', info(st.repo, A(() => { const v = prompt('Repository (owner/name)', st.repo); if (v && /^[\w.-]+\/[\w.-]+$/.test(v.trim())) put({ repo: v.trim() }); else if (v) app.toast('Use the form owner/name'); }), 'Change repository'))
         + srow('Branch', 'The branch that receives pushes', info(st.branch, A(() => { const v = prompt('Branch', st.branch); if (v && v.trim()) put({ branch: v.trim() }); }), 'Change branch'))
-        + tog('autoPush', 'Auto push', 'Push on leaving the Studio')
+        + tog('autoPush', 'Auto push', 'Push when you close an editor')
         + srow('Last sync', 'Last push from this phone', info(sy.lastAt ? new Date(sy.lastAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never'));
     } else if (g === 'audio') {
       title = 'Audio'; sub = st.sfx ? 'Sound on · ' + st.sfx + ' of 9' : 'Muted';

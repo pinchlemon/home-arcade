@@ -10,6 +10,8 @@ A no-code game-dev and arcade web app, used on an iPhone 16 Pro (home-screen app
 - The GitHub token lives only on the phone (Settings > GitHub, localStorage). Never put it in code.
 - Test before opening a PR, and say honestly what was only tested in a browser and not on the phone/controller. Show screenshots of visual work when possible. Keep answers short and plain; she reads on a phone.
 - When she names a preference (wording, spacing, colors), match it everywhere, not just in the one place she pointed at.
+- Nothing inside a tab switches to another tab (no buttons, no controller shortcuts): that is the tab bar's job (and LB/RB).
+- Copy is plain and short: labels, counts and facts ("4 looks", "No ideas"). No slogans, no explaining sentences, no AI-ish captions or subtext.
 - Lab ideas (Void Wizard, `game.json` `lab.ideas`) that you finish: remove them from the list and add their ids to `lab.done`, without being asked (see `engine/features.md`).
 
 ## Shape of the code

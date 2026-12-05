@@ -79,8 +79,8 @@ export default {
 export function notReady(app, g, iconName, what) {
   const name = g ? g.name : 'No game';
   return {
-    right: `<span class="cap acc">Selected</span><span class="title clamp2">${esc(name)}</span><span class="sub">Not in the Studio yet</span>
-      <div class="actions">${g ? plateBtn('play', 'Play', A(() => games.launch(g))) : ''}${plateBtn('left', 'Change game', A(() => app.setTab(0)))}</div>`,
-    body: `<div class="group">${emptyRow(iconName, what + ' supports games built on the shared engine, such as Crab Platformer. Choose one on the Shelf.')}</div>`
+    right: `<span class="cap acc">Selected</span><span class="title clamp2">${esc(name)}</span><span class="sub">Not editable yet</span>
+      <div class="actions">${g ? plateBtn('play', 'Play', A(() => games.launch(g))) : ''}</div>`,
+    body: `<div class="group">${emptyRow(iconName, 'Not available for this game')}</div>`
   };
 }

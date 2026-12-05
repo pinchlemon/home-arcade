@@ -24,18 +24,18 @@ function setIdeas(app, g, fn) { const D = data(app, g); if (!D) return; const l 
 function add(app) {
   const gs = labGames(); if (!gs.length) return;
   const cur = games.currentGame(app), g = gs.includes(cur) ? cur : gs[0];
-  const t = prompt('Your idea for ' + g.name + ':', ''); if (!t || !t.trim()) return;
+  const t = prompt('Idea for ' + g.name, ''); if (!t || !t.trim()) return;
   setIdeas(app, g, l => l.unshift({ id: 'i' + Date.now().toString(36), text: t.trim().slice(0, 600), made: Date.now() }));
   app.ui.ideaSel = 0; app.saveUI(); app.render();
 }
-function change(app, x) { const t = prompt('Your idea:', x.it.text); if (t !== null && t.trim()) setIdeas(app, x.g, l => { l[x.i].text = t.trim().slice(0, 600); }); }
+function change(app, x) { const t = prompt('Idea', x.it.text); if (t !== null && t.trim()) setIdeas(app, x.g, l => { l[x.i].text = t.trim().slice(0, 600); }); }
 function remove(app, x) { if (confirm('Delete this idea?')) setIdeas(app, x.g, l => l.splice(x.i, 1)); }
 function ask(app, x) {
   const D = data(app, x.g), folder = x.g.file;
   const req = `Hedron Lab idea for ${x.g.name} (repo pinchlemon/home-arcade, folder ${folder}).\n` +
     `Read CLAUDE.md and engine/features.md (the Lab part), then build this as new Lab toys on the right shelf (or a new shelf), and open a PR:\n\n${x.it.text.trim()}\n\n` +
     'Shelves it has now: ' + ((games.getPath(D, 'lab.shelves') || []).join(', ') || 'none') + '\n' + 'Its id is ' + x.it.id + ': once built, remove it from lab.ideas and add the id to lab.done.\n';
-  const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(req) : Promise.reject()).then(() => app.toast('Copied: paste it to Claude')).catch(() => prompt('Copy this and paste it to Claude:', req));
+  const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(req) : Promise.reject()).then(() => app.toast('Copied')).catch(() => prompt('Copy this and paste it to Claude:', req));
   if (navigator.share) navigator.share({ title: 'Lab idea for ' + x.g.name, text: req }).catch(e => { if (!e || e.name !== 'AbortError') copy(); });
   else copy();
 }
@@ -51,7 +51,7 @@ export default {
       <div class="actions">
         ${plateBtn('wand', 'Ask Claude', A(() => ask(app, x)))}
         ${plateBtn('rename', 'Change', A(() => change(app, x)))}
-      </div>` : `<span class="cap acc">Ideas</span><span class="title clamp2">No ideas yet</span><span class="sub" style="white-space:normal">Mechanics and looks to try, from every project's Lab</span>
+      </div>` : `<span class="cap acc">Ideas</span><span class="title clamp2">No ideas</span>
       <div class="actions">${plateBtn('plus', 'New idea', A(() => add(app)))}</div>`;
     const pg = pageOf(L, Math.floor(si / rows()));
     const rowHtml = pg.slice.map((y, j) => {
@@ -64,7 +64,7 @@ export default {
         ${pager('Ideas ' + pg.range, A(() => select(app, Math.max(0, pg.p - 1) * rows())), A(() => select(app, Math.min(pg.pages - 1, pg.p + 1) * rows())))}
         <span style="display:flex;align-items:center;gap:4px">${x ? iconBtn('trash', A(() => remove(app, x)), { label: 'Delete this idea' }) : ''}${bareBtn('plus', 'New', A(() => add(app)))}</span>
       </div>
-      ${rowHtml || emptyRow('wand', labGames().length ? 'No ideas waiting. Add one with New, or from a game\'s Lab.' : 'No project has a Lab yet.')}
+      ${rowHtml || emptyRow('wand', 'No ideas')}
     </div>`;
     return { right, body };
   },
