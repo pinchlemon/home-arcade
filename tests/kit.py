@@ -47,13 +47,15 @@ def launch(p, headless=True):
 
 
 def open_page(browser, url, size=PORTRAIT, scale=2, pad='on', stepped=False, seed=1,
-              offline=True, block=(), mobile=True):
+              offline=True, block=(), mobile=True, storage=None, routes=()):
     """Open a page the way the phone would. Returns the page; page.errors collects JS errors and
     page.missing lists local files that failed to load (404s).
     pad: 'on' (controller connected), 'hidden' (appears on first press, like iOS), 'off', or None (no fake).
     stepped: stop the clock and seed Math.random (move time with step(page, n)).
     offline: refuse every request that isn't to the local server (fonts, ntfy.sh, GitHub).
-    block: extra URL patterns to refuse, e.g. '**/engine/remotepad.js'."""
+    block: extra URL patterns to refuse, e.g. '**/engine/remotepad.js'.
+    storage: localStorage to start with, e.g. {'ha.settings': {...}} (set once, before the page's code runs).
+    routes: (pattern, handler) pairs that answer requests themselves, e.g. a fake GitHub API (they win over offline)."""
     ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=scale,
                               is_mobile=mobile, has_touch=mobile, service_workers='block')
     if stepped:
@@ -66,6 +68,11 @@ def open_page(browser, url, size=PORTRAIT, scale=2, pad='on', stepped=False, see
         ctx.route(lambda u: not u.startswith('http://127.0.0.1'), lambda r: r.abort())
     for pattern in block:
         ctx.route(pattern, lambda r: r.abort())
+    for pattern, handler in routes:
+        ctx.route(pattern, handler)
+    if storage:
+        ctx.add_init_script(script='if(!sessionStorage.getItem("__seeded")){sessionStorage.setItem("__seeded","1");'
+                            + ''.join(f'localStorage.setItem({json.dumps(k)},{json.dumps(json.dumps(v))});' for k, v in storage.items()) + '}')
     page = ctx.new_page()
     page.errors, page.missing = [], []
     page.on('pageerror', lambda e: page.errors.append(str(e)))
@@ -126,3 +133,47 @@ def shot(page, name, folder='shots'):
 def wait_launch(page, timeout=20):
     """The app plays its launch (the cutscene, or the pixel launch) over itself; wait until it has finished (no-op elsewhere)."""
     page.wait_for_function("!document.documentElement.classList.contains('launching') && !document.getElementById('cutscene')", timeout=timeout * 1000)
+
+
+class FakeGitHub:
+    """Answers the app's GitHub API calls (Sync's push) with an empty repo, and keeps what was sent.
+    Use: gh = FakeGitHub(files={'void-wizard/game.json': '{...}'}); open_page(..., routes=[gh.route])
+    then gh.trees[-1] is the last tree pushed (list of {path, content or sha}), gh.blobs the uploaded files (base64)."""
+
+    def __init__(self, files=None):
+        self.files, self.blobs, self.trees, self.commits, self.calls = dict(files or {}), {}, [], [], []
+        self.route = ('https://api.github.com/**', self._handle)
+
+    def _handle(self, route):
+        import base64, re
+        req, url = route.request, route.request.url
+        path = url.split('/repos/', 1)[-1].split('/', 2)[-1]
+        self.calls.append(f'{req.method} {path}')
+        body = json.loads(req.post_data) if req.post_data else None
+        reply = lambda obj, status=200: route.fulfill(status=status, content_type='application/json', body=json.dumps(obj))
+        if path.startswith('git/ref/heads/'):
+            return reply({'object': {'sha': 'head0'}})
+        if path.startswith('git/commits/'):
+            return reply({'sha': 'head0', 'tree': {'sha': 'tree0'}})
+        if path.startswith('contents/'):
+            p = re.sub(r'\?.*$', '', path[len('contents/'):])
+            if p in self.files:
+                return reply({'content': base64.b64encode(self.files[p].encode()).decode(), 'sha': 'f'})
+            return reply({'message': 'Not Found'}, 404)
+        if path == 'git/blobs':
+            sha = f'blob{len(self.blobs)}'
+            self.blobs[sha] = body['content']
+            return reply({'sha': sha})
+        if path.startswith('git/trees/'):
+            return reply({'tree': [{'path': p, 'type': 'blob', 'mode': '100644'} for p in self.files]})
+        if path == 'git/trees':
+            self.trees.append(body['tree'])
+            return reply({'sha': f'tree{len(self.trees)}'})
+        if path == 'git/commits':
+            self.commits.append(body['message'])
+            return reply({'sha': f'commit{len(self.commits)}' + '0' * 30})
+        if path.startswith('git/refs/heads/'):
+            return reply({'ref': 'refs/heads/main'})
+        if path.startswith('commits'):
+            return reply([])
+        return reply({'message': 'not faked: ' + path}, 404)

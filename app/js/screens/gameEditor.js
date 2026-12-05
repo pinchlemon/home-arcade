@@ -3,6 +3,7 @@
 // Scene › Backdrop: the backdrop as a stack of planes, one per layer, spaced evenly; tilt it, tap a layer to adjust it.
 // Objects: reusable templates and their behaviors; each one's picture opens in the Art tab.
 // Settings: every number the game exposes, in groups. Universal groups work the same for any game; the rest are this game's extras.
+import { askLine } from '../refs.js';
 import { well, icon, svgRows, G, drawRows, drawText, textRows, present } from '../pixel.js';
 import { A, esc, iconBtn, bareBtn, stepper } from '../ui.js';
 import * as games from '../games.js';
@@ -495,7 +496,7 @@ export function openGameEditor(app, g) {
     const D = data(), have = (ed.game.schema.features || []).map(f => '- ' + f.name + ' (' + ((games.getPath(D, 'features.' + f.id + '.on')) ? 'on' : 'off') + '): ' + (f.about || ''));
     const text = `Hedron feature request for ${g.name} (repo pinchlemon/home-arcade, folder ${folder}).\n` +
       `Read CLAUDE.md and engine/features.md, then make this a new feature with its own Studio controls, switched on, and open a PR:\n\n${what.trim()}\n\n` +
-      (have.length ? 'Features it has now:\n' + have.join('\n') + '\n' : 'It has no features yet.\n');
+      (have.length ? 'Features it has now:\n' + have.join('\n') + '\n' : 'It has no features yet.\n') + askLine(folder);
     const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => app.toast('Copied')).catch(() => prompt('Copy this and paste it to Claude:', text));
     if (navigator.share) navigator.share({ title: 'Feature for ' + g.name, text }).catch(e => { if (!e || e.name !== 'AbortError') copy(); });
     else copy();
@@ -525,7 +526,7 @@ export function openGameEditor(app, g) {
   function askIdea(text, id) {
     const req = `Hedron Lab idea for ${g.name} (repo pinchlemon/home-arcade, folder ${folder}).\n` +
       `Read CLAUDE.md and engine/features.md (the Lab part), then build this as new Lab toys on the right shelf (or a new shelf), and open a PR:\n\n${text.trim()}\n\n` +
-      'Shelves it has now: ' + ((val('lab.shelves') || []).join(', ') || 'none') + '\n' + (id ? 'Its id is ' + id + ': once built, remove it from lab.ideas and add the id to lab.done.\n' : '');
+      'Shelves it has now: ' + ((val('lab.shelves') || []).join(', ') || 'none') + '\n' + (id ? 'Its id is ' + id + ': once built, remove it from lab.ideas and add the id to lab.done.\n' : '') + askLine(folder);
     const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(req) : Promise.reject()).then(() => app.toast('Copied')).catch(() => prompt('Copy this and paste it to Claude:', req));
     if (navigator.share) navigator.share({ title: 'Lab idea for ' + g.name, text: req }).catch(e => { if (!e || e.name !== 'AbortError') copy(); });
     else copy();

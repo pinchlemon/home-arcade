@@ -8,6 +8,7 @@ Pictures and diffs go to `tests/out/` (not committed).
 | --- | --- |
 | `python3 tests/smoke.py` | Opens the app and every game, presses a few buttons, lists JS errors and missing files. Exit 1 on any. |
 | `python3 tests/shots.py` | Screenshots of the app's five tabs (`--both` adds landscape). `shots.py void-wizard/ --press "a, 1, x"` for a game. |
+| `python3 tests/refs.py` | Lab › Refs: adds links and files, edits a note, pushes to a fake GitHub and checks what would land in the repo. |
 | `python3 tests/frames.py` | Void Wizard frame for frame against `main`: stopped clock, same seed, same controller input. Exit 1 if a frame differs. |
 
 ## frames.py
@@ -30,7 +31,8 @@ takes about 5 minutes. On a computer with a graphics card it's much quicker.
 
 - `kit.py`: `serve()`, `launch()`, `open_page()` (phone size, fake controller, offline, errors in
   `page.errors` and 404s in `page.missing`), `press()`, `hold()`, `release()`, `stick()`, `step()`, `shot()`,
-  `wait_launch()` (the app's launch: the cutscene or the pixel launch).
+  `wait_launch()` (the app's launch: the cutscene or the pixel launch), `FakeGitHub` (answers Sync's API calls and keeps what was pushed).
+  `open_page(storage=...)` starts with saved settings, `routes=[...]` answers requests (e.g. `FakeGitHub().route`).
 - `js/fakepad.js`: the fake controller (standard mapping). In the page: `__pad.hold('a')`,
   `__pad.release('a')`, `__pad.stick(x, y)`, `__pad.rstick(x, y)`, `__pads[1]` for a second controller,
   `__rumbles` lists every rumble asked for. `pad='hidden'` in `open_page` makes it appear on the first
