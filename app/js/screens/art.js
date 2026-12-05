@@ -15,7 +15,7 @@ import { openSymbolEditor, playerRows } from '../symbolEditor.js';
 import { readAse } from '../ase.js';
 import { openTileEditor, svgTile, kindOf, TILE_KINDS, tileUses, freeTileChar } from '../tileEditor.js';
 
-const PINK = '#ff4fd8';
+const PINK = '#7dff6a';   // the Lab's colour (Art lives in the Lab); the name is kept from when Art was a pink tab
 const loaded = {}, sizes = {};
 function load(app, g) {
   if (!loaded[g.file]) {
@@ -104,21 +104,10 @@ function state(app) {
 function setFolder(app, fi) { const F = state(app).F; const f = F.list[(fi + F.list.length) % F.list.length]; app.ui.artFolder = f.id; app.ui.artSel = f.items[0] && f.items[0].id; app.saveUI(); app.render(); }
 function setSel(app, i) { const s = state(app); const it = s.f.items[Math.max(0, Math.min(s.f.items.length - 1, i))]; if (it) { app.ui.artSel = it.id; app.saveUI(); app.render(); } }
 
-// the Sketchbook (sketchbook/): the style sandbox, apart from the games. Opened from every Art page; X on the controller.
-export function openSketchbook() {
-  try { sessionStorage.setItem('ha.return', 'app/'); sessionStorage.setItem('ha.pad', [...(navigator.getGamepads ? navigator.getGamepads() : [])].some(x => x && x.connected) ? '1' : '0'); } catch (e) {}
-  location.href = '../sketchbook/';
-}
-const withSketch = (r) => {
-  const b = plateBtn('books', 'Sketchbook', A(openSketchbook));
-  const m = /<div class="actions">[\s\S]*<\/div>\s*$/.test(r.right);   // after the page's own buttons
-  r.right = m ? r.right.replace(/<\/div>\s*$/, b + '</div>') : r.right + `<div class="actions">${b}</div>`;
-  return r;
-};
-
+// Art opens inside the Lab tab (lab.js), for projects whose Lab has art (projects.js). The Sketchbook has its own tab.
 export default {
-  render(app) { return withSketch(renderArt(app)); },
-  pad(app, input) { if (input.pressed('x')) { openSketchbook(); return; } padArt(app, input); }
+  render(app) { return renderArt(app); },
+  pad(app, input) { padArt(app, input); }
 };
 const renderArt = (app) => {
     const s = state(app);
@@ -127,7 +116,7 @@ const renderArt = (app) => {
     // a game with no art list and no objects (Void Wizard, which is 3D): nothing to draw here yet
     if (!s.F.game.schema.art && !s.F.game.data.template && !Object.keys(s.F.data.objects || {}).length)
       return { right: `<span class="cap acc">Art</span><span class="title clamp2">${esc(s.g.name)}</span><span class="sub">No art to edit yet</span>`,
-        body: `<div class="group">${emptyRow('sprites', esc(s.g.name) + ' is 3D, built in code. Its models can\'t be drawn here yet; its numbers are in the Studio.')}</div>` };
+        body: `<div class="group">${emptyRow('sprites', esc(s.g.name) + ' is 3D, built in code. Its models can\'t be drawn here yet; its numbers are in its Lab.')}</div>` };
     const { g, F, fi, f, si, it } = s, size = it && it.kind === 'image' ? sizeOf(app, g, it) : null;
     const right = it ? `
       <span class="cap acc ell">${esc(g.name)}</span>

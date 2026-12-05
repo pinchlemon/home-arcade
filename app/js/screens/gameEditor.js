@@ -340,7 +340,7 @@ export function openGameEditor(app, g) {
     for (const x of folders) for (const it of x.items) if (it.object === o.base) { f = x.id; item = it.id; }
     if (!item && o.symbol && (ed.game.symbols || {})[o.symbol] && isActor(o)) { f = 'symbols'; item = 'sym:' + o.symbol; }
     if (!item) return '';
-    return bareBtn('sprites', 'Art', A(() => { app.ui.artFolder = f; app.ui.artSel = item; app.saveUI(); app.setTab(2); }));
+    return bareBtn('sprites', 'Art', A(() => { app.ui.artFolder = f; app.ui.artSel = item; app.ui.labView = 'art'; app.saveUI(); app.setTab(1); }));   // Art is in the Lab tab
   }
   function objectsPanel() {
     const all = objects(), ids = Object.keys(all);

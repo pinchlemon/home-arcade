@@ -233,7 +233,7 @@ ui.innerHTML = `
     <button class="k ic" data-a="prev" aria-label="Previous look">${ICON('left')}</button>
     <div class="nm read"><b></b><small></small></div>
     <button class="k ic" data-a="next" aria-label="Next look">${ICON('right')}</button>
-    <button class="k" data-a="dice" aria-label="Roll the dice">${svgText('DICE', '#ff4fd8')}</button>
+    <button class="k" data-a="dice" aria-label="Roll the dice">${svgText('DICE', '#4d7cff')}</button>
     <button class="k ic" data-a="snap" aria-label="Snapshot to the journal">${ICON('display')}</button>
     <button class="k ic" data-a="panel" aria-label="Open the panel">${ICON('dots')}</button>
   </div>
@@ -384,7 +384,7 @@ function drawPanel() {
     const pg = page(list.length);
     body = list.slice(pg.from, pg.to).map((c, j) => { const i = pg.from + j, on = S.cards.includes(c.id);
       return row(i, `<span class="lb"><b>${esc(c.name)}</b><i>${esc(c.hint)}</i></span><span class="tag ${on ? 'acc' : c.set ? '' : 'y'}">${on ? 'In play' : c.set ? 'Card' : 'Prompt'}</span>`, on ? 'cur' : ''); }).join('');
-    foot = `<button class="k acc" data-a="dice">${svgText('DICE', '#ff4fd8')}</button><button class="k" data-a="clearCards">${ICON('trash')}Clear</button>${pager(pg)}`;
+    foot = `<button class="k acc" data-a="dice">${svgText('DICE', '#4d7cff')}</button><button class="k" data-a="clearCards">${ICON('trash')}Clear</button>${pager(pg)}`;
   } else {
     if (!jlist) { jlist = []; journal.all().then(l => { jlist = l; drawPanel(); }).catch(() => {}); }
     const L = jlist, e = L[jsel], per2 = jPer();

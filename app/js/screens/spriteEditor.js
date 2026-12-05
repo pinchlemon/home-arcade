@@ -25,7 +25,7 @@ import { encodeGif } from '../gif.js';
 
 let CLIP = null;   // copied pixels { data, w, h, mask, x, y }, kept while the app is open so they can go to another sprite
 
-const PINK = '#ff4fd8';
+const PINK = '#7dff6a';   // the Lab's colour (the sprite editor opens from the Lab); name kept from when Art was pink
 const ZOOMS = [0.25, 0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 64];
 const TOOLS = [['pencil', 'Pencil'], ['eraser', 'Eraser'], ['fill', 'Fill'], ['shade', 'Shade'], ['shape', 'Shape'], ['picker', 'Picker'], ['select', 'Select'], ['move', 'Move'], ['pan', 'Hand']];
 const TOOL_HELP = { pencil: 'Pencil', eraser: 'Eraser', fill: 'Fill', shade: 'Shade: step pixels along the palette', shape: 'Shapes: line, box, oval', picker: 'Pick a colour', select: 'Select', move: 'Move pixels', pan: 'Hand: move the view' };

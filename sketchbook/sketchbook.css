@@ -1,6 +1,6 @@
 /* Sketchbook: Hedron's design system (app/app.css): dark plates, black wells and readouts, Saira, a ring for what's
-   picked, one colour per section. The Sketchbook belongs to Art, so its colour is Art's pink. */
-:root{--acc:#ff4fd8;--t:#e4e2dc;--mu:#b8b6b0;--di:#8f8d88;--edge:rgba(255,255,255,.10);--plate:#0f0f12;
+   picked, one colour per section. The Sketchbook is its own tab (icosahedron), so its colour is blue. */
+:root{--acc:#4d7cff;--t:#e4e2dc;--mu:#b8b6b0;--di:#8f8d88;--edge:rgba(255,255,255,.10);--plate:#0f0f12;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--t);font-family:Saira,system-ui,sans-serif;font-size:12px;

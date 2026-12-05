@@ -1,5 +1,6 @@
-// Hedron: app shell. Tabs (Arcade, Studio, Art, Sound, Settings) and full-screen tools (the game editor, the art viewer).
-// Studio, Art and Sound all work on one game at a time: the one selected in the Arcade (see games.js).
+// Hedron: app shell. Five tabs, one per Platonic solid, coloured to match the solids in Void Wizard's Void Archon preset:
+// Shelf (dodecahedron), Lab (cube), Sketchbook (icosahedron), Ideas (octahedron), Settings (tetrahedron).
+// The Lab works on the project selected on the Shelf (see games.js, projects.js). Full-screen tools open over the tabs.
 import { well, solidSvg, rasterSolid, paintSolid, icon, iconPlace } from './pixel.js';
 import * as S from './store.js';
 import * as input from './input.js';
@@ -9,10 +10,10 @@ import { clearAllNav } from './padnav.js';
 import { BUILD } from './build.js';
 import { hardUpdate } from './update.js';
 import { A, resetActions, getAction, esc, setRows, rows } from './ui.js';
-import arcade from './screens/arcade.js';
-import studio from './screens/studio.js';
-import art from './screens/art.js';
-import sound from './screens/soundTab.js';
+import shelf from './screens/shelf.js';
+import lab from './screens/lab.js';
+import sketchbook from './screens/sketchbookTab.js';
+import ideas from './screens/ideas.js';
 import settings from './screens/settings.js';
 import { unseenCount } from './screens/sync.js';
 import * as launch from './launch.js';
@@ -21,11 +22,11 @@ import { openIconEditor, slotOf, applySlots, HOST, hasText } from './iconEditor.
 import { applyOrder } from './arrange.js';
 
 export const SECTIONS = [
-  { name: 'Arcade', solid: 'dodeca', color: '#ff5a1f', page: arcade },
-  { name: 'Studio', solid: 'cube', color: '#7dff6a', page: studio },
-  { name: 'Art', solid: 'icosa', color: '#ff4fd8', page: art },
-  { name: 'Sound', solid: 'octa', color: '#4d7cff', page: sound },
-  { name: 'Settings', solid: 'tetra', color: '#ffd23f', page: settings }
+  { name: 'Shelf', solid: 'dodeca', color: '#ff4fd8', page: shelf },
+  { name: 'Lab', solid: 'cube', color: '#7dff6a', page: lab },
+  { name: 'Sketchbook', solid: 'icosa', color: '#4d7cff', page: sketchbook },
+  { name: 'Ideas', solid: 'octa', color: '#ffd23f', page: ideas },
+  { name: 'Settings', solid: 'tetra', color: '#ff5a1f', page: settings }
 ];
 
 const root = document.getElementById('app');
@@ -60,7 +61,8 @@ export const app = {
   render
 };
 // the screen icons are seen on (the icon editor's "Seen on")
-iconPlace(() => app.overlay ? (app.overlay.place || '') : (SECTIONS[app.ui.tab] || {}).name || '');
+// (a tab can name its own place: the Lab keeps the old Studio, Art and Sound names so their customizations still apply)
+iconPlace(() => { if (app.overlay) return app.overlay.place || ''; const s = SECTIONS[app.ui.tab] || {}; return (s.page && s.page.place ? s.page.place(app) : s.name) || ''; });
 window.__app = app; // handy for debugging in the browser console
 const leave = () => { const pg = SECTIONS[app.ui.tab] && SECTIONS[app.ui.tab].page; if (pg && pg.leave) pg.leave(app); };
 if (!SECTIONS[app.ui.tab]) app.ui.tab = 0;

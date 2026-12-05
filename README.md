@@ -2,6 +2,8 @@
 
 ## Hedron app (`app/`)
 
+**Five tabs, one per Platonic solid:** **Shelf** (dodecahedron, pink: every project; Play, or open its Lab), **Lab** (cube, green: the selected project's own tools, listed in `app/js/projects.js`), **Sketchbook** (icosahedron, blue: the style sandbox's studies), **Ideas** (octahedron, yellow: every project's Lab ideas, with Ask Claude) and **Settings** (tetrahedron, orange). Hedron has no general game editor any more: Crab Platformer keeps its level editor, art and sprite editor in its Lab, Void Wizard its Lab, features and settings, and the plain code games have an empty Lab slot for later. Some notes below still describe the older Arcade, Studio, Art and Sound tabs; those tools now open from a project's Lab.
+
 Hedron (the repo is still called home-arcade, so the web address is unchanged): play every game with a controller, and make small games on the phone with the touchscreen. Open https://pinchlemon.github.io/home-arcade/app/ in Safari and use Add to Home Screen. It works offline.
 
 - **Arcade**: every game in this repo. The game you select here is the one the Studio, Art and Sound tabs work on (marked Editing). D-pad picks, A plays, X edits.
