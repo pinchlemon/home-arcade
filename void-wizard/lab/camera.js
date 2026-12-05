@@ -12,7 +12,8 @@ LAB.shelf('camera', 'Camera', (game) => {
     if (!(LAB.get('camera.stick') ?? 1) || game.DUEL) { if (yaw || zoom !== 1 || pitch) { yaw = 0; zoom = 1; pitch = 0; game.MOD.turn = game.labLockTurn || 0; } game.labCamYaw = 0; return; }
     const gp = game.pad; if (!gp) return;
     const dz = (a) => (Math.abs(a) < 0.2 ? 0 : (a - Math.sign(a) * 0.2) / 0.8);
-    const rx = dz(gp.axes[2] || 0) * (LAB.get('camera.invertX') ? -1 : 1), ry = dz(gp.axes[3] || 0) * (LAB.get('camera.invertY') ? -1 : 1);   // Invert left/right, Invert up/down
+    const busy = game.labStickBusy;   // something else has the right stick (Passing's dart aim)
+    const rx = busy ? 0 : dz(gp.axes[2] || 0) * (LAB.get('camera.invertX') ? -1 : 1), ry = busy ? 0 : dz(gp.axes[3] || 0) * (LAB.get('camera.invertY') ? -1 : 1);   // Invert left/right, Invert up/down
     if (rx && !(game.you && game.you.labLocked)) yaw -= rx * dt * 2.4 * (LAB.get('camera.stickSpeed') ?? 1);   // locked on, it picks targets instead
     const aimY = game.you && game.you.labAiming && game.you.labAimStick;
     if (ry && !aimY) {
