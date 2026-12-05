@@ -1,6 +1,6 @@
 // Study: Tank. An aquarium or terrarium to set up with reef creatures (kit/reef.js, kept from the Reef study or rolled
 // here) and rocks, wood and pebbles (kit/tank.js). Each creature is STATIC (sways in place), ANCHORED (its root held,
-// its arms springy: grab and pull them, they spring back) or FREE (loose: it sinks or falls, rolls, rests on the floor).
+// its arms springy: pull one and let go, it keeps its new shape) or FREE (loose: it sinks or falls, rolls, rests on the floor).
 // Tanks are kept on the phone (localStorage ha.tanks), several of them.
 // Touch: tap a thing to pick it; drag with the tool (HAND pulls arms, MOVE slides it, TURN, SIZE); drag empty space to
 // turn the camera, pinch to zoom. Controller: stick moves the cursor, hold A to use the tool, B next tool, X adds a new
@@ -64,7 +64,7 @@ SKETCH.study({
       if (item.type === 'reef') {
         const spec = { ...item.spec, 'reef.detail': (item.spec['reef.detail'] || 1) * v('tank.detail') };
         th.R = KIT.reef(scene, { spec, backdrop: false, physics: true, float: false }); th.spec = spec;
-        th.R.group.renderOrder = 1;
+        th.R.group.renderOrder = 1; if (item.pose) th.R.setPose(item.pose);
       } else th.obj = decor(item);
       place(th); return th;
     }
@@ -102,7 +102,10 @@ SKETCH.study({
       grab = { th, j }; th.R.grab(j, lp); return true;
     }
     function dragTo(wp) { if (!grab) return; grab.th.R.grab(grab.j, grab.th.R.group.worldToLocal(wp.clone())); }
-    function letGo() { if (grab) grab.th.R.release(); grab = null; }
+    function letGo() {   // the arm stays where it was left: its shape becomes the one it springs back to
+      if (grab) { const th = grab.th; th.R.release(); th.R.keepPose(); th.item.pose = th.R.getPose(); changed(); }
+      grab = null;
+    }
 
     // ---- touch
     let drag = null;   // { mode: 'tool' | 'camera', x, y, plane point }
@@ -111,20 +114,21 @@ SKETCH.study({
       if (kit.panelOpen() || sheetOpen) return;
       if (type === 'pointerdown') {
         const rc = screenRay(x, y), hit = pick(rc);
-        drag = { x, y, moved: false };
+        drag = { x, y, x0: x, y0: y, moved: false, started: false };
         if (hit) {
-          sel = hit.i; drawBar(); drag.mode = 'tool'; drag.point = hit.point;
-          const th = things[sel];
-          if (tool === 0) { grabAt(th, hit.point); cam.getWorldDirection(tmp); plane.setFromNormalAndCoplanarPoint(tmp, hit.point); }
-          if (tool === 1) plane.set(new T.Vector3(0, 1, 0), -K.floor(th.item.x, th.item.z));
+          if (hit.i !== sel) { sel = hit.i; drawBar(); }   // a tap picks it; the tool only starts if the finger then drags
+          drag.mode = 'tool'; drag.point = hit.point;
         } else drag.mode = 'camera';
       } else if (type === 'pointermove' && drag) {
-        const dx = x - drag.x, dy = y - drag.y; drag.x = x; drag.y = y; drag.moved = true;
+        const dx = x - drag.x, dy = y - drag.y; drag.x = x; drag.y = y;
+        if (!drag.started) { if (Math.hypot(x - drag.x0, y - drag.y0) < 8) return; drag.started = true; startTool(); }   // a small wobble is still a tap
+        drag.moved = true;
         if (drag.mode === 'camera') { kit.turnCamera(dx, dy); return; }
+        if (drag.mode !== 'tool') return;
         const th = things[sel]; if (!th) return;
         const rc = screenRay(x, y);
         if (tool === 0 && grab) { if (rc.ray.intersectPlane(plane, tmp)) dragTo(tmp); }
-        else if (tool === 1) { if (rc.ray.intersectPlane(plane, tmp)) { th.item.x = Math.max(-K.W / 2 + 0.5, Math.min(K.W / 2 - 0.5, tmp.x)); th.item.z = Math.max(-K.D / 2 + 0.5, Math.min(K.D / 2 - 0.5, tmp.z)); place(th); if (th.R) th.R.resetPose(); } }
+        else if (tool === 1) { if (rc.ray.intersectPlane(plane, tmp)) { th.item.x = Math.max(-K.W / 2 + 0.5, Math.min(K.W / 2 - 0.5, tmp.x + drag.off.x)); th.item.z = Math.max(-K.D / 2 + 0.5, Math.min(K.D / 2 - 0.5, tmp.z + drag.off.z)); place(th); if (th.R) th.R.resetPose(); } }
         else if (tool === 2) { th.item.yaw += dx * 0.012; place(th); }
         else if (tool === 3) { th.item.scale = Math.max(0.3, Math.min(3, th.item.scale * Math.exp(-dy * 0.006))); place(th); if (th.R) th.R.resetPose(); }
       } else if (type === 'pointerup' || type === 'pointercancel') {
@@ -133,6 +137,13 @@ SKETCH.study({
       }
     }
 
+    // the tool starts once a drag is clearly a drag: Hand takes the arm under the finger, Move keeps where on it you held it
+    function startTool() {
+      if (drag.mode !== 'tool') return;
+      const th = things[sel]; if (!th) return;
+      if (tool === 0) { grabAt(th, drag.point); cam.getWorldDirection(tmp); plane.setFromNormalAndCoplanarPoint(tmp, drag.point); }
+      if (tool === 1) { const y = K.floor(th.item.x, th.item.z); plane.set(new T.Vector3(0, 1, 0), -y); drag.off = new T.Vector3(); const rc = screenRay(drag.x0, drag.y0); if (rc.ray.intersectPlane(plane, tmp)) drag.off.set(th.item.x - tmp.x, 0, th.item.z - tmp.z); }
+    }
     // ---- the bars: what's picked and the tank
     const bar = document.createElement('div'); bar.className = 'tank-bar';
     Object.assign(bar.style, { position: 'fixed', left: '50%', transform: 'translateX(-50%)', top: '64px', zIndex: 6, display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center', maxWidth: '96vw' });
@@ -144,6 +155,7 @@ SKETCH.study({
       bar.append(btn(TOOLS[tool], nextTool, true));
       if (th) {
         if (th.R) bar.append(btn(MODES[th.item.mode], () => { th.item.mode = (th.item.mode + 1) % 3; th.R.resetPose(); place(th); changed(); }));
+        if (th.R && th.R.bent()) bar.append(btn('Unbend', () => { th.R.unbend(); delete th.item.pose; changed(); }));
         bar.append(btn('Copy', () => { const it = JSON.parse(JSON.stringify(th.item)); it.x = Math.min(K.W / 2 - 0.5, it.x + 1.2); tank.items.push(it); things.push(spawn(it)); sel = things.length - 1; changed(); }));
         bar.append(btn('Del', removeSel));
       }
@@ -202,10 +214,10 @@ SKETCH.study({
         const cp = tmp2.set(cursor.x, K.floor(cursor.x, cursor.z) + (tool === 0 ? cursor.h : 0.05), cursor.z);
         if (holding && th && !drag) {
           if (tool === 0) { if (!grab) grabAt(th, cp); else dragTo(cp); }
-          else if (tool === 1) { th.item.x = cursor.x; th.item.z = cursor.z; place(th); th.moved = true; }
+          else if (tool === 1) { if (!th.off) th.off = { x: th.item.x - cursor.x, z: th.item.z - cursor.z }; th.item.x = cursor.x + th.off.x; th.item.z = cursor.z + th.off.z; place(th); th.moved = true; }
           else if (tool === 2) { th.item.yaw += input.x * dt * 2.5; place(th); th.moved = true; }
           else if (tool === 3) { th.item.scale = Math.max(0.3, Math.min(3, th.item.scale * Math.exp(-input.z * dt * 1.5))); place(th); th.moved = true; }
-        } else if (!drag) { if (grab) letGo(); if (th && th.moved) { th.moved = false; if (th.R) th.R.resetPose(); changed(); } }
+        } else if (!drag) { if (grab) letGo(); if (th) th.off = null; if (th && th.moved) { th.moved = false; if (th.R) th.R.resetPose(); changed(); } }
         if (kit.pressed('x') && !sheetOpen) add({ type: 'reef', name: 'New', spec: full({ ...KIT.REEF.random(), 'reef.density': 2000 }) });
         if (kit.pressed('l3')) removeSel();
         // creatures: their own motion, and the loose and anchored ones' skeletons
