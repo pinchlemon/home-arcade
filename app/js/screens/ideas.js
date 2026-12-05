@@ -5,6 +5,7 @@
 import { A, esc, row, digits, pager, plateBtn, iconBtn, bareBtn, pageOf, emptyRow, rows } from '../ui.js';
 import * as games from '../games.js';
 import { toolsOf } from '../projects.js';
+import { askLine } from '../refs.js';
 
 const loaded = {};
 const labGames = () => games.CODE_GAMES.filter(g => toolsOf(g).includes('lab'));
@@ -34,7 +35,7 @@ function ask(app, x) {
   const D = data(app, x.g), folder = x.g.file;
   const req = `Hedron Lab idea for ${x.g.name} (repo pinchlemon/home-arcade, folder ${folder}).\n` +
     `Read CLAUDE.md and engine/features.md (the Lab part), then build this as new Lab toys on the right shelf (or a new shelf), and open a PR:\n\n${x.it.text.trim()}\n\n` +
-    'Shelves it has now: ' + ((games.getPath(D, 'lab.shelves') || []).join(', ') || 'none') + '\n' + 'Its id is ' + x.it.id + ': once built, remove it from lab.ideas and add the id to lab.done.\n';
+    'Shelves it has now: ' + ((games.getPath(D, 'lab.shelves') || []).join(', ') || 'none') + '\n' + 'Its id is ' + x.it.id + ': once built, remove it from lab.ideas and add the id to lab.done.\n' + askLine(folder);
   const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(req) : Promise.reject()).then(() => app.toast('Copied')).catch(() => prompt('Copy this and paste it to Claude:', req));
   if (navigator.share) navigator.share({ title: 'Lab idea for ' + x.g.name, text: req }).catch(e => { if (!e || e.name !== 'AbortError') copy(); });
   else copy();

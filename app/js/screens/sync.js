@@ -2,6 +2,7 @@
 // tab shows a dot while there is something to push. Each game's changes are applied on top of the
 // game.json that is on GitHub at that moment, so anything changed elsewhere (by Claude, or on the computer)
 // is kept. Sprites drawn on the phone go up as files (their .aseprite and .png; new ones are added to studio.json).
+// References (refs.js) go up as their uploaded files plus refs.json and README.md, replayed on the list on GitHub.
 // Everything goes up in one commit (git data API).
 import { icon } from '../pixel.js';
 import * as S from '../store.js';
@@ -11,6 +12,7 @@ import { openReview, openCustomReview } from './review.js';
 import * as custom from '../custom.js';
 import * as made from '../newGame.js';
 import * as store from '../artStore.js';
+import * as refs from '../refs.js';
 
 const BLUE = '#4d7cff';
 let busy = false, remoteLog = null, remoteAt = 0;
@@ -36,6 +38,11 @@ export function changeList() {
   }
   // games deleted in the Arcade that are still on GitHub
   for (const d of made.toDelete()) out.push({ gone: d, game: { file: d.file, name: d.name }, name: d.name, settings: 0, art: [], meta: 'Deleted · comes off GitHub', act: 'Delete' });
+  // references: each project's and the shared board
+  for (const b of refs.boards()) {
+    const n = refs.pendingCount(b); if (!n) continue;
+    out.push({ refs: b, game: { file: '_refs:' + b }, name: refs.pendingName(b), settings: 0, art: [], meta: n + (n === 1 ? ' change' : ' changes') + ' · edited ' + games.ago(refs.pendingEdited(b)), act: 'Changed' });
+  }
   // the app's own customizations (icons, button text, order) go up as app/custom.json
   const cn = custom.count();
   if (cn) out.push({ custom: true, game: { file: '_custom' }, name: 'App customizations', settings: 0, art: [], meta: cn + (cn === 1 ? ' change' : ' changes') + ' · ' + custom.changes().map(c => c.label.toLowerCase()).join(', '), act: 'Changed' });
@@ -46,7 +53,7 @@ export function changeList() {
 // what is there as seen; a new change brings the dot back. (The changes themselves stay listed until pushed or discarded.)
 // What a game's changes amount to right now (only settings that really differ from GitHub). The dot compares this with what you last
 // looked at, so changing something and changing it back leaves it as it was and brings nothing back.
-const signature = (file) => file === '_custom' ? JSON.stringify(custom.snapshot()) : sig2(file);
+const signature = (file) => file === '_custom' ? JSON.stringify(custom.snapshot()) : file.startsWith('_refs:') ? String(refs.pendingCount(file.slice(6))) + '@' + refs.pendingEdited(file.slice(6)) : sig2(file);
 const sig2 = (file) => { const o = games.getEdits(file).overrides; return JSON.stringify([games.realChanges(file).sort().map(p => [p, o[p]]), store.dirtyFor(file).map(r => [r.itemId, r.edited])]); };
 export const unseenCount = () => { const seen = S.getSync().seen || {}; return changeList().filter(c => seen[c.game.file] !== signature(c.game.file)).length; };
 export function markSeen(g) { const sy = S.getSync(); sy.seen = { ...(sy.seen || {}), [g.file]: signature(g.file) }; S.setSync(sy); }
@@ -79,10 +86,29 @@ export async function pushAll(app, quiet) {
   try {
     const branch = app.settings.branch, ref = await gh(app, `git/ref/heads/${encodeURIComponent(branch)}`), head = ref.object.sha;
     const base = await gh(app, `git/commits/${head}`), tree = [], pushed = [], art = [], schemaChanged = [];
-    let snap = null;
-    const newGames = [], madeDone = [], goneGames = [];
+    let snap = null, baseFiles = null;
+    const newGames = [], madeDone = [], goneGames = [], refsDone = [];
     for (const it of items) {
       if (it.gone) { goneGames.push(it.game.file); continue; }
+      if (it.refs) {
+        const dir = refs.dirOf(it.refs);
+        let cur = null;
+        try { cur = JSON.parse(b64decode((await gh(app, `contents/${dir}/refs.json?ref=${encodeURIComponent(branch)}`)).content)); } catch (e) { if (e.status !== 404) throw e; }
+        const title = it.refs === refs.SHARED ? 'Shared' : (games.CODE_GAMES.find(g => g.file === it.refs) || { name: it.refs }).name;
+        const plan = await refs.pushPlan(it.refs, cur, title);
+        for (const u of plan.uploads) {
+          const b = await gh(app, 'git/blobs', { content: store.toBase64(u.bytes), encoding: 'base64' });
+          tree.push({ path: u.path, mode: '100644', type: 'blob', sha: b.sha });
+        }
+        if (plan.removals.length) {   // only files that are really there
+          if (!baseFiles) baseFiles = new Set(((await gh(app, `git/trees/${base.tree.sha}?recursive=1`)).tree || []).map(e => e.path));
+          for (const p of plan.removals) if (baseFiles.has(p)) tree.push({ path: p, mode: '100644', type: 'blob', sha: null });
+        }
+        tree.push({ path: dir + '/refs.json', mode: '100644', type: 'blob', content: plan.json });
+        tree.push({ path: dir + '/README.md', mode: '100644', type: 'blob', content: plan.readme });
+        refsDone.push([it.refs, plan.doc]);
+        continue;
+      }
       if (it.custom) { snap = custom.snapshot(); tree.push({ path: 'app/custom.json', mode: '100644', type: 'blob', content: custom.fileText(snap) }); continue; }
       if (it.fresh) {
         // a game made on this phone: all its files, game.json with the edits in, and a line in games/index.json
@@ -136,12 +162,13 @@ export async function pushAll(app, quiet) {
     }
     const t = await gh(app, 'git/trees', { base_tree: base.tree.sha, tree });
     const what = (i) => [i.fresh ? 'new game' : '', i.settings ? 'settings' : '', i.art.length ? i.art.map(r => r.name).slice(0, 3).join(', ') + (i.art.length > 3 ? '…' : '') : ''].filter(Boolean).join(' and ');
-    const message = items.length === 1 && items[0].gone ? `Hedron: delete ${items[0].name}` : items.length === 1 && items[0].custom ? 'Hedron: update app customizations' : items.length === 1 ? `Studio: update ${items[0].name} (${what(items[0])})` : `Studio: update ${items.length} games (${items.slice(0, 3).map(i => i.name).join(', ')}${items.length > 3 ? '…' : ''})`;
+    const message = items.length === 1 && items[0].refs ? `Hedron: update ${items[0].name}` : items.length === 1 && items[0].gone ? `Hedron: delete ${items[0].name}` : items.length === 1 && items[0].custom ? 'Hedron: update app customizations' : items.length === 1 ? `Studio: update ${items[0].name} (${what(items[0])})` : `Studio: update ${items.length} games (${items.slice(0, 3).map(i => i.name).join(', ')}${items.length > 3 ? '…' : ''})`;
     const c = await gh(app, 'git/commits', { message: message + '\n\nPushed from Hedron on the phone.', tree: t.sha, parents: [head] });
     await gh(app, `git/refs/heads/${encodeURIComponent(branch)}`, { sha: c.sha }, 'PATCH');
     for (const f of pushed) { const e = games.getEdits(f); e.dirty = false; games.setEdits(f, e); games.forgetGame(f); }
     if (art.length) await store.markPushed(art);
     if (snap) custom.markPushed(snap);
+    for (const [b, doc] of refsDone) refs.markPushed(b, doc);
     // games made on the phone: the phone's game.json becomes what was pushed, and its edits are now part of it
     for (const m of madeDone) { await store.putFile(m.file + '/game.json', new TextEncoder().encode(m.text), 'application/json'); games.resetEdits(m.file); games.forgetGame(m.file); }
     for (const g of newGames) if (g) made.markPushed(g.file);
@@ -180,6 +207,7 @@ export function syncGroup(app, plateBtn, A, n) {
   if (view === 'changes') {
     items = changes.map(c => c.gone
       ? { art: icon('trash', '#e4e2dc'), name: c.name, meta: c.meta, tag: 'Keep', tagColor: BLUE, act: A(() => { if (!confirm(`Keep ${c.name}? It stays on GitHub and comes back to the Arcade.`)) return; games.undeleteMade(c.gone); app.render(); }) }
+      : c.refs ? { art: icon('pin', '#e4e2dc'), name: c.name, meta: c.meta, tag: 'Refs', tagColor: 'var(--muted)' }
       : { art: icon(c.custom ? 'edit' : 'code', '#e4e2dc'), name: c.name, meta: c.meta, tag: 'Review', tagColor: BLUE, act: A(() => c.custom ? openCustomReview(app) : openReview(app, c.game)) });
     // customizations with nothing to push still get a row, for export and import
     if (!changes.some(c => c.custom) && Object.keys(custom.snapshot()).length) items.push({ art: icon('edit', '#e4e2dc'), name: 'App customizations', meta: 'Pushed · export or import', tag: 'Open', tagColor: 'var(--muted)', act: A(() => openCustomReview(app)) });

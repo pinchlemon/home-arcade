@@ -1,19 +1,20 @@
 // Lab (cube): the tools of the project selected on the Shelf (projects.js says which it has).
 // Crab Platformer's own editor (levels, objects, logic, art and its sprite editor), Void Wizard's Lab,
-// features and settings. A project with no tools yet shows an empty Lab slot.
-// Art and Sound open inside this tab (their own screens, art.js and soundTab.js); Back or B returns to the list.
+// features and settings. Every project has its Refs and the Shared refs (refs.js).
+// Art, Sound and Refs open inside this tab (their own screens, art.js and soundTab.js); Back or B returns to the list.
 // Controller: D-pad picks, A opens, X plays, B goes back from Art or Sound. Nothing here switches tabs: the tab bar does.
 import { icon } from '../pixel.js';
 import { A, esc, row, plateBtn, pager, pageOf, emptyRow, rows } from '../ui.js';
 import * as games from '../games.js';
-import { toolsOf } from '../projects.js';
+import { toolsOf, needsGame } from '../projects.js';
 import { openGameEditor } from './gameEditor.js';
 import art from './art.js';
 import sound from './soundTab.js';
+import { refsScreen, metaOf as refsMeta } from './refs.js';
 
-const SUB = { art, sound };
+const SUB = { art, sound, refs: refsScreen('game'), shared: refsScreen('shared') };
 // the old screen names, so icons, text and button orders already customized there still apply
-const PLACE = { art: 'Art', sound: 'Sound' };
+const PLACE = { art: 'Art', sound: 'Sound', refs: 'Refs', shared: 'Refs' };
 
 const loaded = {};
 function info(app, g) {
@@ -35,7 +36,7 @@ function info(app, g) {
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
 function parts(app, g, k) {
-  if (!toolsOf(g).length) return [];   // no Lab yet: nothing to load
+  if (!toolsOf(g).length) return [];
   const edit = (tab) => () => { app.ui.geTab = tab; app.saveUI(); openGameEditor(app, g); };
   const sub = (id) => () => { app.ui.labView = id; app.saveUI(); app.render(); };
   const dots = '…';
@@ -47,6 +48,8 @@ function parts(app, g, k) {
     logic: { icon: 'events', name: 'Logic', meta: k ? (k.graphs ? plural(k.graphs, 'graph', 'graphs') + ' · ' + plural(k.boxes, 'box', 'boxes') : 'No boxes yet') : dots, go: edit('logic') },
     art: { icon: 'sprites', name: 'Art', meta: k ? (k.art ? plural(k.art, 'picture', 'pictures') : 'No pictures yet') : dots, go: sub('art') },
     sound: { icon: 'sounds', name: 'Sound', meta: k ? (k.sounds ? plural(k.sounds, 'sound', 'sounds') : 'No sounds yet') : dots, go: sub('sound') },
+    refs: { icon: 'pin', name: 'Refs', meta: refsMeta(app, 'game'), go: sub('refs') },
+    shared: { icon: 'pin', name: 'Shared refs', meta: refsMeta(app, 'shared'), go: sub('shared') },
     settings: { icon: 'controller', name: 'Settings', meta: k ? (k.groups.length ? plural(k.groups.length, 'group', 'groups') + ' · ' + k.groups.slice(0, 3).join(', ') : 'None yet') : dots, go: edit('settings') }
   };
   return toolsOf(g).map(id => ({ id, tag: 'Open', ...ALL[id] }));
@@ -66,7 +69,7 @@ export default {
     const g = games.currentGame(app);
     const sp = subOf(app); if (sp) return withBack(app, sp.render(app));
     if (!g) return { right: '<span class="cap acc">Lab</span><span class="title">No project</span>', body: '' };
-    const all = parts(app, g, toolsOf(g).length ? info(app, g) : null);
+    const all = parts(app, g, needsGame(g) ? info(app, g) : null);
     const right = `
       <span class="cap acc">Lab</span>
       <span class="title clamp2" data-of="${esc(g.name)}" data-f="title">${esc(g.name)}</span>
@@ -95,8 +98,8 @@ export default {
   pad(app, input) {
     const g = games.currentGame(app); if (!g) return;
     const sp = subOf(app);
-    if (sp) { if (input.pressed('b')) back(app); else if (sp.pad) sp.pad(app, input); return; }
-    const all = parts(app, g, toolsOf(g).length ? info(app, g) : null), i = app.ui.labSel | 0;
+    if (sp) { if (input.pressed('b')) { if (!(sp.back && sp.back(app))) back(app); } else if (sp.pad) sp.pad(app, input); return; }
+    const all = parts(app, g, needsGame(g) ? info(app, g) : null), i = app.ui.labSel | 0;
     const pick = (n) => { app.ui.labSel = Math.max(0, Math.min(all.length - 1, n)); app.saveUI(); app.render(); };
     if (input.pressed('down')) pick(i + 1);
     else if (input.pressed('up')) pick(i - 1);
