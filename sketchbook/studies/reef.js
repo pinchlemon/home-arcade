@@ -11,10 +11,14 @@ SKETCH.study({
   idea: 'Sea creatures grown from a few numbers: a body, thousands of tiny parts. Brush them, pulse them, roll new species.',
   hint: '<b>Touch / mouse</b> brush the creature · drag beside it to spin it · <b>New</b> another of its kind · <b>Mutate</b> a new species<br><b>Controller</b> stick moves the hand · A pulse · B new · X mutate · L3 keep · <b>Look</b> L1/R1 · <b>Snap</b> Select · <b>Panel</b> Start',
   looks: [
-    { name: 'Velvet worm', how: 'A worm in short velvet fur (stacked see-through shells) and a fine coat of hairs, with a ruffled frill running along both edges. It undulates as a wave travels down it; red shadows instead of grey make it look lit from inside.',
-      recipe: { 'stage.shade': 2, 'reef.body': 0, 'reef.palette': 8, 'reef.thick': 1.2, 'reef.curl': 0.6, 'reef.part': 5, 'reef.density': 2500, 'reef.len': 0.16, 'reef.width': 0.3, 'reef.fur': 1,
-        'reef.l2part': 8, 'reef.l2where': 5, 'reef.l2density': 1100, 'reef.l2len': 0.2, 'reef.l2width': 0.3, 'reef.l2col': 0, 'reef.bend': 0.7, 'reef.wave': 0.25, 'reef.sss': 0.6, 'reef.wax': 0.35,
-        'reef.backdrop': 0, 'reef.seed': 4, 'tone.sat': 0.15, 'screen.vignette': 0.25, 'screen.grain': 0.12, 'view.dist': 9, 'view.pitch': 12, 'view.fov': 30 } },
+    { name: 'Velvet worm', how: 'A fat worm in fine velvet (many thin strands, each its own shade) with a round furry head, a dark ruffle along its back and cream frills down both upper edges. Studio light: soft from all round, film-like colour. It slowly writhes; its frills flutter.',
+      recipe: { 'stage.shade': 2, 'reef.studio': 1, 'reef.body': 0, 'reef.palette': 10, 'reef.thick': 1.35, 'reef.curl': 0.2, 'reef.seed': 4, 'reef.head': 1.1,
+        'reef.part': 5, 'reef.density': 0, 'reef.fur': 0.8, 'reef.furLayers': 18, 'reef.furFine': 3.5,
+        'reef.l2part': 6, 'reef.l2where': 8, 'reef.l2density': 4000, 'reef.l2len': 0.14, 'reef.l2width': 0.35, 'reef.l2col': 0, 'reef.splay': 0.25,
+        'reef.ruf': 1, 'reef.rufWidth': 0.6, 'reef.rufWaves': 14, 'reef.rufDepth': 0.9, 'reef.rufIn': 4, 'reef.rufOut': 1,
+        'reef.ruf2': 2, 'reef.ruf2Width': 0.75, 'reef.ruf2Waves': 9, 'reef.ruf2Depth': 0.6, 'reef.ruf2Lift': 1.6, 'reef.ruf2In': 2, 'reef.ruf2Out': 3,
+        'reef.bend': 0.4, 'reef.wave': 0, 'reef.sway': 0.1, 'reef.sss': 0.35, 'reef.wax': 0.25, 'reef.backdrop': 0,
+        'screen.vignette': 0.2, 'screen.grain': 0.06, 'view.dist': 9, 'view.pitch': 24, 'view.fov': 30 } },
     { name: 'Coral bloom', how: 'A branching coral with a bumpy beaded skin and pom-poms of spines at every branch end, their tips dark. A few stalked balls in patches. It sways from the root; soft light, a waxy glow, a close-up lens blur.',
       recipe: { 'stage.shade': 2, 'reef.body': 1, 'reef.palette': 0, 'reef.part': 1, 'reef.density': 3000, 'reef.len': 0.06, 'reef.col': 3, 'reef.fur': 0.4,
         'reef.l2part': 1, 'reef.l2where': 6, 'reef.l2density': 1800, 'reef.l2len': 0.32, 'reef.l2width': 0.12, 'reef.l2col': 0, 'reef.tips': 0.55,
@@ -107,7 +111,7 @@ SKETCH.study({
         if (kit.pressed('x')) mutate();
         if (kit.pressed('l3')) keepIt();
         // fitted to the screen: as big as the camera shows across the narrower way, whatever its shape
-        const fov = (cam.fov * Math.PI) / 180, half = Math.tan(fov / 2) * v('view.dist'), fit = Math.min(half * 0.8, half * cam.aspect * 1.2);
+        const fov = (cam.fov * Math.PI) / 180, half = Math.tan(fov / 2) * v('view.dist'), fit = Math.min(half * 0.8, half * cam.aspect * 1.0);
         R.group.scale.setScalar(fit / (R.radius || 1));
         R.update(dt, active ? hand.local : null);
         dot.visible = !!active; if (active) { R.group.updateMatrixWorld(); dot.position.copy(toWorld(hand.local)); }
