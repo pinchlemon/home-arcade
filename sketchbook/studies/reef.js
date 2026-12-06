@@ -13,8 +13,8 @@ SKETCH.study({
   looks: [
     { name: 'Velvet worm', how: 'A fat worm in fine velvet with a fluffy head, a dark ruffle along its back and two cream frills down each upper edge. One key light with shadows, soft studio light round it, film-like colour.',
       recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.body': 0, 'reef.palette': 10, 'reef.thick': 1.35, 'reef.curl': 0.2, 'reef.seed': 4, 'reef.head': 0.85,
-        'reef.part': 5, 'reef.density': 0, 'reef.fur': 0.45, 'reef.furLayers': 18, 'reef.furFine': 3.5, 'reef.furHead': 4.5,
-        'reef.ruf': 1, 'reef.rufWidth': 0.6, 'reef.rufWaves': 6, 'reef.rufDepth': 0.9, 'reef.rufIn': 4, 'reef.rufOut': 3,
+        'reef.part': 5, 'reef.density': 0, 'reef.fur': 0.45, 'reef.furLayers': 28, 'reef.furFine': 3.5, 'reef.furHead': 2.5,
+        'reef.ruf': 1, 'reef.rufWidth': 0.6, 'reef.rufWaves': 6, 'reef.rufDepth': 0.9, 'reef.rufIn': 4, 'reef.rufOut': 2,
         'reef.ruf2': 2, 'reef.ruf2Width': 0.7, 'reef.ruf2Waves': 4.5, 'reef.ruf2Depth': 0.6, 'reef.ruf2Lift': 1.6, 'reef.ruf2In': 2, 'reef.ruf2Out': 3,
         'reef.ruf3': 2, 'reef.ruf3Width': 0.5, 'reef.ruf3Waves': 3.5, 'reef.ruf3Depth': 0.35, 'reef.ruf3Lift': 0.9, 'reef.ruf3In': 1, 'reef.ruf3Out': 2,
         'reef.bend': 0.4, 'reef.wave': 0, 'reef.sway': 0.1, 'reef.sss': 0.25, 'reef.wax': 0.12, 'reef.backdrop': 4,
