@@ -7,6 +7,7 @@
 // creature, L3 deletes, LT/RT lower and raise the hand.
 SKETCH.study({
   id: 'tank',
+  shelves: ['tank', 'reef'],
   name: 'Tank',
   pointer: true,
   actName: 'Add',

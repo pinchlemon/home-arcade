@@ -6,6 +6,7 @@
 // tool, triggers lift a grabbed point, L3 a new sheet. Keys: WASD hand, Space use, 1-5 tools, N new sheet.
 SKETCH.study({
   id: 'paper',
+  shelves: ['paper'],
   name: 'Paper',
   pointer: true,
   actName: 'Tool',

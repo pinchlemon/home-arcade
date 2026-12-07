@@ -4,6 +4,7 @@
 // the journal saves its recipe like any look.
 SKETCH.study({
   id: 'patch',
+  shelves: ['psrc', 'prep', 'pcol', 'pmov'],
   name: 'Patch',
   actName: 'Mutate',
   hopName: 'Shuffle',

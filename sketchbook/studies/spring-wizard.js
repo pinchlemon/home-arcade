@@ -3,6 +3,7 @@
 // Each look is a different feel: the same three numbers (speed, settle, kick) set four ways. A dashes, B hops.
 SKETCH.study({
   id: 'spring-wizard',
+  shelves: ['wizard', 'spring'],
   name: 'Spring wizard',
   actName: 'Dash',
   idea: 'Everything that moves is a spring. Same wizard, four feels: swap them and dash about.',

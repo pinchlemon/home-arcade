@@ -5,6 +5,7 @@
 // Controller: stick walks, RT sprints, A wander on/off, B targets, X chart. Keys: WASD, G sprint, Space, K, X.
 SKETCH.study({
   id: 'centipede',
+  shelves: ['centipede', 'walk'],
   name: 'Centipede',
   actName: 'Wander',
   hopName: 'Targets',

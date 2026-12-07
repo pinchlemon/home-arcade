@@ -57,7 +57,7 @@ One character, one small space, one interaction, one idea. It only counts when i
 
 ```js
 SKETCH.study({
-  id: 'look-swap', name: 'Look swap', actName: 'Kick', idea: 'One line: the idea this study is about',
+  id: 'look-swap', name: 'Look swap', shelves: ['wizard', 'spring'], actName: 'Kick', idea: 'One line: the idea this study is about',
   looks: [{ name: 'Toon + bloom', how: 'What makes this look, in plain words', recipe: { 'stage.bands': 3, 'glow.bloom': 1.2 } }],
   build(kit) {   // kit: { THREE, scene, follow(object), shake(amount) }
     const W = KIT.wizard(kit.scene); kit.follow(W.root);
@@ -69,6 +69,9 @@ SKETCH.study({
 Make things with `KIT.mesh` so Stage knobs reach them. A study's `how` lines are how she learns what makes each look; keep them true to the recipe.
 
 ## Ingredients
+
+The Knobs tab shows a study only its own shelves (the ones in its `shelves` list) and the shared ones every study has: Stage, Camera, Ink & palette and the screen effects (Tone, Colour, Glow, Screen, Look, Echo, Print, PS1; `SHARED_SHELVES` in `sketchbook.js`). A new shelf a study uses goes in that study's `shelves`.
+
 
 A new technique becomes a shelf in `kit/<id>.js` (the Lab's toy format: `{ id, label, help, min, max, step, value, fmt, apply, frame }`) once a **second** study wants it; until then it can live in the study. Add the file to `SHELF_FILES` and `SHELF_ORDER` in `sketchbook.js` and to `PRE` in `sw.js`. A screen effect is a stage: `LAB.screen.add({ active(), render(renderer, fromRT, toRT, now) })` returning true when it drew into `toRT`.
 

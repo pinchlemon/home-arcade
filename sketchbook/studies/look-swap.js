@@ -3,6 +3,7 @@
 // A study is: one character, one small space, one interaction, one idea. See sketchbook/README.md.
 SKETCH.study({
   id: 'look-swap',
+  shelves: ['wizard', 'spring'],
   name: 'Look swap',
   actName: 'Kick',
   idea: 'Same wizard, same courtyard, four looks. Swap and watch what each recipe changes.',
