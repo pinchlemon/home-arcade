@@ -253,7 +253,8 @@ LAB.shelf('madden', 'Passing', (game) => {
   // ---- Pass camera: while you aim a pass, the camera swings behind you to look at the receiver (or the dart ring),
   // and eases back after. Hooked on the first frame, so it comes after every other camera change (Camera shelf, lean).
   const pcPos = new T.Vector3(), pcLook = new T.Vector3(), pcOff = new T.Vector3();
-  let pcW = 0, pcLast = 0, pcHooked = false, pcAim = null, pcY = null, shotCamOn = false;
+  let pcW = 0, pcLast = 0, pcHooked = false, pcAim = null, pcY = null, shotCamOn = false, pcS = 0, pcSY = null, pcAng = null;
+  const pcST = new T.Vector3();
   function passCam(cam, look) {
     const now = performance.now() / 1000, dt = Math.min(0.1, now - (pcLast || now)); pcLast = now;
     const mode = get('passCam', 1), p = pcAim;
@@ -261,22 +262,31 @@ LAB.shelf('madden', 'Passing', (game) => {
     // is down or caught
     const o = game.orb, sc = get('shotCam', 1) && game.demon.alive && !game.demon.dying;
     const aiming = (p && p.to === 'shot') || (winding && winding.p.to === 'shot');
-    const was = shotCamOn;
     if (sc && aiming) shotCamOn = true; else if (!sc || (o.state !== 'air' && !aiming)) shotCamOn = false;
-    // as it lands, the camera keeps the way it was looking (the Camera shelf takes that angle), then it's yours again
-    if (was && !shotCamOn && pcY && LAB.camFace && pcW > 0.3) LAB.camFace(Math.atan2(pcPos.x - pcY.pos.x, pcPos.z - pcY.pos.z));
+    // It doesn't take the camera over: it asks the Camera shelf to turn round behind you toward the demon (smoothly, and
+    // your controls turn with it, so you never run the wrong way), and leans the view up a little toward the demon; when
+    // the Solid is down it just stops asking, and the camera stays where it got to.
     const shotLook = shotCamOn && game.you;
-    const want = shotLook || (p && game.you && p.to !== 'shot' && (mode === 2 || (mode === 1 && p.dart))) ? 1 : 0;
+    if (shotLook) {   // while you aim it follows the line from the demon through you; once the shot's away it holds that angle
+      const t = game.demonAim(game.you).pos; pcSY = game.you; pcST.copy(t);
+      if (aiming || pcAng == null) pcAng = Math.atan2(game.you.pos.x - t.x, game.you.pos.z - t.z);
+      if (LAB.camSteer) LAB.camSteer(pcAng, get('shotCamSpeed', 3));
+    } else pcAng = null;
+    pcS += ((shotLook ? 1 : 0) - pcS) * (1 - Math.exp(-2 * dt));
+    if (pcS > 0.002 && pcSY && !(p && p.to !== 'shot')) {
+      const w = pcS * pcS * (3 - 2 * pcS), L = look.clone(); L.x += (pcST.x - L.x) * 0.18 * w; L.z += (pcST.z - L.z) * 0.18 * w; L.y += (Math.max(1, pcST.y) - L.y) * 0.3 * w;
+      cam.lookAt(L); return;
+    }
+    const want = p && game.you && p.to !== 'shot' && (mode === 2 || (mode === 1 && p.dart)) ? 1 : 0;
     if (want) pcY = game.you; const Y = pcY;   // easing back, it stays on the thrower
     pcW += (want - pcW) * (1 - Math.exp(-get('passCamSpeed', 5) * dt));
     if (pcW < 0.002 || !Y) return;
-    if (shotLook) { const t = game.demonAim(Y).pos; pcOff.set(t.x, Math.max(1, t.y), t.z); pcLook.copy(pcOff); }   // the demon
-    else if (want) { const [ax, az] = p.dart ? [p.dart.sx, p.dart.sz] : aimAt(p.to, kindOf(p.t)); pcOff.set(ax, 1, az); pcLook.copy(pcOff); }   // where you're throwing
+    if (want) { const [ax, az] = p.dart ? [p.dart.sx, p.dart.sz] : aimAt(p.to, kindOf(p.t)); pcOff.set(ax, 1, az); pcLook.copy(pcOff); }   // where you're throwing
     else pcOff.copy(pcLook);
     const ax = pcOff.x, az = pcOff.z, dx = ax - Y.pos.x, dz = az - Y.pos.z, dist = Math.hypot(dx, dz) || 1, ux = dx / dist, uz = dz / dist;
     const off = cam.position.clone().sub(look), back = Math.hypot(off.x, off.z) + dist * 0.25, h = Math.max(2, off.y);
     pcPos.set(Y.pos.x - ux * back, h, Y.pos.z - uz * back);
-    const k = pcLook.y > 1.01 ? 0.65 : 0.5, L = new T.Vector3(Y.pos.x + dx * k, 1 + (pcLook.y - 1) * 0.6, Y.pos.z + dz * k), w = pcW * pcW * (3 - 2 * pcW);   // for the demon: further along, and up at it
+    const L = new T.Vector3(Y.pos.x + dx * 0.5, 1, Y.pos.z + dz * 0.5), w = pcW * pcW * (3 - 2 * pcW);
     cam.position.lerp(pcPos, w); L.lerp(look, 1 - w); cam.lookAt(L);
     const n = Math.max(0.3, Math.min(cam.near, cam.position.distanceTo(L) * 0.4)); if (n < cam.near - 0.05) { cam.near = n; cam.updateProjectionMatrix(); }
   }
@@ -370,7 +380,8 @@ LAB.shelf('madden', 'Passing', (game) => {
     { id: 'dartRight', label: 'Dart stick', help: 'Which stick steers the ring: RIGHT, so you can keep running with the left (the camera doesn\'t turn while you aim), or LEFT', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => (x ? 'RIGHT' : 'LEFT') },
     { id: 'dartRun', label: 'Dart on the run', help: 'How much harder running makes it: shakier, and it won\'t close as tight (at full speed)', min: 0, max: 3, step: 0.1, value: 0.8, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'passCam', label: 'Pass camera', help: 'While you aim a pass, the camera swings behind you to look at who you\'re throwing to (and the ring), then eases back. DART: only with Dart aim. ALL: every pass', min: 0, max: 2, step: 1, value: 1, dice: false, fmt: (x) => ['OFF', 'DART', 'ALL'][x] },
-    { id: 'shotCam', label: 'Shot camera', help: 'Holding R1 the camera looks at the demon, and stays on it after the shot until the Solid is down or caught', kind: 'onoff', value: 1, dice: false },
+    { id: 'shotCam', label: 'Shot camera', help: 'Holding R1 the camera turns round behind you toward the demon, and keeps on it until the Solid is down or caught; then it stays where it is', kind: 'onoff', value: 1, dice: false },
+    { id: 'shotCamSpeed', label: 'Shot camera speed', help: 'How quickly the shot camera turns round behind you toward the demon', min: 0.5, max: 10, step: 0.5, value: 3, dice: false },
     { id: 'passCamSpeed', label: 'Pass camera speed', help: 'How quickly it swings round and back', min: 1, max: 15, step: 0.5, value: 5, dice: false },
     { id: 'dartReopen', label: 'Dart reopens', help: 'Hold too long and the ring opens back up', kind: 'onoff', value: 1, dice: false },
     { id: 'dartHold', label: 'Dart sweet spot', help: 'How long it stays tight before it opens again', min: 0, max: 2, step: 0.05, value: 0.35, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
