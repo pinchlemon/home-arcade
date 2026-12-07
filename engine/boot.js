@@ -17,7 +17,7 @@
     }
     return game;
   }
-  const json = (u) => fetch(u, { cache: 'no-cache' }).then(r => r.json());
+  const json = (u) => fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-cache' }).then(r => r.json());
   // the shared behavior library and symbols come with the engine; a game that doesn't use them simply ignores them
   Promise.all([json('game.json'), json(here + 'behaviors.json').catch(() => ({ behaviors: {} })), json(here + 'symbols.json').catch(() => ({})), json(here + 'logic.json').catch(() => ({}))]).then(([game, behaviors, symbols, logic]) => {
     window.BEHAVIORS = behaviors; window.SYMBOLS = symbols; window.LOGIC_NODES = logic;
@@ -33,9 +33,14 @@
     // features that are switched on (engine/features.js): features/<id>.js, after the game's own scripts
     const F = game.features || {};
     for (const id in F) if (F[id] && F[id].on) srcs.push('features/' + id + '.js');
+    // each load asks for the files with a fresh mark on the end, so the site's file servers (which keep copies for about
+    // ten minutes) can't hand back an older copy of one file next to a newer copy of another just after an update;
+    // offline, the service worker still finds them under their plain address
+    const stamp = 't=' + Date.now();
+    window.LOAD_STAMP = stamp;
     for (const src of srcs) {
       const s = document.createElement('script');
-      s.src = src;
+      s.src = src + (src.includes('?') ? '&' : '?') + stamp;
       s.async = false;   // keep the listed order
       document.body.appendChild(s);
     }
