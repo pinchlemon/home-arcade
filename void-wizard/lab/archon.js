@@ -1090,9 +1090,12 @@ LAB.shelf('archon', 'Archon', (game) => {
     const sash = new T.Mesh(new T.CylinderGeometry(0.53, 0.6, 0.22, 8), cloth); sash.position.y = 0.45; rock.add(sash);
     const arms = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 2.1, 6), wood); arms.rotation.z = Math.PI / 2; arms.position.y = 1.05; rock.add(arms);
     const head = new T.Mesh(new T.SphereGeometry(0.55, 10, 8), straw); head.position.y = 1.85; rock.add(head);
-    const eyeW = new T.Mesh(new T.CircleGeometry(0.33, 16), M(0xf4efe0)); eyeW.position.set(0, 1.88, 0.5); rock.add(eyeW);
-    const eyeR = new T.Mesh(new T.CircleGeometry(0.2, 16), M(0xd8342c, 0x401010)); eyeR.position.set(0, 1.88, 0.51); rock.add(eyeR);
-    const eyeP = new T.Mesh(new T.CircleGeometry(0.09, 12), M(0x101010)); eyeP.position.set(0, 1.88, 0.52); rock.add(eyeP);
+    const eyeW = new T.Mesh(new T.CircleGeometry(0.33, 16), M(0xf4efe0)); eyeW.position.set(0, 1.88, 0.575); rock.add(eyeW);
+    const eyeR = new T.Mesh(new T.CircleGeometry(0.2, 16), M(0xd8342c, 0x401010)); eyeR.position.set(0, 1.88, 0.585); rock.add(eyeR);
+    const eyeP = new T.Mesh(new T.CircleGeometry(0.09, 12), M(0x101010)); eyeP.position.set(0, 1.88, 0.595);   // (in front of the head's flat facets, which poked through when it sat at 0.5)
+    // painted layers drawn over each other by depth offset, not by their tiny gaps (at the game's camera distance the
+    // depth buffer can't tell 0.01 apart, so they flickered through each other)
+    [eyeW, eyeR, eyeP].forEach((m, i) => { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2 * (i + 1); m.material.polygonOffsetUnits = -8 * (i + 1); }); rock.add(eyeP);
     // the ring on an axle: a rod through the head from side to side, pinned to the ring at both ends, turned by a motor
     // inside, so the ring tips forward and back (see dummyFrame)
     const metal = new T.MeshLambertMaterial({ color: 0x8a8f9a, emissive: 0x15161a }), RR = 0.95;
