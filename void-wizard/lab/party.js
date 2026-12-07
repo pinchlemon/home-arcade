@@ -83,30 +83,53 @@ LAB.shelf('party', 'Party', (game) => {
     game.popup(order ? say : 'AS YOU WERE', game.you.pos, '#ffd23f', true); game.rumble(game.you, 0.1, 0.4, 60);
     if (order && !game.brain) game.popup('TURN ON TEAM BRAIN', game.mate.pos, '#8f8d88', true);
   }
-  // ---- the D-pad map, bottom right: what each direction gives now (the formations while that menu is up)
-  let mapEl = null, mapKey = '';
+  // ---- the D-pad map: centred in the bottom right corner where the Solid ring is in the bottom left, drawn like the
+  // rest of the HUD (the ring's pixel font, outlined, on small dark tags), and IN GAME (HUD style) painted into the
+  // picture under the screen effects through Archon's LAB.igJob
+  let mapCv = null, mapCx = null, mapCells = null;
+  function mapOn() { return !!LAB.dpad && !!get('padMap', 1) && !document.body.classList.contains('duel') && !!LAB.hudCorner; }
+  function drawMap(c, now, b) {
+    const k = b.width / 104; const fs = Math.round(get('padMapSize', 10) * k * 10) / 10, cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2, sp = fs * 0.08, pad = 3 * k, gap = 10 * k;
+    const tw = (t) => { c.font = fs + 'px Silkscreen, ui-monospace, monospace'; let w = 0; for (const ch of t) w += c.measureText(ch).width + sp; return w - sp; };
+    const tag = (cell, x, y, align) => {   // x: the tag's anchor (centre, right end or left end), y: its middle
+      const [t, lit, dim] = cell, w = tw(t) + pad * 2, h = fs + pad * 2, x0 = align === 'c' ? x - w / 2 : align === 'r' ? x - w : x;
+      c.globalAlpha = get('padMapOp', 0.85);
+      c.fillStyle = lit ? '#f4e2b8' : 'rgba(0,0,0,0.55)'; c.fillRect(x0, y - h / 2, w, h);
+      LAB.igText(c, t, x0 + pad, y - fs / 2, fs, lit ? '#1a1206' : dim ? 'rgba(242,230,204,0.5)' : '#f2e6cc', sp);
+      c.globalAlpha = 1;
+    };
+    const m = mapCells, r = 7 * k, open = m.menu, g = gap * 0.6;
+    // the whole thing (words and all) is centred where the ring is in the other corner, then kept on screen
+    const W = (t) => tw(t) + pad * 2, wl = W(m.left[0]), wr = W(m.right[0]), wu = W(m.up[0]), wd = W(m.down[0]);
+    const lo = Math.min(-r - g - wl, -wu / 2, -wd / 2), hi = Math.max(r + g + wr, wu / 2, wd / 2);
+    let X = (b.left + b.right) / 2 - (lo + hi) / 2;
+    const edge = innerWidth * (LAB.hudInGame() ? 0.975 : 1) - 8; if (X + hi > edge) X = edge - hi;
+    // the middle: a D-pad, gold while the formations are up
+    c.globalAlpha = get('padMapOp', 0.85);
+    c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(X - r - 1, cy - r / 3 - 1, r * 2 + 2, r * 2 / 3 + 2); c.fillRect(X - r / 3 - 1, cy - r - 1, r * 2 / 3 + 2, r * 2 + 2);
+    c.fillStyle = open ? '#ffd23f' : '#f2e6cc'; c.fillRect(X - r, cy - r / 3, r * 2, r * 2 / 3); c.fillRect(X - r / 3, cy - r, r * 2 / 3, r * 2);
+    c.globalAlpha = 1;
+    tag(m.up, X, cy - r - gap - fs / 2, 'c'); tag(m.down, X, cy + r + gap + fs / 2, 'c');
+    tag(m.left, X - r - g, cy, 'r'); tag(m.right, X + r + g, cy, 'l');
+  }
+  let jobAdded = false;
   function padMap() {
-    const on = !!LAB.dpad && get('padMap', 1) && !document.body.classList.contains('duel');
-    if (!on) { if (mapEl) mapEl.style.display = 'none'; mapKey = ''; return; }
-    if (!mapEl) {
-      const css = document.createElement('style');
-      css.textContent = '.pm{position:fixed;z-index:25;right:max(26px, env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,auto);grid-template-rows:repeat(3,auto);align-items:center;justify-items:center;gap:2px 3px;font:600 10px var(--font-pixel,ui-monospace),ui-monospace,monospace;letter-spacing:.08em;pointer-events:none;opacity:var(--pm-op,.85)}' +
-        '.pm b{font-weight:600;padding:3px 5px;border-radius:4px;background:rgba(10,12,26,.6);color:#c9ceff;white-space:nowrap}.pm b.on{color:#0b0b0e;background:#ffd23f}.pm b.x{color:#8f8d88}' +
-        '.pm i{width:10px;height:10px;border-radius:2px;background:rgba(201,206,255,.5)}.pm.menu b{border:1px solid rgba(255,210,63,.6)}';
-      document.head.appendChild(css);
-      mapEl = document.createElement('div'); mapEl.className = 'pm'; document.body.appendChild(mapEl);
+    const on = mapOn();
+    if (on) {
+      const sur = order === 'surround';
+      mapCells = menu
+        ? { menu, up: ['ARC', sur && formPick === 1], left: ['CANCEL', false, true], right: ['PINCER', sur && formPick === 2], down: ['WALL', sur && formPick === 3] }
+        : { menu, up: ['ATTACK', order === 'attack'], left: [sur ? FORMS[formPick] : FORMS[get('formation', 0)], sur], right: ['GROUP UP', order === 'regroup'], down: ['FALL BACK', order === 'hold'] };
     }
-    mapEl.style.display = '';
-    mapEl.style.setProperty('--pm-op', get('padMapOp', 0.85));
-    const sur = order === 'surround';
-    const cells = menu
-      ? { up: ['ARC', sur && formPick === 1], left: ['CANCEL', false, 'x'], right: ['PINCER', sur && formPick === 2], down: ['WALL', sur && formPick === 3] }
-      : { up: ['ATTACK', order === 'attack'], left: [sur ? FORMS[formPick] : FORMS[get('formation', 0)], sur], right: ['GROUP UP', order === 'regroup'], down: ['FALL BACK', order === 'hold'] };
-    const key = JSON.stringify(cells) + menu;
-    if (key === mapKey) return; mapKey = key;
-    const c = (d) => '<b class="' + (cells[d][1] ? 'on' : cells[d][2] || '') + '">' + cells[d][0] + '</b>';
-    mapEl.classList.toggle('menu', menu);
-    mapEl.innerHTML = '<span></span>' + c('up') + '<span></span>' + c('left') + '<i></i>' + c('right') + '<span></span>' + c('down') + '<span></span>';
+    if (LAB.igJob && !jobAdded) { jobAdded = true; LAB.igJob('padmap', () => (mapOn() && mapCells && LAB.hudInGame() ? [LAB.hudCorner(1), drawMap, 90 * LAB.hudScale()] : null)); }
+    const dom = on && !(LAB.hudInGame && LAB.hudInGame());
+    if (!dom) { if (mapCv) mapCv.style.display = 'none'; return; }
+    if (!mapCv) { mapCv = document.createElement('canvas'); mapCv.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:6'; document.body.appendChild(mapCv); mapCx = mapCv.getContext('2d'); }
+    const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    if (mapCv.width !== Math.round(W * dpr) || mapCv.height !== Math.round(H * dpr)) { mapCv.width = Math.round(W * dpr); mapCv.height = Math.round(H * dpr); }
+    mapCv.style.display = '';
+    mapCx.setTransform(1, 0, 0, 1, 0, 0); mapCx.clearRect(0, 0, mapCv.width, mapCv.height); mapCx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawMap(mapCx, performance.now() / 1000, LAB.hudCorner(1));
   }
   function orders(x) {
     LAB.dpad = x ? give : null;
@@ -396,7 +419,8 @@ LAB.shelf('party', 'Party', (game) => {
       kind: 'onoff', value: 0, dice: false, frame: (dt) => { if (!LAB.get('party.switch')) marker(dt, 1); }, apply: (x) => { if (!x && mark && !LAB.get('party.switch')) mark.visible = false; } },
     { id: 'formation', label: 'Formation', help: 'The shape a tap of D-pad left (Surround) gives; hold left for the others. RING: all the way round the demon. ARC: a half circle on your side. PINCER: two groups, one either side. WALL: a line across between the demon and you', min: 0, max: 3, step: 1, value: 0, dice: false, fmt: (x) => ['RING', 'ARC', 'PINCER', 'WALL'][x] },
     { id: 'holdMenu', label: 'Hold for formations', help: 'How long you hold D-pad left before the formations come up on the D-pad (up ARC, right PINCER, down WALL, left cancels)', min: 0.15, max: 1, step: 0.05, value: 0.3, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
-    { id: 'padMap', label: 'D-pad map', help: 'Bottom right: what each D-pad direction gives right now', kind: 'onoff', value: 1, dice: false },
+    { id: 'padMap', label: 'D-pad map', help: 'Bottom right, where the Solid ring is on the left: what each D-pad direction gives right now', kind: 'onoff', value: 1, dice: false },
+    { id: 'padMapSize', label: 'D-pad map size', help: 'How big the D-pad map\'s words are', min: 7, max: 16, step: 0.5, value: 10, dice: false, fmt: (x) => x + ' PX' },
     { id: 'padMapOp', label: 'D-pad map strength', help: 'How solid the D-pad map is', min: 0.2, max: 1, step: 0.05, value: 0.85, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'formDist', label: 'Formation distance', help: 'How far from the demon they stand, past the Keep away distance', min: 0, max: 12, step: 0.5, value: 2.5, dice: false, fmt: (x) => x.toFixed(1) + ' M' },
     { id: 'formGap', label: 'Wall gap', help: 'How far apart they stand in a WALL', min: 1.2, max: 6, step: 0.2, value: 2.6, dice: false, fmt: (x) => x.toFixed(1) + ' M' },

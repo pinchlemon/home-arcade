@@ -20,7 +20,7 @@ feature('lab', ({ game, on }) => {
   const LAYOUT = [
     ['match', 'Match', [['Match', 'match.on match.lives match.capture'], ['Pentacle', 'match.reach match.dice']]],
     ['map', 'Map', [['Map', 'map.pick'], ['Practice Dome', 'map.size map.grass map.sway map.bloom'], ['Astral Arena', 'astral.size astral.glow astral.sky astral.skyHue astral.skySat astral.skyCon astral.skyTint astral.skyTintHue astral.far astral.rocks astral.drift'], ['The Void', 'stars.bright stars.amount stars.size stars.colours stars.twinkle']]],
-    ['team', 'Team', [['Team', 'party.wizards party.team party.orders'], ['Formation', 'party.formation party.holdMenu party.formDist party.formGap party.padMap party.padMapOp'], ['Who you control', 'party.switch party.pick ball.switch madden.control'],
+    ['team', 'Team', [['Team', 'party.wizards party.team party.orders'], ['Formation', 'party.formation party.holdMenu party.formDist party.formGap party.padMap party.padMapSize party.padMapOp'], ['Who you control', 'party.switch party.pick ball.switch madden.control'],
       ['Teammate brains', 'party.spacing party.keepAway party.courage party.shoot party.shotRange party.accuracy party.think party.toYou']]],
     ['madness', 'Madness', [['Madness', 'madness.on madness.limit madness.recover madness.controls madness.wrong madness.throwOff madness.vision madness.meter']]],
     ['wizards', 'Wizards', [['Moving', 'world.speed world.jump world.gravity world.endless'], ['Health', 'health.on health.you health.buddy health.knock world.safe'],
