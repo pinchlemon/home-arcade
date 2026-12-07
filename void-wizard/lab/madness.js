@@ -38,6 +38,7 @@ LAB.shelf('madness', 'Madness', (game) => {
   const stage = { active: () => view > 0.01, render(r, from, to, now) { mat.uniforms.tDiffuse.value = from.texture; mat.uniforms.k.value = view; mat.uniforms.t.value = now; r.setRenderTarget(to); r.render(qs, qc); return true; } };
 
   function frame(dt) {
+    meterW = null;
     const on = !!get('on', 0), o = game.orb, Y = game.you;
     if (!hooked && LAB.screen) { hooked = true; LAB.screen.add(stage); }
     for (const W of game.ALL) {
@@ -63,8 +64,13 @@ LAB.shelf('madness', 'Madness', (game) => {
     const sOn = view > 0.01; if (sOn !== stageOn && LAB.screen) { stageOn = sOn; LAB.screen.sync(); }
     // the meter over whoever holds it (or over you while yours drains)
     const W = on ? (o.state === 'held' && o.holder ? o.holder : Y) : null, m = W ? M.get(W) || 0 : 0;
-    if (!W || m < 0.02 || !get('meter', 1)) { bar.style.display = 'none'; return; }
-    tv.set(W.pos.x, W.y + 2.45 * (W.root.scale.y || 1), W.pos.z).project(game.camera);
+    if (!W || m < 0.02 || !get('meter', 1)) { bar.style.display = 'none'; meterW = null; return; }
+    meterW = W; meterM = m;
+  }
+  let meterW = null, meterM = 0;
+  function placeMeter(cam) {   // after every camera move of the frame, so it stays on the head
+    const W = meterW, m = meterM; if (!W) return;
+    tv.set(W.pos.x, W.y + 2.45 * (W.root.scale.y || 1), W.pos.z).project(cam);
     if (tv.z > 1) { bar.style.display = 'none'; return; }
     let sx = (tv.x + 1) / 2, sy = (tv.y + 1) / 2; if (LAB.onScreen) [sx, sy] = LAB.onScreen(sx, sy);
     bar.style.display = 'block'; bar.style.transform = `translate(${(sx * innerWidth - 23).toFixed(1)}px,${((1 - sy) * innerHeight).toFixed(1)}px)`;
@@ -72,6 +78,7 @@ LAB.shelf('madness', 'Madness', (game) => {
     bar.classList.toggle('full', m > 0.5);
   }
   window.FEATURES.on('frame', frame, 'lab');
+  window.FEATURES.on('placed', placeMeter, 'lab');
   // throws while mad go off target: turned aside (up to about 70° when fully mad), too hard or too soft, too high or low
   window.FEATURES.on('throw', (W) => {
     game.orb.labMadThrow = false;

@@ -259,7 +259,7 @@ LAB.shelf('hud', 'Screen', (game) => {
   let markHooked = false;
   function hookMark() {   // the tag goes over the head after every camera move
     if (markHooked) return; markHooked = true;
-    window.FEATURES.on('camera', (cam) => {
+    window.FEATURES.on('placed', (cam) => {
       if (!tagEl || !tagEl.dataset.on) return; const W = game.you; if (!W) return;
       cam.updateMatrixWorld(); tv.set(W.pos.x, W.y + 2.3 * (W.root.scale.y || 1), W.pos.z).project(cam);
       let sx = (tv.x + 1) / 2, sy = (tv.y + 1) / 2; if (LAB.onScreen) [sx, sy] = LAB.onScreen(sx, sy);

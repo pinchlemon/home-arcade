@@ -1992,6 +1992,7 @@ function frame(now){
   else if(shake>0.002){camera.position.x+=(Math.random()-.5)*shake*2.5;camera.position.y+=(Math.random()-.5)*shake*2.5;shake*=Math.exp(-9*dt);}
   camera.lookAt(camLook);
   FX.emit('camera',camera,camLook);
+  FX.emit('placed',camera); // after every camera move: things that sit over the picture (bars, icons) place themselves
 
   // 1) world at low res  2) the solid at a finer res, with the wizards' depth so they still hide it  3) both stretched to the screen
   renderer.setRenderTarget(lowRT);renderer.setClearColor(0x000000,1);renderer.clear();

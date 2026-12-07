@@ -340,6 +340,7 @@ LAB.shelf('ball', 'Ball play', (game) => {
     const W = switchFrom; switchFrom = null;
     if (o.state !== 'air' || o.last !== W || W !== game.you) return;
     if (willHitDemon()) return;   // it's going into the centipede, not to anyone: stay yourself
+    if (o.labShotAt) return;   // a shot (R1): you stay the one who threw it
     const p = predict(2, true); if (!p) return;
     let best = null, bd = 1e9;
     for (const x of game.ALL) { if (x.downT > 0 || x.capT > 0) continue; const d = Math.hypot(x.pos.x - p[1], x.pos.z - p[2]); if (d < bd) { bd = d; best = x; } }
