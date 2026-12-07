@@ -93,23 +93,24 @@ LAB.shelf('madden', 'Passing', (game) => {
     FX.emit('pass', Y, R);
     if (get('control', 1) && R !== game.you) game.swapTo(R);
   }
-  function shot(Y, h) {
+  function shot(Y, h, aimPt) {   // aimPt: where Shot aim's ring was when you let go (else the demon's nearest part)
     const p = Math.max(0.25, Math.min(1, h / Math.max(0.1, get('bullet', 0.5))));
     if (!game.demon.alive || game.demon.dying) return;
     Y.charge = p;
     // straight and fast at the demon: a flat line, only the little lift gravity needs to get there (the game's own shot
     // is slow, so it had to be lobbed)
-    const t = game.demonAim(Y).pos, dx = t.x - o.p.x, dz = t.z - o.p.z, d = Math.max(0.5, Math.hypot(dx, dz));
+    const t = aimPt || game.demonAim(Y).pos, dx = t.x - o.p.x, dz = t.z - o.p.z, d = Math.max(0.5, Math.hypot(dx, dz));
     const fv = get('shotSpeed', 30) * (0.75 + 0.25 * p) * (Y.stThrow || 1), T = d / fv, g = game.G * game.solid.grav;
     game.throwOrb(Y, p, dx / d, dz / d, fv, (t.y - o.p.y + 0.5 * g * T * T) / T, true);
     o.fast = true; o.labShotAt = true;   // a shot: it streaks, and the pass magnet leaves it alone
+    o.labAimed = !!aimPt;   // aimed by hand: Homing leaves it alone, so it can miss
     if (LAB.superShot && LAB.get('ball.super') && (o.res || 0) >= (LAB.get('ball.superRes') ?? 4) && p >= (LAB.get('ball.superPower') ?? 0.75)) LAB.superShot(Y, true);
   }
 
   // ---------------------------------------------------------------- every frame
   let press = null, stale = null, wasHolding = false, map = null, lastNow = 0, winding = null;
   function release(Y, p) {
-    if (p.to === 'shot') shot(Y, p.t);
+    if (p.to === 'shot') shot(Y, p.t, p.aim ? p.aim.pt : null);
     else if (!(p.to.downT > 0)) {
       if (p.dart) { const D = p.dart, a = Math.random() * Math.PI * 2, r = D.r * 0.9 * Math.sqrt(Math.random()); pass(Y, p.to, p.t, [D.sx + Math.cos(a) * r, D.sz + Math.sin(a) * r]); }
       else pass(Y, p.to, p.t);
@@ -147,11 +148,52 @@ LAB.shelf('madden', 'Passing', (game) => {
     D.sz = D.z + (Math.cos(t * 1.7 + ph * 2) * 0.7 + Math.sin(t * 6.3 + ph) * 0.3) * w;
   }
   function clear() {
-    press = null; stale = null; winding = null; pcAim = null; game.labStickBusy = false; meter.style.display = 'none'; if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; }
+    press = null; stale = null; winding = null; pcAim = null; game.labStickBusy = false; if (aimG) aimG.visible = false; meter.style.display = 'none'; if (leadG) { leadG.visible = false; leadG.userData.line.visible = false; }
     for (const e of icons.values()) e.style.display = 'none';
     for (const W of game.ALL) W.labMadden = false;
     LAB.skip('madden', null);
   }
+  // ---- Shot aim: holding R1, a target ring sits on the demon. The right stick moves it (the left stick still runs); it
+  // sways, more on the run and with the demon close, and the shot flies straight at wherever it is when you let go, so
+  // off the body is a miss.
+  const camR = new T.Vector3(), aimC = new T.Vector3();
+  function onBody(pt) { for (const q of game.demonParts()) if (Math.hypot(q.x - pt.x, (q.y ?? pt.y) - pt.y, q.z - pt.z) < q.r + 0.35) return true; return false; }
+  function shotAimStep(p, dt) {
+    if (!get('shotAim', 1) || !game.demon.alive || game.demon.dying) { p.aim = null; return; }
+    const Y = game.you;
+    if (!p.aim) p.aim = { sx: 0, sy: 0, ph: Math.random() * 20, pt: new T.Vector3(), on: true, t: 0 };
+    const A = p.aim; A.t += dt;
+    const gp = game.pad, dz = (a) => (Math.abs(a) < 0.15 ? 0 : (a - Math.sign(a) * 0.15) / 0.85);
+    const rx = gp ? dz(gp.axes[2] || 0) : 0, ry = gp ? dz(gp.axes[3] || 0) : 0, sp = get('shotSteer', 5);
+    A.sx = Math.max(-5, Math.min(5, A.sx + rx * sp * dt)); A.sy = Math.max(-3, Math.min(3, A.sy - ry * sp * dt));
+    // the sway: running and pressure make it wider
+    const run = Math.min(1, Math.hypot(Y.vel.x, Y.vel.z) / runSpeed());
+    let near = 99; for (const q of game.demonParts()) near = Math.min(near, Math.hypot(q.x - Y.pos.x, q.z - Y.pos.z) - q.r);
+    const amp = get('shotSway', 1) * (0.12 + run * 1.3 + (near < 6 ? (1 - Math.max(0, near) / 6) * 0.5 : 0)), t = A.t * 1.6 + A.ph;
+    const wx = (Math.sin(t * 1.3) + 0.6 * Math.sin(t * 2.9 + 1.7) + 0.3 * Math.sin(t * 6.1)) / 1.9 * amp, wy = (Math.sin(t * 1.7 + 0.4) + 0.6 * Math.sin(t * 3.3 + 2.2) + 0.3 * Math.sin(t * 5.3)) / 1.9 * amp * 0.7;
+    game.camera.getWorldDirection(camR); camR.set(-camR.z, 0, camR.x).normalize();   // the camera's right, flat
+    aimC.copy(game.demonAim(Y).pos);
+    A.pt.copy(aimC).addScaledVector(camR, A.sx + wx); A.pt.y = Math.max(0.2, aimC.y + A.sy + wy);
+    A.on = onBody(A.pt);
+  }
+  let aimG = null;
+  function aimRing(p, cam) {
+    const A = p && p.aim;
+    if (!A) { if (aimG) aimG.visible = false; return; }
+    if (!aimG) {
+      aimG = new T.Group(); aimG.renderOrder = 20; game.scene.add(aimG);
+      const mat = () => new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
+      const ring = new T.Mesh(new T.RingGeometry(0.6, 0.74, 40), mat()), dot = new T.Mesh(new T.CircleGeometry(0.1, 16), mat());
+      aimG.add(ring, dot);
+      for (let i = 0; i < 4; i++) { const tk = new T.Mesh(new T.PlaneGeometry(0.08, 0.3), mat()); const a = i * Math.PI / 2; tk.position.set(Math.cos(a) * 0.92, Math.sin(a) * 0.92, 0); tk.rotation.z = a + Math.PI / 2; aimG.add(tk); }
+      aimG.traverse((c) => { c.renderOrder = 20; c.frustumCulled = false; });
+    }
+    aimG.visible = true; aimG.position.copy(A.pt); aimG.quaternion.copy(cam.quaternion);
+    aimG.scale.setScalar(get('shotRing', 1) * (A.locked ? 0.85 : 1 + 0.06 * Math.sin(game.time * 9)));
+    const col = A.on ? game.solid.color : MISS;
+    aimG.traverse((c) => { if (c.material) c.material.color.copy(col).lerp(WHITE3, A.on ? 0.35 : 0.15); });
+  }
+  const MISS = new T.Color(0xff4a4a), WHITE3 = new T.Color(1, 1, 1);
   function tick() {
     const now = performance.now() / 1000, rdt = Math.min(0.1, now - (lastNow || now)); lastNow = now;   // real time: slow motion doesn't change the hold
     if (o.state !== 'air') o.labMadden = false;
@@ -175,14 +217,16 @@ LAB.shelf('madden', 'Passing', (game) => {
         if (to && (to === 'shot' || !(to.downT > 0))) { press = { b, t: 0, to }; if (to !== 'shot' && get('dart', 0)) dartStart(press); }
       }
     }
-    game.labStickBusy = !!(press && press.dart && get('dartRight', 1));
+    game.labStickBusy = !!(press && ((press.dart && get('dartRight', 1)) || press.aim));
     pcAim = press;
     if (!pcHooked) { pcHooked = true; window.FEATURES.on('camera', passCam, 'lab'); }
     if (press) {
       press.t += rdt;
       if (press.dart) dartStep(press, rdt);
+      if (press.to === 'shot') shotAimStep(press, rdt);
       if (!down(press.b)) {
         const p = press; press = null;
+        if (p.aim) p.aim.locked = true;   // the shot goes where the ring was when you let go
         // Throw time: the further it goes, the longer it takes to get it away (a wind-up before it leaves your hands)
         const far = p.to === 'shot' ? (game.demon.alive ? hd(Y.pos, game.demon.pos) : 0) : hd(Y.pos, p.to.pos);
         const wt = get('throwTime', 0) * far / 10;
@@ -258,6 +302,7 @@ LAB.shelf('madden', 'Passing', (game) => {
     }
     const Y = game.you;
     leadRing(press && press.to !== 'shot' ? press : winding && winding.p.to !== 'shot' ? winding.p : null);
+    aimRing(press && press.to === 'shot' ? press : winding && winding.p.to === 'shot' ? winding.p : null, cam);
     if (winding && Y) {
       const s = screen(cam, Y.pos.x, Y.y + 1.9 * (Y.root.scale.y || 1), Y.pos.z);
       if (s) { s[1] -= 4 + (barsOn() ? 10 : 0); mLabel.textContent = 'THROWING'; mFill.style.width = (Math.min(1, winding.t / winding.len) * 100).toFixed(0) + '%'; mMark.style.left = '100%';
@@ -286,6 +331,10 @@ LAB.shelf('madden', 'Passing', (game) => {
       frame: () => { hook(); tick(); }, apply: (v) => { if (!v) { clear(); wasHolding = false; o.labMadden = false; } } },
     { id: 'tap', label: 'Lob below', help: 'A press shorter than this is a lob: high and soft', min: 0.05, max: 0.5, step: 0.05, value: 0.15, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'shotSpeed', label: 'Shot speed', help: 'How fast R1 shoots the Solid at the demon. Faster is flatter: it flies in a straight line', min: 12, max: 50, step: 1, value: 30, dice: false, fmt: (x) => x + ' M/S' },
+    { id: 'shotAim', label: 'Shot aim', help: 'Holding R1, a target ring sits on the demon: steer it with the right stick and let go to shoot where it is. It sways, more on the run, so a shot can miss', kind: 'onoff', value: 1, dice: false },
+    { id: 'shotSteer', label: 'Aim steering', help: 'How fast the right stick moves the target ring', min: 1, max: 12, step: 0.5, value: 5, dice: false, fmt: (x) => x + ' M/S' },
+    { id: 'shotSway', label: 'Aim sway', help: 'How much the ring sways (it sways most at a run and with the demon close)', min: 0, max: 3, step: 0.1, value: 1, dice: false, fmt: (x) => (x ? Math.round(x * 100) + '%' : 'OFF') },
+    { id: 'shotRing', label: 'Aim ring size', help: 'How big the target ring looks', min: 0.4, max: 3, step: 0.1, value: 1, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'bullet', label: 'Bullet at', help: 'Hold this long for a full bullet: fast and flat (in between is a touch pass)', min: 0.2, max: 1.5, step: 0.05, value: 0.5, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'lobSpeed', label: 'Lob speed', help: 'How fast a lob travels (slower floats higher)', min: 5, max: 30, step: 0.5, value: 9, dice: false },
     { id: 'lobTop', label: 'Lob height', help: 'The highest a pass may rise over your hands: a lob that would go higher is thrown faster and flatter instead (OFF: no limit)', min: 0, max: 12, step: 0.5, value: 0, dice: false, fmt: (x) => (x ? x + ' M' : 'OFF') },

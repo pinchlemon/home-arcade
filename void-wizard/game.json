@@ -619,16 +619,6 @@
         "made": 1796620324601
       },
       {
-        "id": "imxct9sqc",
-        "text": "R3 sets camera to where player character is facing (smooth transition)",
-        "made": 1796620187316
-      },
-      {
-        "id": "imxct0yiy",
-        "text": "when shooting with R1, a target ring (like the thing that already appears on the ground when passing) appears on the boss, and you can direct where the throw goes - this also opens up the possibility of missing shots if you're on the run",
-        "made": 1796619774922
-      },
-      {
         "id": "imxcswbe4",
         "text": "rotate left stick quickly as you're throwing to curve the ball (in the direction that you curved the stick) - kind of like bowling in wii sports but using the skate 3 analog stick mechanism for tricks if that makes sense",
         "made": 1796619558316
@@ -717,7 +707,9 @@
       "imwcu7z2u",
       "imwculokw",
       "imwsq8ma7",
-      "imws1gc6m"
+      "imws1gc6m",
+      "imxct9sqc",
+      "imxct0yiy"
     ],
     "start": {
       "values": {

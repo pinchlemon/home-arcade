@@ -289,7 +289,7 @@ LAB.shelf('ball', 'Ball play', (game) => {
       if (lock !== lockWas) { lockWas = lock; lockHas = lock !== 'demon' && !!lock && o.state === 'held' && o.holder === lock; }
       if (lock && lock !== 'demon') { const has = o.state === 'held' && o.holder === lock; if ((has && !lockHas) || lock === game.you) { lock = null; held = false; before = null; } lockHas = has; }
       if (lock && !lockPos(lock, at)) lock = lock !== 'demon' && targets().includes('demon') ? 'demon' : null;   // its target's gone
-      const rx = (gp && gp.axes[2]) || 0;   // right stick: flick left or right for the next target
+      const rx = (gp && !game.labStickBusy && gp.axes[2]) || 0;   // right stick: flick left or right for the next target
       if (lock && !flick && Math.abs(rx) > 0.6) { flick = Math.sign(rx); cycle(flick); } else if (Math.abs(rx) < 0.3) flick = 0;
     }
     r1Was = r1;
@@ -387,7 +387,7 @@ LAB.shelf('ball', 'Ball play', (game) => {
     game.popup('ONE-TIMER!', W.pos, '#ffd36a', true);
   }
 
-  FX.on('throw', () => { o.labShotAt = false; }, 'lab');   // every throw starts out not a shot (holdThrow marks one after)
+  FX.on('throw', () => { o.labShotAt = false; o.labAimed = false; }, 'lab');   // every throw starts out not a shot (holdThrow marks one after)
 
   // ---- the catch ring: on the ground, under the wizards; the dome's grass lies flat under it (LAB.grassFlat) so it shows
   let ring = null;

@@ -5,8 +5,8 @@ LAB.shelf('camera', 'Camera', (game) => {
   let spin = 0, spinAt = 0;
   // right stick: left and right swing the camera around you (your controls turn with it), up and down zoom (or tilt,
   // with Stick up / down on TILT: raise the camera over you or bring it down low).
-  // Clicking the stick (R3) puts it back. Not in the duel, where the right stick sets the team's shape.
-  let yaw = 0, zoom = 1, pitch = 0, last = 0;   // pitch: Free tilt's raise or lower of the camera, in radians
+  // Clicking the stick (R3) swings the camera round behind where you're facing (R3: BEHIND, smooth) or puts it back (RESET). Not in the duel, where the right stick sets the team's shape.
+  let yaw = 0, zoom = 1, pitch = 0, last = 0, r3Was = false, swing = false, baseAng = null;   // baseAng: which way the game's own camera looks from, before the turn   // pitch: Free tilt's raise or lower of the camera, in radians
   window.FEATURES.on('frame', () => {
     const now = performance.now() / 1000, dt = Math.min(0.1, now - (last || now)); last = now;
     if (!(LAB.get('camera.stick') ?? 1) || game.DUEL) { if (yaw || zoom !== 1 || pitch) { yaw = 0; zoom = 1; pitch = 0; game.MOD.turn = game.labLockTurn || 0; } game.labCamYaw = 0; return; }
@@ -20,7 +20,18 @@ LAB.shelf('camera', 'Camera', (game) => {
       if (LAB.get('camera.stickY')) pitch = Math.max(-1.1, Math.min(1.2, pitch - ry * dt * 1.6 * (LAB.get('camera.stickSpeed') ?? 1)));   // TILT: up raises the camera over you, down brings it toward the ground
       else zoom = Math.min(2.2, Math.max(0.5, zoom * Math.exp(-ry * dt * 1.4)));
     }
-    if (LAB.btn(game.you || { gp }, 'camReset', 11)) { yaw = 0; zoom = 1; pitch = 0; }
+    const r3 = LAB.btn(game.you || { gp }, 'camReset', 11);
+    if (r3 && !r3Was) {
+      if (LAB.get('camera.r3') ?? 1) { if (game.you) swing = true; }   // BEHIND: swing round behind where you're facing
+      else { yaw = 0; zoom = 1; pitch = 0; }
+    }
+    r3Was = r3;
+    if (rx) swing = false;   // the stick takes over
+    if (swing && game.you && baseAng != null) {
+      let want = game.you.yaw + Math.PI - baseAng, d = want - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+      yaw += d * (1 - Math.exp(-(LAB.get('camera.r3Speed') ?? 6) * dt));
+      if (Math.abs(d) < 0.01) swing = false;
+    }
     game.labCamYaw = yaw; game.MOD.turn = yaw + (game.labLockTurn || 0);   // lock-on adds its own turn
   }, 'lab');
   // Ball lean: after everything else, slide the view toward the Solid and back off to keep you both in it.
@@ -45,6 +56,7 @@ LAB.shelf('camera', 'Camera', (game) => {
     if (Math.abs(cam.near - n) > 0.05) { cam.near = n; cam.updateProjectionMatrix(); }
   }
   window.FEATURES.on('camera', (cam, look) => {
+    baseAng = Math.atan2(cam.position.x - look.x, cam.position.z - look.z);
     if (!yaw && zoom === 1 && !pitch) return finish(cam, look);
     off.subVectors(cam.position, look).applyAxisAngle(UP, yaw).divideScalar(zoom);
     let lookUp = 0;
@@ -65,9 +77,11 @@ LAB.shelf('camera', 'Camera', (game) => {
     finish(cam, look);
   }, 'lab');
   return [
-    { id: 'stick', label: 'Right stick', help: 'Turns the camera (and your controls); up and down zoom or tilt; click it to reset', kind: 'onoff', value: 1, dice: false },
+    { id: 'stick', label: 'Right stick', help: 'Turns the camera (and your controls); up and down zoom or tilt; click it (R3) to swing behind you or reset', kind: 'onoff', value: 1, dice: false },
     { id: 'stickY', label: 'Stick up / down', help: 'ZOOM moves the camera in and out; TILT raises it over you or brings it down low, for full control around you', min: 0, max: 1, step: 1, value: 0, dice: false, fmt: (v) => (v ? 'TILT' : 'ZOOM'),
       apply: (v) => { if (!v) pitch = 0; } },
+    { id: 'r3', label: 'R3', help: 'Clicking the right stick: BEHIND swings the camera round behind where you\'re facing; RESET puts it back as it started', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (v) => (v ? 'BEHIND' : 'RESET') },
+    { id: 'r3Speed', label: 'R3 swing speed', help: 'How fast the camera swings round behind you', min: 1, max: 20, step: 0.5, value: 6, dice: false },
     { id: 'invertX', label: 'Invert left / right', help: 'Swap which way the right stick turns the camera', kind: 'onoff', value: 0, dice: false },
     { id: 'invertY', label: 'Invert up / down', help: 'Swap which way the right stick tilts (or zooms) the camera', kind: 'onoff', value: 0, dice: false },
     { id: 'lowClose', label: 'Close when low', help: 'Tilting the camera down toward the ground also brings it in toward you (0 keeps the distance)', min: 0, max: 0.9, step: 0.05, value: 0.65, dice: false, fmt: (x) => Math.round(x * 100) + '%' },

@@ -188,10 +188,18 @@ LAB.shelf('party', 'Party', (game) => {
           // left and right of the line to the demon, alternating, the later ones a little further back
           const side = i % 2 ? -1 : 1, row = Math.floor(i / 2), ang = base + side * (Math.PI / 2 + row * 0.55);
           slot.set(cx + Math.cos(ang) * S, 0, cz + Math.sin(ang) * S);
-          if (order === 'surround') {   // a ring around the demon, evenly spaced, starting from your side of it
-            const yours = Math.atan2(you.pos.z - D.pos.z, you.pos.x - D.pos.x), ring = K + 2.5;
-            const a2 = yours + (i + 1) * Math.PI * 2 / (n + 1);
-            slot.set(D.pos.x + Math.cos(a2) * ring, 0, D.pos.z + Math.sin(a2) * ring);
+          if (order === 'surround') {   // Formation: where Surround puts everyone, measured from the demon and your side of it
+            const yours = Math.atan2(you.pos.z - D.pos.z, you.pos.x - D.pos.x), ring = K + get('formDist', 2.5), f = get('formation', 0);
+            const side = i % 2 ? -1 : 1, row = Math.floor(i / 2) + 1, half = Math.max(1, Math.ceil(n / 2));
+            if (f === 3) {   // WALL: a line across between the demon and you, you in the middle
+              const gap = get('formGap', 2.6), px = -Math.sin(yours), pz = Math.cos(yours);
+              slot.set(D.pos.x + Math.cos(yours) * ring + px * side * row * gap, 0, D.pos.z + Math.sin(yours) * ring + pz * side * row * gap);
+            } else {
+              const a2 = f === 1 ? yours + side * row * (Math.PI / 2) / half   // ARC: a half circle on your side
+                : f === 2 ? yours + side * (Math.PI * 0.62 + (row - 1) * 0.32)   // PINCER: two groups, either side of it
+                : yours + (i + 1) * Math.PI * 2 / (n + 1);   // RING: all the way round, evenly
+              slot.set(D.pos.x + Math.cos(a2) * ring, 0, D.pos.z + Math.sin(a2) * ring);
+            }
           }
           const sd = game.demonNearest(slot); if (sd.d < K + 2) { const ax = slot.x - sd.x, az = slot.z - sd.z, ad = Math.hypot(ax, az) || 1; slot.x += ax / ad * (K + 2 - sd.d); slot.z += az / ad * (K + 2 - sd.d); }
           // the spot follows the swaying demon smoothly, and a teammate only sets off once it's clearly away from it and
@@ -314,6 +322,9 @@ LAB.shelf('party', 'Party', (game) => {
       apply: (x) => { if (!x && mark) mark.visible = false; }, frame: marker },
     { id: 'pick', label: 'Change player', help: 'Triangle (when you are not holding the Solid) takes over the teammate your stick points at, or with the stick let go, the one nearest the Solid. Off: Triangle sets the buddy to follow, stay or wander',
       kind: 'onoff', value: 0, dice: false, frame: (dt) => { if (!LAB.get('party.switch')) marker(dt, 1); }, apply: (x) => { if (!x && mark && !LAB.get('party.switch')) mark.visible = false; } },
+    { id: 'formation', label: 'Formation', help: 'Where D-pad left (Surround) sends the team. RING: all the way round the demon. ARC: a half circle on your side. PINCER: two groups, one either side. WALL: a line across between the demon and you', min: 0, max: 3, step: 1, value: 0, dice: false, fmt: (x) => ['RING', 'ARC', 'PINCER', 'WALL'][x] },
+    { id: 'formDist', label: 'Formation distance', help: 'How far from the demon they stand, past the Keep away distance', min: 0, max: 12, step: 0.5, value: 2.5, dice: false, fmt: (x) => x.toFixed(1) + ' M' },
+    { id: 'formGap', label: 'Wall gap', help: 'How far apart they stand in a WALL', min: 1.2, max: 6, step: 0.2, value: 2.6, dice: false, fmt: (x) => x.toFixed(1) + ' M' },
     { id: 'orders', label: 'Team orders', help: 'D-pad while playing: up attack (or, with the Solid loose, the nearest teammate grabs it), down fall back, left surround, right group up (again: as you were). Nobody chases a loose Solid unless told. Start opens the Lab, Select + left or right flips presets',
       kind: 'onoff', value: 0, dice: false, setting: true, apply: orders },   // a setting: presets and Reset leave it alone
     { id: 'wizards', label: 'Extra wizards', help: 'Green, purple and gold join your team', min: 0, max: 3, step: 1, value: 0, dice: false, apply: crew },
