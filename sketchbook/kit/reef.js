@@ -45,7 +45,7 @@
   const COLOUR_BY = ['ALONG', 'LENGTH', 'SPECKLE'];
   const BACKS = [['LIGHT', 0xe4e6e9, 0x9ea2a8], ['DARK', 0x3b3e46, 0x0e0f12], ['WARM', 0xf0e2cf, 0xa58f78], ['NONE', 0, 0], ['GREY', 0xa3a6ab, 0x5f6267]];
   const LAYER = ['part', 'where', 'density', 'len', 'width', 'col'];
-  const STRUCT = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'accent', 'accentPart', 'palette', 'colourBy', 'jitter', 'splay', 'comb', 'variety', 'taper', 'detail', 'fur', 'furLayers', 'furFine', 'head', 'ruf', 'rufWidth', 'rufWaves', 'rufDepth', 'rufIn', 'rufOut', 'rufLift', 'ruf2', 'ruf2Width', 'ruf2Waves', 'ruf2Depth', 'ruf2In', 'ruf2Out', 'ruf2Lift', 'ruf3', 'ruf3Width', 'ruf3Waves', 'ruf3Depth', 'ruf3In', 'ruf3Out', 'ruf3Lift',
+  const STRUCT = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'accent', 'accentPart', 'palette', 'colourBy', 'jitter', 'splay', 'comb', 'variety', 'taper', 'detail', 'fur', 'furLayers', 'furFine', 'head', 'skin', 'ruf', 'rufWidth', 'rufWaves', 'rufDepth', 'rufIn', 'rufOut', 'rufLift', 'ruf2', 'ruf2Width', 'ruf2Waves', 'ruf2Depth', 'ruf2In', 'ruf2Out', 'ruf2Lift', 'ruf3', 'ruf3Width', 'ruf3Waves', 'ruf3Depth', 'ruf3In', 'ruf3Out', 'ruf3Lift',
     ...LAYER, ...LAYER.map(k => 'l2' + k), ...LAYER.map(k => 'l3' + k)];
 
   const rngOf = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -169,10 +169,10 @@
     uBend: { value: 0 }, uBendK: { value: 3 }, uBendSpeed: { value: 1 }, uRooted: { value: 0 }, uWave: { value: 0 }, uWaveK: { value: 8 },
     uTip: { value: new T.Color(0) }, uTipAmt: { value: 0 }, uWax: { value: 0.3 }, uSSS: { value: 0.3 },
     uFur: { value: 0 }, uFurD: { value: 40 }, uFurTip: { value: new T.Color(1, 1, 1) }, uStudio: { value: 0 }, uFurHead: { value: 0 }, uQ: { value: 0 }, uKeyDir: { value: V(0.4, 0.8, 0.5) }, uRimDir: { value: V(-0.2, 0.4, -0.9) },
-    uSegs: { value: null }, uSegW: { value: 1 }
+    uSegs: { value: null }, uSegW: { value: 1 }, uRelief: { value: 0 }, uRelSize: { value: 1 }, uRidge: { value: 0.5 }, uTrans: { value: 1 }, uKeyCol: { value: new T.Color(1, 0.92, 0.84) }, uRimCol: { value: new T.Color(1, 0.78, 0.8) }
   });
   const VHEAD = `uniform float uFurHead; uniform float uTime, uSway, uSpeed, uHandR, uPush, uShy, uGrow, uRipAmp, uBend, uBendK, uBendSpeed, uRooted, uWave, uWaveK, uFur; uniform vec3 uCurrent, uHand; uniform vec4 uRip[4];
-attribute float aOrder, aDark; varying float vH, vDark; varying vec3 vMot, vTan; varying float vRuf;
+attribute float aOrder, aDark, aThick; varying float vH, vDark, vThick; varying vec3 vMot, vTan; varying float vRuf;
 #ifdef REEF_BODY
 attribute vec3 aAnchor;
 #endif
@@ -197,7 +197,7 @@ vec3 bodyMove(float t, vec3 p) {
 }
 `;
   const VPART = `vec4 mvPosition = vec4( transformed, 1.0 );
-float hh = clamp(position.y, 0.0, 1.0); vH = hh; vDark = aDark * (1.0 - 0.6 * hh); vMot = position; vTan = vec3(0.0); vRuf = 0.0;
+float hh = clamp(position.y, 0.0, 1.0); vH = hh; vDark = aDark * (1.0 - 0.6 * hh); vThick = 0.3 - 0.2 * hh; vMot = position; vTan = vec3(0.0); vRuf = 0.0;
 #ifdef USE_INSTANCING
   mvPosition.xyz *= smoothstep(aOrder, aOrder + 0.08, uGrow * 1.1);   // grows out from its base
   mvPosition = instanceMatrix * mvPosition;
@@ -222,21 +222,21 @@ float hh = clamp(position.y, 0.0, 1.0); vH = hh; vDark = aDark * (1.0 - 0.6 * hh
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;`;
   const VBODY = `#include <begin_vertex>
-vH = 0.0; vDark = aDark; vMot = position; vTan = vec3(0.0); vRuf = 0.0; float gg = smoothstep(aOrder, aOrder + 0.08, uGrow * 1.1);
+vH = 0.0; vDark = aDark; vThick = aThick; vMot = position; vTan = vec3(0.0); vRuf = 0.0; float gg = smoothstep(aOrder, aOrder + 0.08, uGrow * 1.1);
 #ifdef REEF_FUR
 vShell = aShell; vBase = position; vTan = normalize(normalMatrix * normal); vH = aShell; vRuf = step(0.01, uFurHead) * smoothstep(0.16, 0.02, aOrder);   // vRuf here: how much is head
 transformed += normal * aShell * uFur * (1.0 + uFurHead * smoothstep(0.16, 0.02, aOrder));   // longer at the head (Head fur)
 transformed += (uCurrent + vec3(sin(uTime * uSpeed + position.x * 3.0), 0.0, cos(uTime * uSpeed * 0.8 + position.z * 3.0)) * uSway) * aShell * aShell * uFur * 2.0;
 #endif
 #ifdef REEF_RUFFLE
-vRuf = aRuf;
+vRuf = aRuf; vThick = 0.08 + 0.1 * (1.0 - aRuf);
 transformed += normal * sin(uTime * uSpeed * 1.4 + aOrder * 31.0 + position.x * 3.0) * uSway * 0.35 * aRuf * aRuf;   // the frill flutters at its edge
 #endif
 transformed = mix(aAnchor, transformed, gg) + bodyMove(aOrder, aAnchor);
 #ifdef REEF_SEGS
 transformed = segMove(transformed);
 #endif`;
-  const FHEAD = `uniform vec3 uTip, uFurTip, uKeyDir, uRimDir; uniform float uTipAmt, uWax, uSSS, uFurD, uStudio, uQ; varying float vH, vDark; varying vec3 vMot, vTan; varying float vRuf;
+  const FHEAD = `uniform vec3 uTip, uFurTip, uKeyDir, uRimDir; uniform vec3 uKeyCol, uRimCol; uniform float uTrans, uRelief, uRelSize, uRidge, uTipAmt, uWax, uSSS, uFurD, uStudio, uQ; varying float vH, vDark, vThick; varying vec3 vMot, vTan; varying float vRuf;
 float hq(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);   // value noise, for mottling
   return mix(mix(mix(hq(i), hq(i + vec3(1, 0, 0)), f.x), mix(hq(i + vec3(0, 1, 0)), hq(i + vec3(1, 1, 0)), f.x), f.y),
@@ -265,6 +265,56 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + 0.04, uQ * sm
   float fine = smoothstep(0.4, 1.2, length(fwidth(c))) * (1.0 - vRuf);   // strands thinner than a pixel: their average colour, so velvet reads smooth instead of speckled (not the head's tufts)
   diffuseColor.rgb = mix(mix(diffuseColor.rgb * 0.55, uFurTip, vShell * 0.85) * (0.93 + 0.14 * rh(id + 9.1)), mix(diffuseColor.rgb * 0.75, uFurTip, 0.2), fine); }   // each strand a little lighter or darker
 #endif`;
+  // Shade in creases, from the depth picture (screen-space ambient occlusion): around each pixel, points of the
+  // picture that stand in front of the surface's own slope darken it, the more the closer. Drawn over the finished
+  // picture by multiplying, a little warmer than grey. Needs the depth game.sceneDepth (smooth edges on).
+  let aoPass = null;
+  function aoStage() {
+    if (aoPass || !LAB.screen) return;
+    const mat = new T.ShaderMaterial({
+      uniforms: { tDepth: { value: null }, res: { value: new T.Vector2() }, near: { value: 0.1 }, far: { value: 200 }, proj: { value: 1 }, rad: { value: 0.3 }, str: { value: 1 } },
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D tDepth; uniform vec2 res; uniform float near, far, proj, rad, str;
+float lin(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / res; if (texture2D(tDepth, uv).x > 0.99999) { gl_FragColor = vec4(1.0); return; }
+  float z = lin(uv), pr = min(rad * proj / z, res.y * 0.15);
+  float a1 = lin(uv + vec2(1.0, 0.0) / res) - z, a2 = z - lin(uv - vec2(1.0, 0.0) / res), b1 = lin(uv + vec2(0.0, 1.0) / res) - z, b2 = z - lin(uv - vec2(0.0, 1.0) / res);
+  vec2 sl = vec2(abs(a1) < abs(a2) ? a1 : a2, abs(b1) < abs(b2) ? b1 : b2);   // the surface's own slope, from the nearer side
+  float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853, occ = 0.0;
+  for (int i = 0; i < 20; i++) {
+    float fi = float(i) + 0.5, ang = fi * 2.3999632 + jit; vec2 o = vec2(cos(ang), sin(ang)) * sqrt(fi / 20.0) * pr;
+    float dz = z + dot(sl, o) - lin(uv + o / res);
+    occ += smoothstep(0.25 * rad, 0.6 * rad, dz) * (1.0 - smoothstep(1.2 * rad, 3.0 * rad, dz));   // steps smaller than fur or grain don't count
+  }
+  gl_FragColor = vec4(exp(-vec3(1.0, 1.3, 1.55) * occ / 20.0 * str * 1.1), 1.0);
+}`,
+      depthTest: false, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.DstColorFactor, blendDst: T.ZeroFactor });
+    const sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), mat), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); q.frustumCulled = false; sc.add(q);
+    aoPass = { mat, on: 0, rad: 0.3 }; KIT.REEF_AO = aoPass;   // for tests
+    LAB.screen.addPre({ active: () => aoPass.on > 0, render(r, target) {
+      if (!game.sceneDepth) return; const c = game.camera, u = mat.uniforms;
+      u.tDepth.value = game.sceneDepth; u.res.value.set(target.width, target.height); u.near.value = c.near; u.far.value = c.far;
+      u.proj.value = target.height / (2 * Math.tan((c.fov * Math.PI) / 360)) / (c.zoom || 1); u.rad.value = aoPass.rad; u.str.value = aoPass.on;
+      const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(target); r.render(sc, cam); r.autoClear = ac;   // over the picture, not clearing it
+    } });
+  }
+  // Relief: a height field of pores, grain and ridges, in the creature's own rest space so it stays put as it moves,
+  // tilting the normal by how the height changes across the pixel (bump mapping from screen derivatives). Detail
+  // finer than a pixel fades out instead of shimmering.
+  const FRELIEF = `#ifndef REEF_FUR
+if (uRelief > 0.0) {
+  vec3 q = vMot / uRelSize; float w = (vn(q * 3.7 + 2.3) - 0.5) * 2.0;
+  vec3 cells = q * 30.0 + vec3(w, w * 0.8, -w * 0.6); float fp = max(length(dFdx(cells)), length(dFdy(cells)));
+  float grain = (vn(cells) - 0.5) * (1.0 - smoothstep(0.3, 1.0, fp)) + 0.25 * (vn(cells * 2.17 + 5.1) - 0.5) * (1.0 - smoothstep(0.15, 0.6, fp));
+  float ph = dot(q, vec3(5.8, 2.3, -4.4)) + w * 0.9 + 0.25 * sin(q.y * 6.0 + w);
+  float ridge = sin(6.2831853 * ph) * (1.0 - smoothstep(0.2, 0.66, fwidth(ph)));
+  float h = uRelief * uRelSize * (mix(0.028, 0.008, uRidge) * grain + mix(0.002, 0.016, uRidge) * ridge);
+  vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition), tx = cross(dpy, normal), ty = cross(normal, dpx);
+  float det = dot(dpx, tx); vec3 sl = (tx * dFdx(h) + ty * dFdy(h)) * sign(det) / max(abs(det), 1e-10);
+  normal = normalize(normal - sl / (1.0 + 0.45 * length(sl)));
+}
+#endif`;
   function hook(m, kind, U, segs) {   // kind: 'P' parts, 'B' body, 'F' fur; segs: follows a skeleton
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U);
@@ -280,9 +330,10 @@ transformedNormal = - transformedNormal;
 #endif`);
       s.fragmentShader = defs + FHEAD + s.fragmentShader
         .replace('#include <color_fragment>', FCOLOUR)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRELIEF)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 1.0 - vDark; reflectedLight.indirectSpecular *= 1.0 - vDark; reflectedLight.directDiffuse *= 1.0 - 0.4 * vDark;   /* shade from what is close by */')
         .replace('#include <dithering_fragment>', m.isMeshBasicMaterial ? '#include <dithering_fragment>'
-          : '{ float fr = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); gl_FragColor.rgb += diffuseColor.rgb * uWax * (0.3 + fr * fr * 1.4) + pow(diffuseColor.rgb, vec3(2.2)) * uSSS; if (uQ > 0.5) { vec3 Vv = normalize(vViewPosition); if (dot(vTan, vTan) > 0.01) { vec3 Tn = normalize(vTan), Hh = normalize(uKeyDir + Vv); float th = dot(Tn, Hh); gl_FragColor.rgb += pow(sqrt(max(0.0, 1.0 - th * th)), 40.0) * 0.16 * (0.35 + diffuseColor.rgb); }   /* strands shine along their length */ float thin = max(vH * 0.8, vRuf); gl_FragColor.rgb += pow(diffuseColor.rgb, vec3(0.75)) * pow(max(0.0, dot(Vv, -uRimDir)), 2.5) * thin * 0.9; }   /* light from behind glows through thin things */ vec3 c0 = gl_FragColor.rgb * 0.85, ac = clamp((c0 * (2.51 * c0 + 0.03)) / (c0 * (2.43 * c0 + 0.59) + 0.14), 0.0, 1.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, ac, uStudio * 0.7); }\n#ifdef REEF_FUR\n{ float fs = 1.0 - abs(dot(normalize(vTan), normalize(vViewPosition))); gl_FragColor.rgb += mix(diffuseColor.rgb, uFurTip, 0.5) * pow(fs, 2.0) * 0.2 * uQ; }   /* velvet: brighter where it turns away */\n#endif\n#include <dithering_fragment>');
+          : '{ float fr = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); gl_FragColor.rgb += diffuseColor.rgb * uWax * (0.3 + fr * fr * 1.4) + pow(diffuseColor.rgb, vec3(2.2)) * uSSS; if (uQ > 0.5) { vec3 Vv = normalize(vViewPosition); if (dot(vTan, vTan) > 0.01) { vec3 Tn = normalize(vTan), Hh = normalize(uKeyDir + Vv); float th = dot(Tn, Hh); gl_FragColor.rgb += pow(sqrt(max(0.0, 1.0 - th * th)), 40.0) * 0.16 * (0.35 + diffuseColor.rgb); }   /* strands shine along their length */ vec3 nn = normalize(normal), tc = pow(diffuseColor.rgb, vec3(0.6)) * exp(-vec3(1.4, 3.6, 8.0) * vThick * 1.6);   /* light through tissue: thin flesh lets more through, and red through more than blue */ float thK = pow(clamp(dot(Vv, -normalize(uKeyDir + nn * 0.35)), 0.0, 1.0), 3.0) * 1.3 + 0.3 * max(0.0, dot(-nn, uKeyDir)), thR = pow(clamp(dot(Vv, -normalize(uRimDir + nn * 0.35)), 0.0, 1.0), 2.5) * 1.6 + 0.25 * max(0.0, dot(-nn, uRimDir)); gl_FragColor.rgb += tc * (uKeyCol * thK + uRimCol * thR) * uTrans; } vec3 c0 = gl_FragColor.rgb * 0.85, ac = clamp((c0 * (2.51 * c0 + 0.03)) / (c0 * (2.43 * c0 + 0.59) + 0.14), 0.0, 1.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, ac, uStudio * 0.7); }\n#ifdef REEF_FUR\n{ float fs = 1.0 - abs(dot(normalize(vTan), normalize(vViewPosition))); gl_FragColor.rgb += mix(diffuseColor.rgb, uFurTip, 0.5) * pow(fs, 2.0) * 0.2 * uQ; }   /* velvet: brighter where it turns away */\n#endif\n#include <dithering_fragment>');
     };
     m.customProgramCacheKey = () => 'reef' + kind + m.type + (segs ? 'S' : '');
     return m;
@@ -292,9 +343,10 @@ transformedNormal = - transformedNormal;
   let envTex = null;
   function studioEnv() {
     if (envTex) return envTex;
-    const r = game.renderer, room = new T.Scene(), box = new T.Mesh(new T.BoxGeometry(10, 10, 10), new T.MeshBasicMaterial({ color: 0x4e4c4a, side: T.BackSide })); room.add(box);
-    for (const [w, h, x, y, z, k] of [[6, 6, 0, 4.9, 0, 1.7], [0.2, 4, 4.9, 1, 1, 1.1], [0.2, 3, -4.9, 0.5, -1, 0.7], [4, 1.5, 0, -1, -4.9, 0.5]]) {
-      const m = new T.Mesh(new T.BoxGeometry(w || 0.2, h, x ? 3 : (y > 4 ? 6 : 0.2)), new T.MeshBasicMaterial({ color: new T.Color(k, k, k) })); m.position.set(x, y, z); room.add(m); }
+    const r = game.renderer, room = new T.Scene(), box = new T.Mesh(new T.BoxGeometry(10, 10, 10), new T.MeshBasicMaterial({ color: 0x2a2729, side: T.BackSide })); room.add(box);
+    // a big warm softbox above and in front, a cool strip to one side, a dim one behind, warm light bouncing off the floor
+    for (const [sx, sy, sz, x, y, z, c] of [[6, 0.2, 5, -1, 4.9, 1.5, [2.1, 1.95, 1.8]], [0.2, 5, 1.2, 4.9, 1, -1, [0.9, 1.1, 1.4]], [3, 2, 0.2, 1, 2, -4.9, [0.8, 0.6, 0.65]], [9, 0.2, 9, 0, -4.9, 0, [0.42, 0.3, 0.24]]]) {
+      const m = new T.Mesh(new T.BoxGeometry(sx, sy, sz), new T.MeshBasicMaterial({ color: new T.Color(...c) })); m.position.set(x, y, z); room.add(m); }
     const pm = new T.PMREMGenerator(r); envTex = pm.fromScene(room, 0.04).texture; pm.dispose();
     return envTex;
   }
@@ -314,7 +366,7 @@ transformedNormal = - transformedNormal;
     else { const n = v('stage.bands', 3); if (!grad || gradN !== n) { gradN = n; const d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const g = Math.round(55 + (175 * i) / (n - 1)); d.set([g, g, g, 255], i * 4); }
       grad = new T.DataTexture(d, n, 1, T.RGBAFormat); grad.minFilter = grad.magFilter = T.NearestFilter; grad.generateMipmaps = false; grad.needsUpdate = true; }
       m = new T.MeshToonMaterial({ ...base, gradientMap: grad }); }
-    m.userData.reefKind = kind; if (kind === 'F') m.extensions = { derivatives: true };   // fur: to know when its strands are smaller than a pixel
+    m.userData.reefKind = kind; m.extensions = { derivatives: true };   // fur: to know when its strands are smaller than a pixel; all: relief   // fur: to know when its strands are smaller than a pixel
     return hook(m, kind, U, segs);
   }
 
@@ -368,6 +420,79 @@ transformedNormal = - transformedNormal;
     g.setIndex(idx); g.computeVertexNormals(); g.userData.balls = balls; g.userData.strips = strips; g.userData.M = M; return g;
   }
 
+  // Skin: one seamless surface over the whole body instead of a tube per segment and a ball at each joint. Each
+  // segment is a capsule (its radius running from one end to the other); their distance fields are joined with a
+  // smooth minimum, so branches melt into each other with a soft web the size of Skin, then the surface where the
+  // field crosses zero is meshed (surface nets: a point in each grid cell the surface passes through, joined to its
+  // neighbours). Each point keeps the segment nearest it (and the next nearest near a joint, for moving with the
+  // skeleton), the point on that segment's axis it grows from, and when it grows.
+  function skin(segs, blend) {
+    const caps = segs.filter(s => s.ra > 1e-4 || s.rb > 1e-4); if (!caps.length) return null;
+    const rs = segs.map(s => (s.ra + s.rb) / 2).sort((x, y) => x - y), rMed = rs[rs.length >> 1], rMin = Math.max(rs[0], rMed * 0.25), k = Math.max(1e-4, blend * rMed);
+    const lo = V(Infinity, Infinity, Infinity), hi = V(-Infinity, -Infinity, -Infinity);
+    for (const s of segs) { const r = Math.max(s.ra, s.rb) + k; lo.min(V(s.a.x - r, s.a.y - r, s.a.z - r)).min(V(s.b.x - r, s.b.y - r, s.b.z - r)); hi.max(V(s.a.x + r, s.a.y + r, s.a.z + r)).max(V(s.b.x + r, s.b.y + r, s.b.z + r)); }
+    const ext = hi.clone().sub(lo), maxN = qLevel() >= 2 ? 150 : 96, h = Math.max(rMin * 0.55, Math.max(ext.x, ext.y, ext.z) / maxN);
+    lo.subScalar(h * 2); const nx = Math.ceil(ext.x / h) + 5, ny = Math.ceil(ext.y / h) + 5, nz = Math.ceil(ext.z / h) + 5, NN = nx * ny * nz;
+    const F = new Float32Array(NN).fill(1e9), B1 = new Int32Array(NN).fill(-1), B2 = new Int32Array(NN).fill(-1), D1 = new Float32Array(NN).fill(1e9), D2 = new Float32Array(NN).fill(1e9);
+    const id = (i, j, l) => i + nx * (j + ny * l);
+    segs.forEach((s, si) => {
+      const ax = s.a.x, ay = s.a.y, az = s.a.z, bx = s.b.x - ax, by = s.b.y - ay, bz = s.b.z - az, L2 = bx * bx + by * by + bz * bz, R = Math.max(s.ra, s.rb) + k + 2 * h;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, ax + bx) - R - lo.x) / h)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, ax + bx) + R - lo.x) / h));
+      const j0 = Math.max(0, Math.floor((Math.min(ay, ay + by) - R - lo.y) / h)), j1 = Math.min(ny - 1, Math.ceil((Math.max(ay, ay + by) + R - lo.y) / h));
+      const l0 = Math.max(0, Math.floor((Math.min(az, az + bz) - R - lo.z) / h)), l1 = Math.min(nz - 1, Math.ceil((Math.max(az, az + bz) + R - lo.z) / h));
+      for (let l = l0; l <= l1; l++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const px = lo.x + i * h - ax, py = lo.y + j * h - ay, pz = lo.z + l * h - az;
+        const u = L2 > 1e-12 ? Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / L2)) : 0, qx = px - bx * u, qy = py - by * u, qz = pz - bz * u;
+        const d = Math.sqrt(qx * qx + qy * qy + qz * qz) - (s.ra + (s.rb - s.ra) * u), c = id(i, j, l), f = F[c];
+        const g = Math.max(k - Math.abs(f - d), 0) / k; F[c] = Math.min(f, d) - g * g * k * 0.25;   // smooth minimum
+        if (d < D1[c]) { D2[c] = D1[c]; B2[c] = B1[c]; D1[c] = d; B1[c] = si; } else if (d < D2[c]) { D2[c] = d; B2[c] = si; }
+      }
+    });
+    // a point in each cell the surface crosses: the average of where it crosses the cell's edges
+    const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], O = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+    const vIdx = new Int32Array((nx - 1) * (ny - 1) * (nz - 1)).fill(-1), cid = (i, j, l) => i + (nx - 1) * (j + (ny - 1) * l);
+    const pos = [], cellOf = [], fv = new Float32Array(8);
+    for (let l = 0; l < nz - 1; l++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      let inside = 0; for (let c = 0; c < 8; c++) { fv[c] = F[id(i + O[c][0], j + O[c][1], l + O[c][2])]; if (fv[c] < 0) inside++; }
+      if (inside === 0 || inside === 8) continue;
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (const [e0, e1] of E) { const f0 = fv[e0], f1 = fv[e1]; if ((f0 < 0) === (f1 < 0)) continue; const t = f0 / (f0 - f1);
+        sx += O[e0][0] + (O[e1][0] - O[e0][0]) * t; sy += O[e0][1] + (O[e1][1] - O[e0][1]) * t; sz += O[e0][2] + (O[e1][2] - O[e0][2]) * t; n++; }
+      vIdx[cid(i, j, l)] = pos.length / 3; pos.push(lo.x + (i + sx / n) * h, lo.y + (j + sy / n) * h, lo.z + (l + sz / n) * h); cellOf.push(id(i, j, l));
+    }
+    // a quad across each grid edge the surface crosses, joining the four cells round it
+    const idx = [];
+    const quad = (a, b, c, d, flip) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) idx.push(a, d, c, a, c, b); else idx.push(a, b, c, a, c, d); };
+    for (let l = 1; l < nz - 1; l++) for (let j = 1; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const f0 = F[id(i, j, l)], f1 = F[id(i + 1, j, l)]; if ((f0 < 0) !== (f1 < 0)) quad(vIdx[cid(i, j - 1, l - 1)], vIdx[cid(i, j, l - 1)], vIdx[cid(i, j, l)], vIdx[cid(i, j - 1, l)], f0 < 0); }
+    for (let l = 1; l < nz - 1; l++) for (let j = 0; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const f0 = F[id(i, j, l)], f1 = F[id(i, j + 1, l)]; if ((f0 < 0) !== (f1 < 0)) quad(vIdx[cid(i - 1, j, l - 1)], vIdx[cid(i - 1, j, l)], vIdx[cid(i, j, l)], vIdx[cid(i, j, l - 1)], f0 < 0); }
+    for (let l = 0; l < nz - 1; l++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const f0 = F[id(i, j, l)], f1 = F[id(i, j, l + 1)]; if ((f0 < 0) !== (f1 < 0)) quad(vIdx[cid(i - 1, j - 1, l)], vIdx[cid(i, j - 1, l)], vIdx[cid(i, j, l)], vIdx[cid(i - 1, j, l)], f0 < 0); }
+    const nv = pos.length / 3; if (!nv || !idx.length) return null;
+    // per point: smooth normal from the field, the segment(s) it belongs to, its anchor and order
+    const th = new Float32Array(nv), nor = new Float32Array(nv * 3), anc = new Float32Array(nv * 3), ord = new Float32Array(nv), sg = new Float32Array(nv), sb = new Float32Array(nv * 2), col = new Float32Array(nv * 3).fill(1);
+    const fAt = (x, y, z) => { const gx = Math.max(0, Math.min(nx - 1.001, (x - lo.x) / h)), gy = Math.max(0, Math.min(ny - 1.001, (y - lo.y) / h)), gz = Math.max(0, Math.min(nz - 1.001, (z - lo.z) / h));
+      const i = Math.floor(gx), j = Math.floor(gy), l = Math.floor(gz), fx = gx - i, fy = gy - j, fz = gz - l, g = (a, b, c) => { const f = F[id(i + a, j + b, l + c)]; return f > 1e8 ? h * 3 : f; };
+      return ((g(0, 0, 0) * (1 - fx) + g(1, 0, 0) * fx) * (1 - fy) + (g(0, 1, 0) * (1 - fx) + g(1, 1, 0) * fx) * fy) * (1 - fz) + ((g(0, 0, 1) * (1 - fx) + g(1, 0, 1) * fx) * (1 - fy) + (g(0, 1, 1) * (1 - fx) + g(1, 1, 1) * fx) * fy) * fz; };
+    for (let v = 0; v < nv; v++) {
+      const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], e = h * 0.5;
+      let gx = fAt(x + e, y, z) - fAt(x - e, y, z), gy = fAt(x, y + e, z) - fAt(x, y - e, z), gz = fAt(x, y, z + e) - fAt(x, y, z - e); const gl = Math.hypot(gx, gy, gz) || 1;
+      nor[v * 3] = gx / gl; nor[v * 3 + 1] = gy / gl; nor[v * 3 + 2] = gz / gl;
+      const c = cellOf[v], s1 = Math.max(0, B1[c]), s = segs[s1], abx = s.b.x - s.a.x, aby = s.b.y - s.a.y, abz = s.b.z - s.a.z, L2 = abx * abx + aby * aby + abz * abz;
+      const u = L2 > 1e-12 ? Math.max(0, Math.min(1, ((x - s.a.x) * abx + (y - s.a.y) * aby + (z - s.a.z) * abz) / L2)) : 0;
+      anc[v * 3] = s.a.x + abx * u; anc[v * 3 + 1] = s.a.y + aby * u; anc[v * 3 + 2] = s.a.z + abz * u; ord[v] = s.ta + (s.tb - s.ta) * u; sg[v] = s1;
+      if (B2[c] >= 0) { const w = Math.max(0, Math.min(0.5, 0.5 - (D2[c] - D1[c]) / (2 * k + 2 * h))); sb[v * 2] = B2[c]; sb[v * 2 + 1] = w; }
+      let t = h * 0.5; const tMax = rMed * 6; while (t < tMax && fAt(x - nor[v * 3] * t, y - nor[v * 3 + 1] * t, z - nor[v * 3 + 2] * t) < 0) t += h * 0.5;   // how much flesh behind it, straight in
+      th[v] = t / (2 * rMed);
+    }
+    for (let t = 0; t < idx.length; t += 3) {   // faces turned outward, by the field's normal
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2];
+      if ((uy * wz - uz * wy) * nor[a] + (uz * wx - ux * wz) * nor[a + 1] + (ux * wy - uy * wx) * nor[a + 2] < 0) { const q = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = q; }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+    g.setAttribute('aAnchor', new T.BufferAttribute(anc, 3)); g.setAttribute('aOrder', new T.BufferAttribute(ord, 1)); g.setAttribute('aSeg', new T.BufferAttribute(sg, 1)); g.setAttribute('aSegB', new T.BufferAttribute(sb, 2)); g.setAttribute('aThick', new T.BufferAttribute(th, 1));
+    g.setIndex(nv > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1)); return g;
+  }
   // a frill given thickness: the sheet twice, pushed apart along its normal, joined round its edge by a rounded lip
   function thicken(g, th) {
     const P = g.attributes.position, Nn = g.attributes.normal, n = P.count, { strips, M } = g.userData;
@@ -454,10 +579,11 @@ transformedNormal = - transformedNormal;
       // how the body moves, by its kind
       U.uRooted.value = kind === 1 || kind === 2 || kind === 4 ? 1 : 0; U.uBendK.value = [6, 2, 2, 2.5, 4][kind];
       // ---- the body: a tube per segment and a ball at each end, with what it grows from (anchor) and when (order)
-      const pieces = [];
+      const pieces = [], rr = segs.map(q => (q.ra + q.rb) / 2).sort((a, b) => a - b)[segs.length >> 1] || 1;
       const add = (g, anchor, orderOf, si) => {
         const p = g.attributes.position, an = new Float32Array(p.count * 3), or = new Float32Array(p.count), col = new Float32Array(p.count * 3).fill(1), sg = new Float32Array(p.count).fill(si);
         for (let i = 0; i < p.count; i++) { an.set([anchor.x, anchor.y, anchor.z], i * 3); or[i] = orderOf(i); }
+        g.setAttribute('aThick', new T.BufferAttribute(new Float32Array(p.count).fill((segs[si].ra + segs[si].rb) / (2 * rr)), 1));
         g.setAttribute('aSeg', new T.BufferAttribute(sg, 1));
         g.setAttribute('aAnchor', new T.BufferAttribute(an, 3)); g.setAttribute('aOrder', new T.BufferAttribute(or, 1)); g.setAttribute('color', new T.BufferAttribute(col, 3));
         pieces.push(g);
@@ -484,7 +610,8 @@ transformedNormal = - transformedNormal;
       });
       const ao = qLevel() >= 2, occ = segs.map((s, si) => ({ a: s.a, b: s.b, ra: s.ra, rb: s.rb, seg: si })); for (const r of rufs) occ.push(...r.g.userData.balls);
       const occG = ao ? occGrid(occ) : null;
-      const bg = merge(pieces); for (const k of ['aAnchor', 'aOrder', 'color', 'aSeg']) { let n = 0; const size = k === 'aOrder' || k === 'aSeg' ? 1 : 3, arr = new Float32Array(bg.attributes.position.count * size); for (const g of pieces) { arr.set(g.attributes[k].array, n); n += g.attributes[k].array.length; } bg.setAttribute(k, new T.BufferAttribute(arr, size)); }
+      const skinB = v('reef.skin', 0.6), sk = skinB > 0 ? skin(segs, skinB) : null;
+      const bg = sk || merge(pieces); if (!sk) for (const k of ['aAnchor', 'aOrder', 'color', 'aSeg', 'aThick']) { let n = 0; const size = k === 'aOrder' || k === 'aSeg' || k === 'aThick' ? 1 : 3, arr = new Float32Array(bg.attributes.position.count * size); for (const g of pieces) { arr.set(g.attributes[k].array, n); n += g.attributes[k].array.length; } bg.setAttribute(k, new T.BufferAttribute(arr, size)); }
       pieces.forEach(g => g.dispose());
       if (ao) bakeAO(bg, occG, -1, false);
       keep(new T.Mesh(bg, mat(new T.Color(pal[1]), false, 'B')));
@@ -710,15 +837,69 @@ transformedNormal = - transformedNormal;
     R.resetPose = () => { if (!P) return; P.x.forEach((x, i) => x.copy(P.J0[i])); P.prev.forEach((x, i) => x.copy(P.J0[i])); P.q.identity(); writeSegs(false); };
     // the lights in the camera's space (for strand highlights and light through thin things), and the key light's
     // shadow fitted round this creature (one creature alone; a tank fits its own)
-    const KEYDIR = V(4, 8, 5).normalize(), m3 = new T.Matrix3(), ctr = V();
+    const KEYDIR0 = V(4, 8, 5).normalize(), KEYDIR = KEYDIR0.clone(), m3 = new T.Matrix3(), ctr = V();
+    const KEY_CAM = V(-3, 5, 3.5).normalize(), RIM_CAM = V(2, 3, -3).normalize(), FILL_CAM = V(4, -1, 3).normalize(); let studioLit = false;
+    function lamps(cam) {
+      const L = KIT.lights, st = v('reef.studio', 0), kd = KEYDIR;
+      if (st > 0) {   // studio: the lamps move with the camera, like a photographer walking round a specimen: a warm key above left, a pink light behind, a cool fill low right, a warm sky
+        const cq = cam.quaternion; kd.copy(KEY_CAM).applyQuaternion(cq); L.key.position.copy(ctr).addScaledVector(kd, 12); L.key.target.position.copy(ctr); L.key.target.updateMatrixWorld();
+        L.rim.visible = L.fill.visible = L.sky.visible = true;
+        L.key.color.setHex(0xffead7); L.key.intensity = 1.25 + 0.35 * st;
+        L.rim.color.setHex(0xffc5c9); L.rim.intensity = 1.1 * st; L.rim.position.copy(RIM_CAM).applyQuaternion(cq).multiplyScalar(10).add(ctr); L.rim.target.position.copy(ctr); L.rim.target.updateMatrixWorld();
+        L.fill.color.setHex(0xbde1ff); L.fill.intensity = 0.22 * st; L.fill.position.copy(FILL_CAM).applyQuaternion(cq).multiplyScalar(10).add(ctr); L.fill.target.position.copy(ctr); L.fill.target.updateMatrixWorld();
+        L.sky.color.setHex(0xffe6df); L.sky.groundColor.setHex(0x735b73); L.sky.intensity = 0.4 * st;
+        U.uKeyDir.value.copy(KEY_CAM); U.uRimDir.value.copy(RIM_CAM); studioLit = true;
+      } else if (studioLit) {   // back to the Stage's own lamps
+        studioLit = false; kd.copy(KEYDIR0); const n = v('stage.lights', 0);
+        L.key.color.setHex(0xfff1dc); L.key.intensity = n === 1 ? 1.15 : 0.8; L.fill.color.setHex(0x8aa0ff); L.fill.intensity = 0.22; L.fill.position.set(-6, 3, -2);
+        L.rim.color.setHex(0xffffff); L.rim.intensity = 0.3; L.rim.position.set(-2, 4, -7); L.sky.color.setHex(0xbcd0ff); L.sky.groundColor.setHex(0x3a2c30); L.sky.intensity = 0.3;
+        L.fill.visible = L.rim.visible = L.sky.visible = n === 0;
+      }
+    }
+    // Specks: soft points drifting in a box round the creature, each blurred into a bigger, fainter disc the further
+    // it is from the creature (out of focus), additive so they glow
+    let mote = null;
+    function specks(cam) {
+      const amt = v('reef.motes', 0.6);
+      if (!mote) {
+        if (amt <= 0) return;
+        const n = qLevel() >= 2 ? 520 : 180, g = new T.BufferGeometry(), pos = new Float32Array(n * 3), sz = new Float32Array(n), ph = new Float32Array(n), br = new Float32Array(n), rr = rngOf(4242);
+        for (let i = 0; i < n; i++) { pos.set([rr() * 2 - 1, rr() * 2 - 1, rr() * 2 - 1], i * 3); sz[i] = 0.006 + Math.pow(rr(), 3) * 0.03; ph[i] = rr() * 6.28; br[i] = 0.25 + rr() * 0.75; }
+        g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aSize', new T.BufferAttribute(sz, 1)); g.setAttribute('aPh', new T.BufferAttribute(ph, 1)); g.setAttribute('aBr', new T.BufferAttribute(br, 1));
+        const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+          uniforms: { uTime: U.uTime, uCtr: { value: V() }, uBox: { value: V(1, 1, 1) }, uScale: { value: 1 }, uPx: { value: 500 }, uFocus: { value: 8 }, uAmt: { value: 0.6 }, uCol: { value: new T.Color(1, 0.93, 0.85) } },
+          vertexShader: `uniform float uTime, uScale, uPx, uFocus, uAmt; uniform vec3 uCtr, uBox; attribute float aSize, aPh, aBr; varying float vA, vSoft;
+void main() {
+  vec3 p = position * uBox + vec3(sin(uTime * 0.13 + aPh) * 0.4, uTime * (0.03 + 0.05 * aBr), cos(uTime * 0.11 + aPh * 1.3) * 0.4) * uScale;
+  p = mod(p + uBox, 2.0 * uBox) - uBox;   // wrap round inside the box
+  vec4 mv = modelViewMatrix * vec4(uCtr + p, 1.0); float d = max(0.1, -mv.z);
+  float s = aSize * uScale * uPx / d, coc = abs(d - uFocus) / d * 0.05 * uPx, all = clamp(s + coc, 1.5, 90.0);
+  vec3 e = abs(p) / uBox; float edge = 1.0 - smoothstep(0.75, 1.0, max(e.x, max(e.y, e.z)));
+  vA = aBr * uAmt * edge * min(1.0, (s * s + 2.0) / (all * all)) * 1.6; vSoft = clamp(coc / all, 0.0, 1.0);
+  gl_PointSize = all; gl_Position = projectionMatrix * mv;
+}`,
+          fragmentShader: `uniform vec3 uCol; varying float vA, vSoft;
+void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoothstep(1.0 - mix(0.7, 0.12, vSoft), 1.0, r)) * mix(1.0, 0.75 + 0.35 * smoothstep(0.4, 0.95, r), vSoft);   // a soft dot, or a disc with a brighter rim when out of focus
+  gl_FragColor = vec4(uCol * a * vA, 1.0); }` });
+        mote = new T.Points(g, m); mote.frustumCulled = false; mote.renderOrder = 5; scene.add(mote);
+      }
+      mote.visible = amt > 0; if (!mote.visible) return;
+      const u = mote.material.uniforms, ws = (R.radius || 2) * R.group.getWorldScale(V()).x;
+      u.uCtr.value.copy(ctr); u.uBox.value.set(ws * 3.2, ws * 2.2, ws * 3.2); u.uScale.value = ws; u.uAmt.value = amt;
+      u.uPx.value = game.renderer.getDrawingBufferSize(new T.Vector2()).y / (2 * Math.tan((cam.fov * Math.PI) / 360)); u.uFocus.value = cam.position.distanceTo(ctr);
+    }
     function lightUp() {
       const cam = game.camera, L = KIT.lights; if (!cam || !L) return;
-      const q = qLevel(); U.uQ.value = q >= 2 ? 1 : 0; if (q < 2) return;
+      const q = qLevel(); U.uQ.value = q >= 2 ? 1 : 0;
+      game.msaa = q >= 2 ? (q >= 3 ? 8 : 4) : 0;   // smooth edges, and the depth picture for shade in creases
+      aoStage(); if (aoPass) { const want = q >= 2 ? v('reef.ao', 1) : 0; aoPass.rad = Math.max(0.05, R.radius * 0.14 * R.group.getWorldScale(V()).x); if (aoPass.on !== want) { aoPass.on = want; LAB.screen.sync(); } }
+      if (q < 2) { if (opts.backdrop !== false) { R.group.getWorldPosition(ctr); lamps(cam); specks(cam); } return; }
       m3.setFromMatrix4(cam.matrixWorldInverse);
       U.uKeyDir.value.copy(KEYDIR).applyMatrix3(m3).normalize(); U.uRimDir.value.copy(L.rim.position).normalize().applyMatrix3(m3).normalize();
       if (opts.backdrop === false) return;
       const key = L.key, r = (R.radius || 2) * R.group.scale.x * 1.25; R.group.getWorldPosition(ctr);
-      key.castShadow = true; key.position.copy(ctr).addScaledVector(KEYDIR, 12); key.target.position.copy(ctr); key.target.updateMatrixWorld();
+      lamps(cam); specks(cam); const kd = KEYDIR;
+      key.castShadow = true; key.position.copy(ctr).addScaledVector(kd, 12); key.target.position.copy(ctr); key.target.updateMatrixWorld();
       const sc = key.shadow.camera, size = q >= 3 ? 4096 : 2048;
       if (key.shadow.mapSize.x !== size) { key.shadow.mapSize.set(size, size); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; } }
       sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.near = 1; sc.far = 24; sc.updateProjectionMatrix();
@@ -745,7 +926,7 @@ transformedNormal = - transformedNormal;
       U.uSway.value = v('reef.sway', 0.12); U.uSpeed.value = v('reef.speed', 1); U.uCurrent.value.set(v('reef.current', 0.1), 0, v('reef.current', 0.1) * 0.4);
       U.uPush.value = v('reef.push', 0.6); U.uShy.value = v('reef.shy', 0.5); U.uRipAmp.value = v('reef.ripple', 0.7);
       U.uBend.value = R.bendOff ? 0 : v('reef.bend', 0.3) * 0.4 * S; U.uBendSpeed.value = v('reef.bendSpeed', 1); U.uWave.value = v('reef.wave', 0.3); U.uWaveK.value = 4 + v('reef.waveCount', 2) * 6;
-      U.uTipAmt.value = v('reef.tips', 0); U.uWax.value = v('reef.wax', 0.3); U.uSSS.value = v('reef.sss', 0.4); U.uStudio.value = v('reef.studio', 0); U.uFurHead.value = v('reef.furHead', 0); U.uHandR.value = 0.5 + R.reach * 1.5;
+      U.uTipAmt.value = v('reef.tips', 0); U.uWax.value = v('reef.wax', 0.3); U.uSSS.value = v('reef.sss', 0.4); U.uStudio.value = v('reef.studio', 0); U.uFurHead.value = v('reef.furHead', 0); U.uRelief.value = v('reef.relief', 0.5); U.uTrans.value = v('reef.trans', 1); U.uRelSize.value = v('reef.reliefSize', 1) * v('reef.size', 1); U.uRidge.value = v('reef.ridges', 0.5); U.uHandR.value = 0.5 + R.reach * 1.5;
       if (hand) U.uHand.value.lerp(hand, Math.min(1, dt * 14)); else U.uHand.value.set(99, 99, 99);
       const every = v('reef.breathe', 0); if (every && now - (R.lastBreath || 0) > every) { R.lastBreath = now; const s = R.segs[0]; if (s) R.pulse(s.a); }
       if (opts.float !== false) R.group.position.y = Math.sin(now * 0.6) * 0.06 * S;   // floating
@@ -772,7 +953,7 @@ transformedNormal = - transformedNormal;
     const vals = { 'reef.body': body, 'reef.part': part, 'reef.where': r() < 0.7 ? 0 : pick(P.WHERE.length), 'reef.col': r() < 0.7 ? 0 : pick(4), 'reef.accentPart': pick(P.PARTS.length), 'reef.accent': r() < 0.6 ? 0 : 0.1 + r() * 0.3, 'reef.palette': pick(P.PALS.length),
       'reef.colourBy': pick(3), 'reef.len': part === 1 ? 0.05 + r() * 0.15 : 0.1 + r() * 0.45, 'reef.width': 0.1 + r() * 0.4, 'reef.splay': r() * 0.6, 'reef.comb': r() < 0.5 ? 0 : (r() - 0.3) * 1.4,
       'reef.taper': r(), 'reef.variety': r() * 0.8, 'reef.curl': r() * 1.2, 'reef.branch': r(), 'reef.thick': 0.6 + r() * 1.1, 'reef.tips': r() < 0.5 ? 0 : r(), 'reef.seed': 1 + pick(999),
-      'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.2 + r() * 0.7, 'reef.wave': r() * 0.6, 'reef.sss': 0.3 + r() * 0.4,
+      'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.2 + r() * 0.7, 'reef.wave': r() * 0.6, 'reef.sss': 0.3 + r() * 0.4, 'reef.relief': 0.2 + r() * 0.9, 'reef.reliefSize': 0.5 + r() * 1.8, 'reef.ridges': r(),
       ...lay('reef.l2', r() < 0.75), ...lay('reef.l3', r() < 0.4) };
     // sometimes a ruffle or two, and finer fur
     Object.assign(vals, { 'reef.ruf': r() < 0.45 ? 1 + pick(4) : 0, 'reef.rufWidth': 0.15 + r() * 0.35, 'reef.rufWaves': 4 + r() * 14, 'reef.rufDepth': 0.2 + r() * 0.8, 'reef.rufIn': pick(5), 'reef.rufOut': pick(5),
@@ -835,6 +1016,13 @@ transformedNormal = - transformedNormal;
     { id: 'ripple', label: 'Ripple', help: 'How hard a pulse makes the parts flinch as it spreads', min: 0, max: 1, step: 0.05, value: 0.7 },
     { id: 'breathe', label: 'Breathe', help: 'A pulse by itself every few seconds from the root', min: 0, max: 10, step: 0.5, value: 0, fmt: (x) => (x ? x + ' s' : 'OFF') },
     { id: 'growT', label: 'Grow time', help: 'Seconds to grow in from the root', min: 0.5, max: 8, step: 0.5, value: 2.5 },
+    { id: 'skin', label: 'Skin', help: 'One smooth skin over the whole body, branches melting into each other; higher, a softer web where they meet. 0: tubes and balls', min: 0, max: 2, step: 0.05, value: 0.6 },
+    { id: 'trans', label: 'Light through', help: 'Warm light shining through thin flesh, frills and tips, most when lit from behind (HIGH and up)', min: 0, max: 2.5, step: 0.05, value: 1 },
+    { id: 'motes', label: 'Specks', help: 'Specks drifting round it, soft and big when out of focus', min: 0, max: 2, step: 0.05, value: 0.6 },
+    { id: 'ao', label: 'Crease shade', help: 'Darker in creases and between parts, from the depth of the picture (HIGH and up)', min: 0, max: 2, step: 0.05, value: 1 },
+    { id: 'relief', label: 'Relief', help: 'Tiny bumps on the surface that catch the light: pores and grain', min: 0, max: 2, step: 0.05, value: 0.5 },
+    { id: 'reliefSize', label: 'Relief size', help: 'How big the bumps are', min: 0.2, max: 4, step: 0.05, value: 1 },
+    { id: 'ridges', label: 'Grain to ridges', help: 'Round pores and grain, or fine ridges running across', min: 0, max: 1, step: 0.05, value: 0.5 },
     { id: 'wax', label: 'Wax', help: 'Light seeming to glow through the edges (soft, waxy)', min: 0, max: 1.2, step: 0.05, value: 0.3 },
     { id: 'quality', label: 'Quality', help: 'AUTO (PHONE on a phone), PHONE, HIGH (shadows on itself, mottling, strands that shine, light through thin edges), ULTRA (sharper shadows)', min: 0, max: 3, step: 1, value: 0, fmt: (x) => ['AUTO', 'PHONE', 'HIGH', 'ULTRA'][x] },
     { id: 'studio', label: 'Studio light', help: 'Soft light from all round, like a photo studio, and film-like colour (Stage shade SOFT)', min: 0, max: 1.5, step: 0.05, value: 0 },
