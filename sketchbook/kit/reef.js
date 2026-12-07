@@ -45,7 +45,7 @@
   const COLOUR_BY = ['ALONG', 'LENGTH', 'SPECKLE'];
   const BACKS = [['LIGHT', 0xe4e6e9, 0x9ea2a8], ['DARK', 0x3b3e46, 0x0e0f12], ['WARM', 0xf0e2cf, 0xa58f78], ['NONE', 0, 0], ['GREY', 0xa3a6ab, 0x5f6267]];
   const LAYER = ['part', 'where', 'density', 'len', 'width', 'col'];
-  const STRUCT = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'accent', 'accentPart', 'palette', 'colourBy', 'jitter', 'splay', 'comb', 'variety', 'taper', 'detail', 'fur', 'furLayers', 'furFine', 'head', 'ruf', 'rufWidth', 'rufWaves', 'rufDepth', 'rufIn', 'rufOut', 'rufLift', 'ruf2', 'ruf2Width', 'ruf2Waves', 'ruf2Depth', 'ruf2In', 'ruf2Out', 'ruf2Lift', 'ruf3', 'ruf3Width', 'ruf3Waves', 'ruf3Depth', 'ruf3In', 'ruf3Out', 'ruf3Lift',
+  const STRUCT = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'accent', 'accentPart', 'palette', 'colourBy', 'jitter', 'splay', 'comb', 'variety', 'taper', 'detail', 'fur', 'furLayers', 'furFine', 'head', 'skin', 'ruf', 'rufWidth', 'rufWaves', 'rufDepth', 'rufIn', 'rufOut', 'rufLift', 'ruf2', 'ruf2Width', 'ruf2Waves', 'ruf2Depth', 'ruf2In', 'ruf2Out', 'ruf2Lift', 'ruf3', 'ruf3Width', 'ruf3Waves', 'ruf3Depth', 'ruf3In', 'ruf3Out', 'ruf3Lift',
     ...LAYER, ...LAYER.map(k => 'l2' + k), ...LAYER.map(k => 'l3' + k)];
 
   const rngOf = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -419,6 +419,77 @@ transformedNormal = - transformedNormal;
     g.setIndex(idx); g.computeVertexNormals(); g.userData.balls = balls; g.userData.strips = strips; g.userData.M = M; return g;
   }
 
+  // Skin: one seamless surface over the whole body instead of a tube per segment and a ball at each joint. Each
+  // segment is a capsule (its radius running from one end to the other); their distance fields are joined with a
+  // smooth minimum, so branches melt into each other with a soft web the size of Skin, then the surface where the
+  // field crosses zero is meshed (surface nets: a point in each grid cell the surface passes through, joined to its
+  // neighbours). Each point keeps the segment nearest it (and the next nearest near a joint, for moving with the
+  // skeleton), the point on that segment's axis it grows from, and when it grows.
+  function skin(segs, blend) {
+    const caps = segs.filter(s => s.ra > 1e-4 || s.rb > 1e-4); if (!caps.length) return null;
+    const rs = segs.map(s => (s.ra + s.rb) / 2).sort((x, y) => x - y), rMed = rs[rs.length >> 1], rMin = Math.max(rs[0], rMed * 0.25), k = Math.max(1e-4, blend * rMed);
+    const lo = V(Infinity, Infinity, Infinity), hi = V(-Infinity, -Infinity, -Infinity);
+    for (const s of segs) { const r = Math.max(s.ra, s.rb) + k; lo.min(V(s.a.x - r, s.a.y - r, s.a.z - r)).min(V(s.b.x - r, s.b.y - r, s.b.z - r)); hi.max(V(s.a.x + r, s.a.y + r, s.a.z + r)).max(V(s.b.x + r, s.b.y + r, s.b.z + r)); }
+    const ext = hi.clone().sub(lo), maxN = qLevel() >= 2 ? 150 : 96, h = Math.max(rMin * 0.55, Math.max(ext.x, ext.y, ext.z) / maxN);
+    lo.subScalar(h * 2); const nx = Math.ceil(ext.x / h) + 5, ny = Math.ceil(ext.y / h) + 5, nz = Math.ceil(ext.z / h) + 5, NN = nx * ny * nz;
+    const F = new Float32Array(NN).fill(1e9), B1 = new Int32Array(NN).fill(-1), B2 = new Int32Array(NN).fill(-1), D1 = new Float32Array(NN).fill(1e9), D2 = new Float32Array(NN).fill(1e9);
+    const id = (i, j, l) => i + nx * (j + ny * l);
+    segs.forEach((s, si) => {
+      const ax = s.a.x, ay = s.a.y, az = s.a.z, bx = s.b.x - ax, by = s.b.y - ay, bz = s.b.z - az, L2 = bx * bx + by * by + bz * bz, R = Math.max(s.ra, s.rb) + k + 2 * h;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, ax + bx) - R - lo.x) / h)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, ax + bx) + R - lo.x) / h));
+      const j0 = Math.max(0, Math.floor((Math.min(ay, ay + by) - R - lo.y) / h)), j1 = Math.min(ny - 1, Math.ceil((Math.max(ay, ay + by) + R - lo.y) / h));
+      const l0 = Math.max(0, Math.floor((Math.min(az, az + bz) - R - lo.z) / h)), l1 = Math.min(nz - 1, Math.ceil((Math.max(az, az + bz) + R - lo.z) / h));
+      for (let l = l0; l <= l1; l++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const px = lo.x + i * h - ax, py = lo.y + j * h - ay, pz = lo.z + l * h - az;
+        const u = L2 > 1e-12 ? Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / L2)) : 0, qx = px - bx * u, qy = py - by * u, qz = pz - bz * u;
+        const d = Math.sqrt(qx * qx + qy * qy + qz * qz) - (s.ra + (s.rb - s.ra) * u), c = id(i, j, l), f = F[c];
+        const g = Math.max(k - Math.abs(f - d), 0) / k; F[c] = Math.min(f, d) - g * g * k * 0.25;   // smooth minimum
+        if (d < D1[c]) { D2[c] = D1[c]; B2[c] = B1[c]; D1[c] = d; B1[c] = si; } else if (d < D2[c]) { D2[c] = d; B2[c] = si; }
+      }
+    });
+    // a point in each cell the surface crosses: the average of where it crosses the cell's edges
+    const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], O = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+    const vIdx = new Int32Array((nx - 1) * (ny - 1) * (nz - 1)).fill(-1), cid = (i, j, l) => i + (nx - 1) * (j + (ny - 1) * l);
+    const pos = [], cellOf = [], fv = new Float32Array(8);
+    for (let l = 0; l < nz - 1; l++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      let inside = 0; for (let c = 0; c < 8; c++) { fv[c] = F[id(i + O[c][0], j + O[c][1], l + O[c][2])]; if (fv[c] < 0) inside++; }
+      if (inside === 0 || inside === 8) continue;
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (const [e0, e1] of E) { const f0 = fv[e0], f1 = fv[e1]; if ((f0 < 0) === (f1 < 0)) continue; const t = f0 / (f0 - f1);
+        sx += O[e0][0] + (O[e1][0] - O[e0][0]) * t; sy += O[e0][1] + (O[e1][1] - O[e0][1]) * t; sz += O[e0][2] + (O[e1][2] - O[e0][2]) * t; n++; }
+      vIdx[cid(i, j, l)] = pos.length / 3; pos.push(lo.x + (i + sx / n) * h, lo.y + (j + sy / n) * h, lo.z + (l + sz / n) * h); cellOf.push(id(i, j, l));
+    }
+    // a quad across each grid edge the surface crosses, joining the four cells round it
+    const idx = [];
+    const quad = (a, b, c, d, flip) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) idx.push(a, d, c, a, c, b); else idx.push(a, b, c, a, c, d); };
+    for (let l = 1; l < nz - 1; l++) for (let j = 1; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const f0 = F[id(i, j, l)], f1 = F[id(i + 1, j, l)]; if ((f0 < 0) !== (f1 < 0)) quad(vIdx[cid(i, j - 1, l - 1)], vIdx[cid(i, j, l - 1)], vIdx[cid(i, j, l)], vIdx[cid(i, j - 1, l)], f0 < 0); }
+    for (let l = 1; l < nz - 1; l++) for (let j = 0; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const f0 = F[id(i, j, l)], f1 = F[id(i, j + 1, l)]; if ((f0 < 0) !== (f1 < 0)) quad(vIdx[cid(i - 1, j, l - 1)], vIdx[cid(i - 1, j, l)], vIdx[cid(i, j, l)], vIdx[cid(i, j, l - 1)], f0 < 0); }
+    for (let l = 0; l < nz - 1; l++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const f0 = F[id(i, j, l)], f1 = F[id(i, j, l + 1)]; if ((f0 < 0) !== (f1 < 0)) quad(vIdx[cid(i - 1, j - 1, l)], vIdx[cid(i, j - 1, l)], vIdx[cid(i, j, l)], vIdx[cid(i - 1, j, l)], f0 < 0); }
+    const nv = pos.length / 3; if (!nv || !idx.length) return null;
+    // per point: smooth normal from the field, the segment(s) it belongs to, its anchor and order
+    const nor = new Float32Array(nv * 3), anc = new Float32Array(nv * 3), ord = new Float32Array(nv), sg = new Float32Array(nv), sb = new Float32Array(nv * 2), col = new Float32Array(nv * 3).fill(1);
+    const fAt = (x, y, z) => { const gx = Math.max(0, Math.min(nx - 1.001, (x - lo.x) / h)), gy = Math.max(0, Math.min(ny - 1.001, (y - lo.y) / h)), gz = Math.max(0, Math.min(nz - 1.001, (z - lo.z) / h));
+      const i = Math.floor(gx), j = Math.floor(gy), l = Math.floor(gz), fx = gx - i, fy = gy - j, fz = gz - l, g = (a, b, c) => { const f = F[id(i + a, j + b, l + c)]; return f > 1e8 ? h * 3 : f; };
+      return ((g(0, 0, 0) * (1 - fx) + g(1, 0, 0) * fx) * (1 - fy) + (g(0, 1, 0) * (1 - fx) + g(1, 1, 0) * fx) * fy) * (1 - fz) + ((g(0, 0, 1) * (1 - fx) + g(1, 0, 1) * fx) * (1 - fy) + (g(0, 1, 1) * (1 - fx) + g(1, 1, 1) * fx) * fy) * fz; };
+    for (let v = 0; v < nv; v++) {
+      const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], e = h * 0.5;
+      let gx = fAt(x + e, y, z) - fAt(x - e, y, z), gy = fAt(x, y + e, z) - fAt(x, y - e, z), gz = fAt(x, y, z + e) - fAt(x, y, z - e); const gl = Math.hypot(gx, gy, gz) || 1;
+      nor[v * 3] = gx / gl; nor[v * 3 + 1] = gy / gl; nor[v * 3 + 2] = gz / gl;
+      const c = cellOf[v], s1 = Math.max(0, B1[c]), s = segs[s1], abx = s.b.x - s.a.x, aby = s.b.y - s.a.y, abz = s.b.z - s.a.z, L2 = abx * abx + aby * aby + abz * abz;
+      const u = L2 > 1e-12 ? Math.max(0, Math.min(1, ((x - s.a.x) * abx + (y - s.a.y) * aby + (z - s.a.z) * abz) / L2)) : 0;
+      anc[v * 3] = s.a.x + abx * u; anc[v * 3 + 1] = s.a.y + aby * u; anc[v * 3 + 2] = s.a.z + abz * u; ord[v] = s.ta + (s.tb - s.ta) * u; sg[v] = s1;
+      if (B2[c] >= 0) { const w = Math.max(0, Math.min(0.5, 0.5 - (D2[c] - D1[c]) / (2 * k + 2 * h))); sb[v * 2] = B2[c]; sb[v * 2 + 1] = w; }
+    }
+    for (let t = 0; t < idx.length; t += 3) {   // faces turned outward, by the field's normal
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2];
+      if ((uy * wz - uz * wy) * nor[a] + (uz * wx - ux * wz) * nor[a + 1] + (ux * wy - uy * wx) * nor[a + 2] < 0) { const q = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = q; }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+    g.setAttribute('aAnchor', new T.BufferAttribute(anc, 3)); g.setAttribute('aOrder', new T.BufferAttribute(ord, 1)); g.setAttribute('aSeg', new T.BufferAttribute(sg, 1)); g.setAttribute('aSegB', new T.BufferAttribute(sb, 2));
+    g.setIndex(nv > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1)); return g;
+  }
   // a frill given thickness: the sheet twice, pushed apart along its normal, joined round its edge by a rounded lip
   function thicken(g, th) {
     const P = g.attributes.position, Nn = g.attributes.normal, n = P.count, { strips, M } = g.userData;
@@ -535,7 +606,8 @@ transformedNormal = - transformedNormal;
       });
       const ao = qLevel() >= 2, occ = segs.map((s, si) => ({ a: s.a, b: s.b, ra: s.ra, rb: s.rb, seg: si })); for (const r of rufs) occ.push(...r.g.userData.balls);
       const occG = ao ? occGrid(occ) : null;
-      const bg = merge(pieces); for (const k of ['aAnchor', 'aOrder', 'color', 'aSeg']) { let n = 0; const size = k === 'aOrder' || k === 'aSeg' ? 1 : 3, arr = new Float32Array(bg.attributes.position.count * size); for (const g of pieces) { arr.set(g.attributes[k].array, n); n += g.attributes[k].array.length; } bg.setAttribute(k, new T.BufferAttribute(arr, size)); }
+      const skinB = v('reef.skin', 0.6), sk = skinB > 0 ? skin(segs, skinB) : null;
+      const bg = sk || merge(pieces); if (!sk) for (const k of ['aAnchor', 'aOrder', 'color', 'aSeg']) { let n = 0; const size = k === 'aOrder' || k === 'aSeg' ? 1 : 3, arr = new Float32Array(bg.attributes.position.count * size); for (const g of pieces) { arr.set(g.attributes[k].array, n); n += g.attributes[k].array.length; } bg.setAttribute(k, new T.BufferAttribute(arr, size)); }
       pieces.forEach(g => g.dispose());
       if (ao) bakeAO(bg, occG, -1, false);
       keep(new T.Mesh(bg, mat(new T.Color(pal[1]), false, 'B')));
@@ -889,6 +961,7 @@ transformedNormal = - transformedNormal;
     { id: 'ripple', label: 'Ripple', help: 'How hard a pulse makes the parts flinch as it spreads', min: 0, max: 1, step: 0.05, value: 0.7 },
     { id: 'breathe', label: 'Breathe', help: 'A pulse by itself every few seconds from the root', min: 0, max: 10, step: 0.5, value: 0, fmt: (x) => (x ? x + ' s' : 'OFF') },
     { id: 'growT', label: 'Grow time', help: 'Seconds to grow in from the root', min: 0.5, max: 8, step: 0.5, value: 2.5 },
+    { id: 'skin', label: 'Skin', help: 'One smooth skin over the whole body, branches melting into each other; higher, a softer web where they meet. 0: tubes and balls', min: 0, max: 2, step: 0.05, value: 0.6 },
     { id: 'ao', label: 'Crease shade', help: 'Darker in creases and between parts, from the depth of the picture (HIGH and up)', min: 0, max: 2, step: 0.05, value: 1 },
     { id: 'relief', label: 'Relief', help: 'Tiny bumps on the surface that catch the light: pores and grain', min: 0, max: 2, step: 0.05, value: 0.5 },
     { id: 'reliefSize', label: 'Relief size', help: 'How big the bumps are', min: 0.2, max: 4, step: 0.05, value: 1 },
