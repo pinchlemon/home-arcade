@@ -19,6 +19,7 @@ import settings from './screens/settings.js';
 import { unseenCount } from './screens/sync.js';
 import * as launch from './launch.js';
 import * as cutscene from './cutscene.js';
+import * as backdrop from './backdrop.js';
 import * as artStore from './artStore.js';
 import { openIconEditor, slotOf, applySlots, HOST, hasText } from './iconEditor.js';
 import { applyOrder } from './arrange.js';
@@ -77,6 +78,7 @@ function applySettings() {
   // the color behind sprites in the Art tab (Settings › Display)
   const bg = { CHECKER: '#000 repeating-conic-gradient(#141414 0 25%,#000 0 50%) 0 0/16px 16px', BLACK: '#000', GRAY: '#5a5a5a', LIGHT: '#e8e6df', SKY: '#9dd4cf', GRASS: '#5d8a4e' }[app.settings.spriteBg] || '#000';
   document.documentElement.style.setProperty('--spritebg', bg);
+  backdrop.update();   // rain and see-through panels (Settings › Background)
 }
 
 // every wobble keeps time with the clock, so a redraw doesn't restart it from white
@@ -105,6 +107,7 @@ function viewH() { return parseFloat(root.style.height) || innerHeight; }
 let lastOverlay = null;
 function render() {
   sizeApp();
+  backdrop.update();   // off in full-screen tools
   resetActions();
   if (app.overlay) {
     // a redraw after a change keeps a long list where it was (only when it is still the same list)
@@ -301,6 +304,7 @@ function checkVersion() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 
+backdrop.init({ settings: () => app.settings, color: () => (SECTIONS[app.ui.tab] || {}).color || '#ffffff', active: () => !app.overlay });
 applySettings();
 render();
 games.preload(() => { if (!app.overlay) render(); });

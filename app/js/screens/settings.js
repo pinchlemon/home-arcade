@@ -1,4 +1,4 @@
-// Settings: Controller, Sync, GitHub, Audio, Display. Every row changes something real and is saved on the phone.
+// Settings: Controller, Sync, GitHub, Audio, Display, Background. Every row changes something real and is saved on the phone.
 import { well, icon, svgText } from '../pixel.js';
 import * as S from '../store.js';
 import { A, esc, plateBtn, iconBtn, stepper, toggle, rows as rowCount } from '../ui.js';
@@ -8,13 +8,14 @@ import * as snd from '../sound.js';
 import { hardUpdate, buildDate } from '../update.js';
 import { openPhonePad } from './phonePad.js';
 import { BUILD as CODE_BUILD } from '../build.js';
+import { RAIN, PANELS } from '../backdrop.js';
 
 const YELLOW = '#ffd23f';
 // changes to push: the Sync icon wobbles like the Settings tab (same clock as main.js breathPhase)
 const breath = () => `--breath-at:-${((performance.now() / 1000) % 5).toFixed(2)}s`;   // Settings' colour (octahedron, yellow)
 export const BUILD = '0.1';
 export const SPRITE_BGS = ['CHECKER', 'BLACK', 'GRAY', 'LIGHT', 'SKY', 'GRASS'];
-const GROUPS = [['controller', 'Controller', 'controller'], ['sync', 'Sync', 'changes'], ['github', 'GitHub', 'github'], ['audio', 'Audio', 'sounds'], ['display', 'Display', 'display']];
+const GROUPS = [['controller', 'Controller', 'controller'], ['sync', 'Sync', 'changes'], ['github', 'GitHub', 'github'], ['audio', 'Audio', 'sounds'], ['display', 'Display', 'display'], ['background', 'Background', 'rain']];
 
 // the row the controller is on gets a ring
 function markFocus(root, app) {
@@ -62,6 +63,15 @@ export default {
       a = plateBtn('play', 'Test sound', A(() => { snd.unlock(); snd.play({ wave: 'square', pitch: 8, slide: 2, len: 3 }); }));
       b = plateBtn('mute', st.sfx ? 'Mute all' : 'Unmute', A(() => (st.sfx ? put({ sfx: 0, lastSfx: st.sfx }) : put({ sfx: st.lastSfx || 7 }))));
       rows = num('sfx', 'Sound effects', 'Game and editor sounds', 0, 9) + tog('menuSounds', 'Menu sounds', 'A click on each press');
+    } else if (g === 'background') {
+      // ASCII rain behind the tabs and see-through panels (backdrop.js); her picks are the defaults and Reset goes back to them
+      const on = st.rain && st.rain !== 'OFF', glass = st.panels !== 'SOLID';
+      title = on ? 'Rain' : 'No rain';
+      sub = (glass ? (st.panels === 'MISTY' ? 'Misty' : 'Frosted') + ' panels' + (st.panelBlur !== false ? ' · Blurred' : '') : 'Solid panels') + (st.reduceMotion && on ? ' · Paused by Reduced motion' : '');
+      a = plateBtn('rain', st.panelBlur !== false ? 'No blur' : 'Blur', A(() => put({ panelBlur: st.panelBlur === false })));
+      b = plateBtn('reset', 'Reset', A(() => put({ rain: 'HIGH', rainSpeed: 9, rainColor: 'TAB', panels: 'FROSTED', panelBlur: true })));
+      rows = cyc('rain', 'Rain', 'ASCII rain behind the panels', RAIN) + num('rainSpeed', 'Speed', 'How fast it falls', 1, 9)
+        + cyc('rainColor', 'Colour', 'Tab colour or white', ['TAB', 'WHITE']) + cyc('panels', 'Panels', 'See-through panels', PANELS);
     } else {
       title = 'Display'; sub = 'Build ' + buildDate(CODE_BUILD) + (navigator.onLine ? '' : ' · offline');
       a = plateBtn('reset', 'Update', A(() => { app.toast('Updating…'); setTimeout(hardUpdate, 400); }));
