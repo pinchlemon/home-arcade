@@ -143,7 +143,7 @@ LAB.shelf('archon', 'Archon', (game) => {
       if (!A) build();
       if (game.bossHook !== hook) { game.bossHook = hook; hideCentipede(); D.alive = false; D.dying = false; D.spawnT = 0.6; game.hpBar.visible = false; summon.wait = true; }
     } else if (game.bossHook === hook) {
-      game.bossHook = null; topEl.style.display = 'none'; ringFrame(0, false); igFrame(); summonFrame(false); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
+      game.bossHook = null; topEl.style.display = 'none'; ringFrame(0, false); igFrame(); summonFrame(false); dummyFrame(0, false); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
       D.alive = false; D.dying = false; D.spawnT = 0.8; D.state = 'walk'; game.hpBar.visible = false; game.labBreathing = false;
     }
   }
@@ -1075,6 +1075,56 @@ LAB.shelf('archon', 'Archon', (game) => {
     summon.el.style.display = on ? 'block' : 'none';
     if (on) { summon.el.textContent = 'START: ARCHON'; summon.el.style.setProperty('--hs', topEl.style.getPropertyValue('--hs') || 1); }
   }
+  // ---- the practice dummy: while it waits for Start, a straw puppet of the Archon on a post in the middle. Throw the
+  // Solid at it: it rocks on its post, the Solid bounces off, and how hard you hit it pops up. Start sends it away.
+  let dum = null;
+  const dv = new T.Vector3();
+  function makeDummy() {
+    const g = new T.Group(), M = (c, e) => new T.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
+    const wood = M(0x6b4a2c), straw = M(0xc9a35a), cloth = M(0x8a3b2a);
+    const post = new T.Mesh(new T.CylinderGeometry(0.12, 0.16, 1.6, 6), wood); post.position.y = 0.8; g.add(post);
+    const base = new T.Mesh(new T.CylinderGeometry(0.8, 0.9, 0.18, 8), wood); base.position.y = 0.09; g.add(base);
+    const rock = new T.Group(); rock.position.y = 1.5; g.add(rock);   // everything above here rocks on the post
+    const body = new T.Mesh(new T.CylinderGeometry(0.5, 0.62, 1.3, 8), straw); body.position.y = 0.7; rock.add(body);
+    const sash = new T.Mesh(new T.CylinderGeometry(0.53, 0.6, 0.22, 8), cloth); sash.position.y = 0.45; rock.add(sash);
+    const arms = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 2.1, 6), wood); arms.rotation.z = Math.PI / 2; arms.position.y = 1.05; rock.add(arms);
+    const head = new T.Mesh(new T.SphereGeometry(0.55, 10, 8), straw); head.position.y = 1.85; rock.add(head);
+    const eyeW = new T.Mesh(new T.CircleGeometry(0.33, 16), M(0xf4efe0)); eyeW.position.set(0, 1.88, 0.5); rock.add(eyeW);
+    const eyeR = new T.Mesh(new T.CircleGeometry(0.2, 16), M(0xd8342c, 0x401010)); eyeR.position.set(0, 1.88, 0.51); rock.add(eyeR);
+    const eyeP = new T.Mesh(new T.CircleGeometry(0.09, 12), M(0x101010)); eyeP.position.set(0, 1.88, 0.52); rock.add(eyeP);
+    const halo = new T.Mesh(new T.TorusGeometry(0.95, 0.05, 6, 28), M(0xff6a2a, 0x401808)); halo.position.y = 1.85; rock.add(halo);
+    for (let i = 0; i < 6; i++) { const t = new T.Mesh(new T.ConeGeometry(0.06, 0.4, 4), straw); const a = i / 6 * Math.PI * 2; t.position.set(Math.cos(a) * 0.5, 0.02, Math.sin(a) * 0.5); t.rotation.z = Math.PI; rock.add(t); }   // straw poking out
+    g.visible = false; game.scene.add(g);
+    dum = { g, rock, head, halo, ax: 0, az: 0, vx: 0, vz: 0, cd: 0, show: 0, hits: 0 };
+  }
+  function dummyFrame(dt, on) {
+    if (!on || !get('dummy', 1)) { if (dum && dum.g.visible) { tv.set(0, 1, 0); game.spawnPuffs(14, 2.2, tv.set(0, 0, 0), 1.2); dum.g.visible = false; } return; }
+    if (!dum) makeDummy();
+    if (!dum.g.visible) { dum.g.visible = true; dum.show = 0; game.spawnPuffs(10, 1.6, tv.set(0, 0, 0), 1); }
+    const s = size(); dum.show = Math.min(1, dum.show + dt * 3); dum.g.scale.setScalar(s * (0.2 + 0.8 * dum.show)); dum.g.position.set(0, 0, 0);
+    // turn to watch whoever has the Solid
+    const W = target(); let dy = Math.atan2(W.pos.x, W.pos.z) - dum.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); dum.g.rotation.y += dy * (1 - Math.exp(-2 * dt));
+    // rocking: a spring back to upright
+    for (const k of ['x', 'z']) { const a = 'a' + k, v = 'v' + k; dum[v] += (-dum[a] * 60 - dum[v] * 4) * dt; dum[a] += dum[v] * dt; }
+    dum.rock.rotation.set(dum.ax, 0, dum.az); dum.halo.rotation.set(Math.PI / 2 + Math.sin(game.time * 1.3) * 0.2, game.time * 0.8, 0);
+    // the Solid hits it
+    dum.cd -= dt; const o = game.orb;
+    if (o.state !== 'air' || dum.cd > 0) return;
+    dum.head.getWorldPosition(dv); const hy = dv.y;
+    const dx = o.p.x, dz = o.p.z, dist = Math.hypot(dx, dz), R = 0.75 * s;
+    if (dist > R + 0.35 || o.p.y < 1.4 * s || o.p.y > hy + 0.9 * s) return;
+    const spd = Math.hypot(o.v.x, o.v.z), nx = dist > 0.01 ? dx / dist : 0, nz = dist > 0.01 ? dz / dist : 1, vn = o.v.x * nx + o.v.z * nz;
+    if (vn >= 0) return;
+    o.v.x -= 1.6 * vn * nx; o.v.z -= 1.6 * vn * nz; o.v.multiplyScalar(0.7); o.p.x = nx * (R + 0.4); o.p.z = nz * (R + 0.4); o.touched = true;
+    // knocked over the way the Solid was going (-n), worked out in its own turned frame
+    const f = Math.min(1.2, spd * 0.06), yaw = dum.g.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw);
+    const lx = -nx * c + nz * sn, lz = -nx * sn - nz * c;   // the push in its own space (x right, z forward)
+    dum.vz += -lx * f * 5; dum.vx += lz * f * 5; dum.cd = 0.25; dum.hits++;
+    const hard = spd > 17 || o.labSuper, n = Math.round(spd * (o.labSuper ? 2 : 1));
+    tv.copy(o.p); game.sparkBurst(tv, hard ? 26 : 12, hard ? 5 : 3, 0.5, 2.5, 0xffd890); game.shake(hard ? 0.2 : 0.06);
+    try { game.popup(String(n), new T.Vector3(0, hy + 1.2 * s, 0), hard ? '#ffe2a0' : '#ffffff', true); } catch (e) {}
+    if (game.rumble && o.last) try { game.rumble(o.last, 0.3, 0.4, 80); } catch (e) {}
+  }
   function update(dt) {
     if (!A) return;
     grabFrame(dt);
@@ -1084,10 +1134,10 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (D.dying) { die(dt, s); return; }
     if (!D.alive) {
       A.root.visible = false; A.floor.visible = false;
-      if (summon.wait && get('summon', 1)) { summonFrame(true); return; }   // Summon: only the wizards, until Start
+      if (summon.wait && get('summon', 1)) { summonFrame(true); dummyFrame(dt, true); return; }   // Summon: only the wizards (and the practice dummy), until Start
       D.spawnT -= dt; if (D.spawnT <= 0) spawn(); return;
     }
-    summonFrame(false);
+    summonFrame(false); dummyFrame(dt, false);
     A.grow = Math.min(1, A.grow + dt / 1.4); D.scale = A.grow;
     D.stunT = Math.max(0, (D.stunT || 0) - dt); D.slowT = Math.max(0, (D.slowT || 0) - dt); D.cd = Math.max(0, (D.cd || 0) - dt);
     const slow = D.slowT > 0 ? 0.55 : 1, sdt = dt * slow, stunned = D.stunT > 0;
@@ -1279,6 +1329,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'flyTravel', label: 'Fly the way you run', help: 'Hit by one of its attacks (orbs, beam, floor), you fly on the way you were running, and drop the Solid that way; standing still, away from the hit', kind: 'onoff', value: 1 },
     { id: 'alwaysKnock', label: 'Its hits knock down', help: 'Its attacks (orbs, beam, floor) knock you down and make you drop the Solid even with No knockdowns on (Wizards shelf)', kind: 'onoff', value: 1 },
     { id: 'summon', label: 'Summon', help: 'The game starts with just the wizards; press Start (Enter on a keyboard) to bring the Archon, and again after you beat it. Hold Start to open the Lab meanwhile. OFF: it comes by itself', kind: 'onoff', value: 1, apply: (v) => { if (!v) summonFrame(false); } },
+    { id: 'dummy', label: 'Practice dummy', help: 'While it waits for Start, a straw puppet of it stands in the middle to throw at', kind: 'onoff', value: 1 },
     { id: 'hover', label: 'Hover', help: 'It floats high enough that its rings never touch the ground (its core is higher in the opening too)', kind: 'onoff', value: 1 },
     { id: 'hudStyle', label: 'Bars drawn', help: 'IN GAME: the boss bar and the Solid ring are painted into the game\'s own picture, so every screen effect (pixels, colours, the curved screen, PS1, PS2, film) works on them too. OVERLAY: drawn sharp over the screen', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVERLAY', 'IN GAME'][x] },
     { id: 'hudBright', label: 'Bars brightness', help: 'How bright the bars are painted in (IN GAME): lower keeps the screen\'s bloom from turning them white', min: 0.3, max: 1.5, step: 0.05, value: 0.9, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
