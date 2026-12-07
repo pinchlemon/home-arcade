@@ -1,13 +1,13 @@
-/* Sketchbook: Hedron's design system (app/app.css): dark plates, black wells and readouts, Chakra Petch, a ring for what's
+/* Sketchbook: Hedron's design system (app/app.css): dark plates, black wells and readouts, Hedron Sans, a ring for what's
    picked, one colour per section. It is the Studio tab (icosahedron), so its colour is blue. */
-@font-face{font-family:'Chakra Petch';font-weight:400;font-display:swap;src:url(../app/fonts/ChakraPetch-Regular.woff2) format('woff2')}
-@font-face{font-family:'Chakra Petch';font-weight:500;font-display:swap;src:url(../app/fonts/ChakraPetch-Medium.woff2) format('woff2')}
-@font-face{font-family:'Chakra Petch';font-weight:600;font-display:swap;src:url(../app/fonts/ChakraPetch-SemiBold.woff2) format('woff2')}
-@font-face{font-family:'Chakra Petch';font-weight:700;font-display:swap;src:url(../app/fonts/ChakraPetch-Bold.woff2) format('woff2')}
+@font-face{font-family:'Hedron Sans';font-weight:400;font-display:swap;src:url(../app/fonts/HedronSans-Regular.woff2) format('woff2')}
+@font-face{font-family:'Hedron Sans';font-weight:500;font-display:swap;src:url(../app/fonts/HedronSans-Medium.woff2) format('woff2')}
+@font-face{font-family:'Hedron Sans';font-weight:600;font-display:swap;src:url(../app/fonts/HedronSans-SemiBold.woff2) format('woff2')}
+@font-face{font-family:'Hedron Sans';font-weight:700;font-display:swap;src:url(../app/fonts/HedronSans-Bold.woff2) format('woff2')}
 :root{--acc:#4d7cff;--t:#e4e2dc;--mu:#b8b6b0;--di:#8f8d88;--edge:rgba(255,255,255,.10);--plate:#0f0f12;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--t);font-family:'Chakra Petch',system-ui,sans-serif;font-size:12px;
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--t);font-family:'Hedron Sans',system-ui,sans-serif;font-size:12px;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #c.px{image-rendering:pixelated;image-rendering:crisp-edges}

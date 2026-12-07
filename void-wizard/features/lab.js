@@ -397,10 +397,10 @@ feature('lab', ({ game, on }) => {
   }
 
   // ---------------------------------------------------------------- the panel
-  // the look follows the app (app/app.css): dark plates, black wells and readouts, Chakra Petch, a ring for what's picked
+  // the look follows the app (app/app.css): dark plates, black wells and readouts, Hedron Sans, a ring for what's picked
   if (!document.getElementById('chakra-petch')) {
     const f = document.createElement('style'); f.id = 'chakra-petch';
-    f.textContent = "@font-face{font-family:'Chakra Petch';font-weight:400;font-display:swap;src:url(../app/fonts/ChakraPetch-Regular.woff2) format('woff2')}@font-face{font-family:'Chakra Petch';font-weight:500;font-display:swap;src:url(../app/fonts/ChakraPetch-Medium.woff2) format('woff2')}@font-face{font-family:'Chakra Petch';font-weight:600;font-display:swap;src:url(../app/fonts/ChakraPetch-SemiBold.woff2) format('woff2')}@font-face{font-family:'Chakra Petch';font-weight:700;font-display:swap;src:url(../app/fonts/ChakraPetch-Bold.woff2) format('woff2')}"; document.head.appendChild(f);
+    f.textContent = "@font-face{font-family:'Hedron Sans';font-weight:400;font-display:swap;src:url(../app/fonts/HedronSans-Regular.woff2) format('woff2')}@font-face{font-family:'Hedron Sans';font-weight:500;font-display:swap;src:url(../app/fonts/HedronSans-Medium.woff2) format('woff2')}@font-face{font-family:'Hedron Sans';font-weight:600;font-display:swap;src:url(../app/fonts/HedronSans-SemiBold.woff2) format('woff2')}@font-face{font-family:'Hedron Sans';font-weight:700;font-display:swap;src:url(../app/fonts/HedronSans-Bold.woff2) format('woff2')}"; document.head.appendChild(f);
   }
   const css = document.createElement('style');
   css.textContent = `
@@ -408,7 +408,7 @@ feature('lab', ({ game, on }) => {
   body.duel .lab-btn{top:calc(12px + env(safe-area-inset-top,0px));right:auto;left:50%;transform:translateX(-50%)}
   .lab{--acc:#ffd23f;--t:#e4e2dc;--mu:#b8b6b0;--di:#8f8d88;--edge:rgba(255,255,255,.10);
     position:fixed;z-index:30;top:calc(8px + env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));right:max(8px, env(safe-area-inset-right,0px));width:min(330px,82vw);
-    display:flex;flex-direction:column;border-radius:10px;overflow:hidden;color:var(--t);font-family:Chakra Petch,system-ui,sans-serif;font-size:12px;letter-spacing:0;touch-action:manipulation;
+    display:flex;flex-direction:column;border-radius:10px;overflow:hidden;color:var(--t);font-family:Hedron Sans,system-ui,sans-serif;font-size:12px;letter-spacing:0;touch-action:manipulation;
     background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 40%,rgba(0,0,0,.15)),#0f0f12;border:1px solid var(--edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.55)}
   .lab[hidden]{display:none}
   .lab button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit;-webkit-tap-highlight-color:transparent}
@@ -456,7 +456,7 @@ feature('lab', ({ game, on }) => {
   .lab-mini .lb small{display:block;font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--di);white-space:nowrap}
   .lab-mini .lb b{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lab-mini.moved .lb b{color:var(--acc)}
-  .lab-toast{position:fixed;z-index:25;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);border-radius:8px;font-family:Chakra Petch,system-ui,sans-serif;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:8px 14px;white-space:nowrap;pointer-events:none;color:#ffd23f;
+  .lab-toast{position:fixed;z-index:25;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);border-radius:8px;font-family:Hedron Sans,system-ui,sans-serif;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:8px 14px;white-space:nowrap;pointer-events:none;color:#ffd23f;
     background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 40%,rgba(0,0,0,.15)),#0f0f12;border:1px solid rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.55)}
   .lab-toast[hidden]{display:none}`;
   document.head.appendChild(css);
@@ -661,7 +661,7 @@ feature('lab', ({ game, on }) => {
   let fpsEl = null, fpsN = 0, fpsT = 0, fpsWorst = 0, fpsLast = 0;
   function showFps(x) {
     if (!x) { if (fpsEl) fpsEl.style.display = 'none'; return; }
-    if (!fpsEl) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;font:700 11px/1 Chakra Petch,system-ui,sans-serif;letter-spacing:.06em;color:#ffd23f;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:6px;pointer-events:none'; document.body.appendChild(fpsEl); }
+    if (!fpsEl) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;font:700 11px/1 Hedron Sans,system-ui,sans-serif;letter-spacing:.06em;color:#ffd23f;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:6px;pointer-events:none'; document.body.appendChild(fpsEl); }
     fpsEl.style.display = ''; fpsEl.textContent = '… FPS'; fpsN = 0; fpsT = 0; fpsWorst = 0; fpsLast = 0;
   }
   on('frame', () => {

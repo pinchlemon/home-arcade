@@ -1,9 +1,9 @@
 /* Home Arcade app. Values follow the Home Arcade design system: plates, wells, pixel art, one colour per section. */
-/* Chakra Petch (Cadson Demak, SIL Open Font License: fonts/OFL.txt), kept here so it works offline. */
-@font-face{font-family:'Chakra Petch';font-weight:400;font-display:swap;src:url(fonts/ChakraPetch-Regular.woff2) format('woff2')}
-@font-face{font-family:'Chakra Petch';font-weight:500;font-display:swap;src:url(fonts/ChakraPetch-Medium.woff2) format('woff2')}
-@font-face{font-family:'Chakra Petch';font-weight:600;font-display:swap;src:url(fonts/ChakraPetch-SemiBold.woff2) format('woff2')}
-@font-face{font-family:'Chakra Petch';font-weight:700;font-display:swap;src:url(fonts/ChakraPetch-Bold.woff2) format('woff2')}
+/* Hedron Sans: Chakra Petch (Cadson Demak, SIL Open Font License: fonts/OFL.txt) with Hedron's edits (fonts/README.md), kept here so it works offline. */
+@font-face{font-family:'Hedron Sans';font-weight:400;font-display:swap;src:url(fonts/HedronSans-Regular.woff2) format('woff2')}
+@font-face{font-family:'Hedron Sans';font-weight:500;font-display:swap;src:url(fonts/HedronSans-Medium.woff2) format('woff2')}
+@font-face{font-family:'Hedron Sans';font-weight:600;font-display:swap;src:url(fonts/HedronSans-SemiBold.woff2) format('woff2')}
+@font-face{font-family:'Hedron Sans';font-weight:700;font-display:swap;src:url(fonts/HedronSans-Bold.woff2) format('woff2')}
 :root{
   --bg:#060607;--plate:#0f0f12;--plate-edge:rgba(255,255,255,.10);--well:#000;
   --text:#e4e2dc;--muted:#b8b6b0;--dim:#8f8d88;--pixel:#e4e2dc;
@@ -11,7 +11,7 @@
   --acc:var(--shelf);
   --r-btn:6px;--r-bar:8px;--r-plate:10px;
   /* type: one font, six sizes, two letter spacings. Use these, not new numbers. */
-  --font:'Chakra Petch',system-ui,sans-serif;
+  --font:'Hedron Sans',system-ui,sans-serif;
   --fs-1:10px;--fs-2:11px;--fs-3:12px;--fs-4:14px;--fs-5:16px;--fs-6:18px;
   --tr-title:.05em;--tr-caps:.08em;
   --il:env(safe-area-inset-left,0px);--ir:env(safe-area-inset-right,0px);

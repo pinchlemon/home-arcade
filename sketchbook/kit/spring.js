@@ -49,7 +49,7 @@
       s.step(1 / 60, [0], f, z, r);
       for (let i = 0; i <= W; i++) { const v = s.step(2 / W, [1], f, z, r)[0]; i ? c.lineTo(i, Y(Math.max(lo, Math.min(hi, v)))) : c.moveTo(0, Y(v)); }
       c.stroke();
-      c.fillStyle = '#8f8d88'; c.font = "10px 'Chakra Petch', sans-serif"; c.fillText('target', 4, Y(1) - 3); c.fillText('2 s', W - 18, H - 6);
+      c.fillStyle = '#8f8d88'; c.font = "10px 'Hedron Sans', sans-serif"; c.fillText('target', 4, Y(1) - 3); c.fillText('2 s', W - 18, H - 6);
     };
   }
   const deg = (x) => x.toFixed(1) + ' Hz';

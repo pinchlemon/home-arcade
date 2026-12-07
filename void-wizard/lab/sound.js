@@ -325,7 +325,7 @@ LAB.shelf('sound', 'Sound', (game) => {
     const need = anyOn() && (!ctx || ctx.state !== 'running');
     if (need && !chip) {
       chip = document.createElement('div'); chip.textContent = 'TAP FOR SOUND';
-      chip.style.cssText = 'position:fixed;right:10px;top:10px;z-index:30;font:700 11px/1 Chakra Petch,system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 10px;pointer-events:none';
+      chip.style.cssText = 'position:fixed;right:10px;top:10px;z-index:30;font:700 11px/1 Hedron Sans,system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 10px;pointer-events:none';
       document.body.appendChild(chip);
     }
     if (chip) chip.style.display = need ? '' : 'none';
