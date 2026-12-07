@@ -722,7 +722,7 @@ feature('lab', ({ game, on }) => {
   if (!left) ready();
   for (const n of names) {
     const s = document.createElement('script');
-    s.src = 'lab/' + n + '.js'; s.async = false;
+    s.src = 'lab/' + n + '.js' + (window.LOAD_STAMP ? '?' + window.LOAD_STAMP : ''); s.async = false;   // the same fresh mark as the game's own files (engine/boot.js)
     s.onload = s.onerror = () => { if (--left === 0) ready(); };
     document.body.appendChild(s);
   }
