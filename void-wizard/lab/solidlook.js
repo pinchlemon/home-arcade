@@ -220,14 +220,12 @@ LAB.shelf('solidlook', 'Solid look', (game) => {
     if (!gRing) {
       gRing = new T.Mesh(new T.RingGeometry(0.74, 1, 48), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide }));
       gRing.rotation.x = -Math.PI / 2; gRing.renderOrder = 3; game.scene.add(gRing);
-      const back = new T.Mesh(new T.RingGeometry(0.66, 1.08, 48), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, side: T.DoubleSide }));   // a dark edge, so it reads on a bright floor
-      back.position.z = -0.005; back.renderOrder = 2; gRing.add(back); gRing.userData.back = back;
       gLine = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 1, 6, 1, true), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
       game.scene.add(gLine);
     }
     const col = game.solid.color, t = game.time || 0, sz = get('ringSize', 1) * (1 + Math.sin(t * 4) * 0.05);
     gRing.visible = true; gRing.position.set(o.p.x, 0.03, o.p.z); gRing.scale.setScalar(sz);
-    gRing.material.color.copy(col).lerp(WHITE, 0.4); gRing.material.opacity = Math.min(1, 0.9 * k); gRing.userData.back.material.opacity = Math.min(0.7, 0.5 * k);
+    gRing.material.color.copy(col).lerp(WHITE, 0.4); gRing.material.opacity = Math.min(1, 0.9 * k);
     const h = o.p.y - 0.3, line = get('ringLine', 1);
     gLine.visible = line > 0 && h > 1.2;
     if (gLine.visible) { gLine.position.set(o.p.x, 0.03 + h / 2, o.p.z); gLine.scale.set(1, h, 1); gLine.material.color.copy(col); gLine.material.opacity = 0.35 * line * Math.min(1, (h - 1.2) / 1.5); }
