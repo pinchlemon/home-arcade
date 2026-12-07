@@ -22,6 +22,7 @@ feature('lab', ({ game, on }) => {
     ['map', 'Map', [['Map', 'map.pick'], ['Practice Dome', 'map.size map.grass map.sway map.bloom'], ['Astral Arena', 'astral.size astral.glow astral.sky astral.rocks astral.drift'], ['The Void', 'stars.bright stars.amount stars.size stars.colours stars.twinkle']]],
     ['team', 'Team', [['Team', 'party.wizards party.team party.orders'], ['Who you control', 'party.switch party.pick ball.switch madden.control'],
       ['Teammate brains', 'party.spacing party.keepAway party.courage party.shoot party.shotRange party.accuracy party.think party.toYou']]],
+    ['madness', 'Madness', [['Madness', 'madness.on madness.limit madness.recover madness.controls madness.vision madness.meter']]],
     ['wizards', 'Wizards', [['Moving', 'world.speed world.jump world.gravity world.endless'], ['Health', 'health.on health.you health.buddy health.knock world.safe'],
       ['Own solids', 'ball.own ball.ownYou ball.ownMate ball.ownGreen ball.ownPurple ball.ownGold'], ['Size', 'bodies.wizard bodies.buddy'],
       ['Look', 'colours.youCloak colours.youTrim colours.buddyCloak colours.buddyTrim colours.greenCloak colours.greenTrim colours.purpleCloak colours.purpleTrim colours.goldCloak colours.goldTrim colours.trimH']]],
@@ -48,7 +49,7 @@ feature('lab', ({ game, on }) => {
       ['Fire breath', 'attacks.breathLen attacks.breathReach attacks.breathWidth attacks.breathSweep attacks.breathCol'],
       ['When hit', 'demon.flash demon.flashLen demon.flashRate'], ['When beaten', 'demon.absorb demon.absorbLen demon.burst demon.dissolve demon.dissolveLen demon.dissolveCol'],
       ['Look', 'bodies.demon demon.poly colours.shell colours.rim colours.bone colours.legs colours.spots colours.eyes']]],
-    ['archon', 'Archon', [['Archon', 'archon.on archon.size archon.attacks archon.rings archon.hover archon.flyTravel archon.alwaysKnock archon.superCatch archon.superHold archon.superFar archon.superBlast'], ['Boss bar', 'archon.bossBar archon.stages archon.outside archon.hudScale archon.hudStyle archon.hudBright'], ['Floor warnings', 'floor.mode floor.pattern floor.share floor.time floor.tile floor.lane floor.circle floor.area floor.solidDmg'], ['Light bursts', 'floor.burst floor.hard'], ['Light orbs', 'archon.pattern archon.orbs archon.orbSpeed archon.reach'],
+    ['archon', 'Archon', [['Archon', 'archon.on archon.summon archon.size archon.attacks archon.rings archon.hover archon.flyTravel archon.alwaysKnock archon.superCatch archon.superHold archon.superFar archon.superBlast'], ['Boss bar', 'archon.bossBar archon.stages archon.outside archon.hudScale archon.hudStyle archon.hudBright'], ['Floor warnings', 'floor.mode floor.pattern floor.share floor.time floor.tile floor.lane floor.circle floor.area floor.solidDmg'], ['Light bursts', 'floor.burst floor.hard'], ['Light orbs', 'archon.pattern archon.orbs archon.orbSpeed archon.reach'],
       ['Beam', 'archon.sweep archon.sweepTime'], ['Rhythm', 'archon.windup archon.opening archon.rest archon.dodge'],
       ['Defenders', 'archon.guards archon.guardSpeed archon.guardReach archon.guardRing archon.guardHp archon.guardBack archon.shotKill archon.shield archon.intercept archon.deflectNear archon.interceptFar archon.interceptMax archon.pickSwitch archon.tackle archon.tackleReach archon.tackledFor archon.tackleHurt archon.loose archon.looseMax archon.looseSpeed'],
       ['Rush the passer', 'archon.rush archon.rushAfter archon.rushMax archon.rushNear archon.rushFar archon.rushSpeed'],
@@ -554,13 +555,23 @@ feature('lab', ({ game, on }) => {
       <div class="lab-act"><button class="k" data-do="dice">${ic('dice', '#ffd23f', '')}DICE</button><button class="k" data-do="back">${ic('undo', '#e4e2dc', '')}UNDO</button><button class="k" data-do="reset">${ic('reset', '#e4e2dc', '')}RESET</button><button class="k" data-do="save">SAVE</button><button class="k" data-do="idea">IDEA</button></div>
       <div class="lab-hint">Up down pick · Left right turn (hold R2: ×5, L2: to the end) · L1 R1 shelf, hold for all · Cross switch, play · Square back to normal · L3 pin · R3 small · Triangle dice · Select undo · Start or Circle close</div>`;
     panel.querySelector('.lab-rows').scrollTop = keepTop;   // a change further down keeps the list where it was
+    if (anchor && performance.now() - anchor.t > 500) anchor = null;
+    if (anchor) {   // clicked or tapped: keep what was pressed under the pointer, though the rows above it changed height
+      const el = anchor.sel && panel.querySelector(anchor.sel), rowsEl = panel.querySelector('.lab-rows');
+      if (el && rowsEl.contains(el)) rowsEl.scrollTop += el.getBoundingClientRect().top - anchor.top;
+      return;   // (kept a moment: one press can redraw more than once)
+    }
     const onRow = panel.querySelector('.lab-row.on'); if (onRow) onRow.scrollIntoView({ block: 'nearest' });
     const onTile = panel.querySelector('.lab-grid .k.lit'); if (onTile) onTile.scrollIntoView({ block: 'nearest' });
   }
+  let anchor = null;
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('button,.lab-row'); if (!b) return;
     const d = b.dataset, r = e.target.closest('.lab-row');
-    if (r) sel = +r.dataset.i;
+    // what was pressed, to find again after the redraw: its own data attribute, or its row
+    const attr = Object.keys(d)[0], q = attr ? '[data-' + attr.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()) + '="' + CSS.escape(d[attr]) + '"]' : null;
+    anchor = { sel: r ? '.lab-row[data-i="' + r.dataset.i + '"]' + (q && b !== r ? ' ' + q : '') : q, top: b.getBoundingClientRect().top, t: performance.now() };
+    if (r && !(d.inc || d.dec || d.flip)) sel = +r.dataset.i;   // turning a knob with its buttons doesn't select its row (that would open its help and move the rows under the pointer)
     if (d.sh) { goShelf(shelfAt + +d.sh); return; }
     if ('grid' in d) { grid = !grid; gridAt = shelfAt; draw(); return; }
     if (d.go !== undefined) { goShelf(+d.go); return; }
@@ -583,9 +594,10 @@ feature('lab', ({ game, on }) => {
 
   // ---------------------------------------------------------------- controller
   const prev = [], heldT = [], downAt = [];
-  let stickT = 0, gridByHold = false, selUsed = false;
+  let stickT = 0, gridByHold = false, selUsed = false, startAt = 0;
   addEventListener('keydown', (e) => {   // a keyboard on the desktop
     if (e.repeat) return;
+    if (e.code === 'Enter' && !open && LAB.startWants && LAB.startWants()) { LAB.startPress(); return; }   // Enter is Start on a keyboard
     if (e.code === 'KeyL') toggle(); else if (e.code === 'BracketLeft') stepPreset(-1); else if (e.code === 'BracketRight') stepPreset(1);
     else if (LAB.dpad && !open && /^Digit[1-4]$/.test(e.code)) LAB.dpad(['up', 'down', 'left', 'right'][+e.code[5] - 1]);   // team orders on 1 to 4
   });
@@ -601,7 +613,13 @@ feature('lab', ({ game, on }) => {
     if (!open) {
       if (unblockWhenUp && ![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].some(b)) { game.blockPad = false; unblockWhenUp = false; }
       // Start opens the Lab (and pauses); a tap of Select changes the pixel filter; Select + left/right flips presets
-      if (down(9)) toggle(true);
+      // Start opens the Lab, except while a game waits for Start (LAB.startWants(): the Archon's Summon): then a tap is
+      // that game's (LAB.startPress()), and holding Start a moment still opens the Lab
+      if (LAB.startWants && LAB.startWants()) {
+        if (down(9)) startAt = now;
+        if (b(9) && startAt && now - startAt > 0.45) { startAt = 0; toggle(true); }
+        if (up(9) && startAt) { startAt = 0; LAB.startPress(); }
+      } else { if (down(9)) toggle(true); startAt = 0; }
       if (down(8)) selUsed = false;
       if (b(8)) { if (down(14)) { stepPreset(-1); selUsed = true; } if (down(15)) { stepPreset(1); selUsed = true; } }
       if (up(8) && !selUsed) { const px = document.getElementById('pxBtn'); if (px) px.click(); }

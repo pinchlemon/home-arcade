@@ -141,9 +141,9 @@ LAB.shelf('archon', 'Archon', (game) => {
   function enable(v) {
     if (v) {
       if (!A) build();
-      if (game.bossHook !== hook) { game.bossHook = hook; hideCentipede(); D.alive = false; D.dying = false; D.spawnT = 0.6; game.hpBar.visible = false; }
+      if (game.bossHook !== hook) { game.bossHook = hook; hideCentipede(); D.alive = false; D.dying = false; D.spawnT = 0.6; game.hpBar.visible = false; summon.wait = true; }
     } else if (game.bossHook === hook) {
-      game.bossHook = null; topEl.style.display = 'none'; ringFrame(0, false); igFrame(); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
+      game.bossHook = null; topEl.style.display = 'none'; ringFrame(0, false); igFrame(); summonFrame(false); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
       D.alive = false; D.dying = false; D.spawnT = 0.8; D.state = 'walk'; game.hpBar.visible = false; game.labBreathing = false;
     }
   }
@@ -1060,6 +1060,21 @@ LAB.shelf('archon', 'Archon', (game) => {
     game.fxSphere(tv.clone(), game.solid.col, 3, 0.35); game.fxRing(D.pos.x, D.pos.z, 0xff4050, 10 * s, 0.6); game.shake(0.5);
     game.sparkBurst(tv, 40, 9, 0.8, 3, game.solid.col);
   }
+  // ---- Summon: the game starts with just the wizards; Start (Enter on a keyboard) brings the Archon. Beaten, it waits
+  // for Start again. (The Lab's Start button: hold it to open the Lab meanwhile.)
+  const summon = { wait: false, el: null };
+  LAB.startWants = () => !!(A && game.bossHook === hook && summon.wait && !D.alive && !D.dying && get('summon', 1));
+  LAB.startPress = () => { if (!LAB.startWants()) return; summon.wait = false; D.spawnT = 0; game.shake(0.15); summonFrame(false); };
+  function summonFrame(on) {
+    if (!summon.el) {
+      if (!on) return;
+      summon.el = document.createElement('div');
+      summon.el.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:6;pointer-events:none;font:calc(12px * var(--hs,1)) var(--font-pixel,monospace);letter-spacing:.3em;color:#ffe2a0;text-shadow:0 0 6px #ff9a40,0 0 2px #000,0 0 2px #000;animation:arLow 1.2s steps(2) infinite';
+      document.body.appendChild(summon.el);
+    }
+    summon.el.style.display = on ? 'block' : 'none';
+    if (on) { summon.el.textContent = 'START: ARCHON'; summon.el.style.setProperty('--hs', topEl.style.getPropertyValue('--hs') || 1); }
+  }
   function update(dt) {
     if (!A) return;
     grabFrame(dt);
@@ -1067,7 +1082,12 @@ LAB.shelf('archon', 'Archon', (game) => {
     const s = size(), t = game.time;
     orbsFrame(dt); hops(dt); guardsFrame(dt); drawLife(); hudFrame(dt); igFrame();
     if (D.dying) { die(dt, s); return; }
-    if (!D.alive) { A.root.visible = false; A.floor.visible = false; D.spawnT -= dt; if (D.spawnT <= 0) spawn(); return; }
+    if (!D.alive) {
+      A.root.visible = false; A.floor.visible = false;
+      if (summon.wait && get('summon', 1)) { summonFrame(true); return; }   // Summon: only the wizards, until Start
+      D.spawnT -= dt; if (D.spawnT <= 0) spawn(); return;
+    }
+    summonFrame(false);
     A.grow = Math.min(1, A.grow + dt / 1.4); D.scale = A.grow;
     D.stunT = Math.max(0, (D.stunT || 0) - dt); D.slowT = Math.max(0, (D.slowT || 0) - dt); D.cd = Math.max(0, (D.cd || 0) - dt);
     const slow = D.slowT > 0 ? 0.55 : 1, sdt = dt * slow, stunned = D.stunT > 0;
@@ -1205,7 +1225,7 @@ LAB.shelf('archon', 'Archon', (game) => {
       game.fxRing(D.pos.x, D.pos.z, 0xffd890, 10 * s, 0.7); game.sparkBurst(tv, 60, 8, 0.9, 3, 0xffe0a0); game.shake(0.4);
       A.root.visible = false; A.floor.visible = false; clearOrbs();
     }
-    if (k > 1.7) { D.alive = false; D.dying = false; D.spawnT = 3; }
+    if (k > 1.7) { D.alive = false; D.dying = false; D.spawnT = 3; summon.wait = true; }   // beaten: with Summon, Start brings it back
   }
 
   const ATT = ['ORBS', 'BEAM', 'BOTH'], PAT = ['MIX', 'RING', 'FAN', 'SPIRAL'];
@@ -1258,6 +1278,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'rings', label: 'Rings', help: 'OPENS: the rings of eyes spin all round it while it\'s closed, and line up round the core eye, facing you, when it opens. UPRIGHT: always standing round the eye. GYRO: always spinning, lying flat on a warning', min: 0, max: 2, step: 1, value: 1, fmt: (x) => ['GYRO', 'OPENS', 'UPRIGHT'][x] },
     { id: 'flyTravel', label: 'Fly the way you run', help: 'Hit by one of its attacks (orbs, beam, floor), you fly on the way you were running, and drop the Solid that way; standing still, away from the hit', kind: 'onoff', value: 1 },
     { id: 'alwaysKnock', label: 'Its hits knock down', help: 'Its attacks (orbs, beam, floor) knock you down and make you drop the Solid even with No knockdowns on (Wizards shelf)', kind: 'onoff', value: 1 },
+    { id: 'summon', label: 'Summon', help: 'The game starts with just the wizards; press Start (Enter on a keyboard) to bring the Archon, and again after you beat it. Hold Start to open the Lab meanwhile. OFF: it comes by itself', kind: 'onoff', value: 1, apply: (v) => { if (!v) summonFrame(false); } },
     { id: 'hover', label: 'Hover', help: 'It floats high enough that its rings never touch the ground (its core is higher in the opening too)', kind: 'onoff', value: 1 },
     { id: 'hudStyle', label: 'Bars drawn', help: 'IN GAME: the boss bar and the Solid ring are painted into the game\'s own picture, so every screen effect (pixels, colours, the curved screen, PS1, PS2, film) works on them too. OVERLAY: drawn sharp over the screen', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVERLAY', 'IN GAME'][x] },
     { id: 'hudBright', label: 'Bars brightness', help: 'How bright the bars are painted in (IN GAME): lower keeps the screen\'s bloom from turning them white', min: 0.3, max: 1.5, step: 0.05, value: 0.9, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
