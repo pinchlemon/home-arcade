@@ -39,6 +39,7 @@ LAB.shelf('madden', 'Passing', (game) => {
   document.head.appendChild(css);
   const icons = new Map();
   function icon(W) { let e = icons.get(W); if (!e) { e = document.createElement('div'); e.className = 'md-ic'; e.style.display = 'none'; document.body.appendChild(e); icons.set(W, e); e.dataset.b = ''; } return e; }
+  let oopT = 0, oopShown = false;   // Alley-oop: R1 held before the catch
   const meter = document.createElement('div'); meter.className = 'md-m'; meter.style.display = 'none';
   meter.innerHTML = '<span></span><div class="bar"><b></b><u></u></div>'; document.body.appendChild(meter);
   const mLabel = meter.querySelector('span'), mFill = meter.querySelector('b'), mMark = meter.querySelector('u');
@@ -93,24 +94,25 @@ LAB.shelf('madden', 'Passing', (game) => {
     FX.emit('pass', Y, R);
     if (get('control', 1) && R !== game.you) game.swapTo(R);
   }
-  function shot(Y, h, aimPt) {   // aimPt: where Shot aim's ring was when you let go (else the demon's nearest part)
+  function shot(Y, h, aimPt, oop) {   // aimPt: where Shot aim's ring was when you let go (else the demon's nearest part)
     const p = Math.max(0.25, Math.min(1, h / Math.max(0.1, get('bullet', 0.5))));
     if (!game.demon.alive || game.demon.dying) return;
     Y.charge = p;
     // straight and fast at the demon: a flat line, only the little lift gravity needs to get there (the game's own shot
     // is slow, so it had to be lobbed)
     const t = aimPt || game.demonAim(Y).pos, dx = t.x - o.p.x, dz = t.z - o.p.z, d = Math.max(0.5, Math.hypot(dx, dz));
-    const fv = get('shotSpeed', 30) * (0.75 + 0.25 * p) * (Y.stThrow || 1), T = d / fv, g = game.G * game.solid.grav;
+    const fv = get('shotSpeed', 30) * (0.75 + 0.25 * p) * (Y.stThrow || 1) * (oop ? get('oopSpeed', 1.25) : 1), T = d / fv, g = game.G * game.solid.grav;
     game.throwOrb(Y, p, dx / d, dz / d, fv, (t.y - o.p.y + 0.5 * g * T * T) / T, true);
     o.fast = true; o.labShotAt = true;   // a shot: it streaks, and the pass magnet leaves it alone
     o.labAimed = !!aimPt;   // aimed by hand: Homing leaves it alone, so it can miss
+    if (oop) o.oop = true;
     if (LAB.superShot && LAB.get('ball.super') && (o.res || 0) >= (LAB.get('ball.superRes') ?? 4) && p >= (LAB.get('ball.superPower') ?? 0.75)) LAB.superShot(Y, true);
   }
 
   // ---------------------------------------------------------------- every frame
   let press = null, stale = null, wasHolding = false, map = null, lastNow = 0, winding = null;
   function release(Y, p) {
-    if (p.to === 'shot') shot(Y, p.t, p.aim ? p.aim.pt : null);
+    if (p.to === 'shot') shot(Y, p.t, p.aim ? p.aim.pt : null, p.oop);
     else if (!(p.to.downT > 0)) {
       if (p.dart) { const D = p.dart, a = Math.random() * Math.PI * 2, r = D.r * 0.9 * Math.sqrt(Math.random()); pass(Y, p.to, p.t, [D.sx + Math.cos(a) * r, D.sz + Math.sin(a) * r]); }
       else pass(Y, p.to, p.t);
@@ -211,10 +213,21 @@ LAB.shelf('madden', 'Passing', (game) => {
     const Y = game.you, down = (b) => LAB.btn(Y, b === 5 ? 'shoot' : 'pass' + b, b) || game.keys.has(KEY[b]);   // with the Controls shelf, the passes and the shot can be on any button
     const holding = !!Y && o.state === 'held' && o.holder === Y && Y.downT <= 0 && !game.blockPad && !game.DUEL;
     for (const W of game.ALL) W.labMadden = holding && W === Y;
-    if (!holding) { if (wasHolding) clear(); wasHolding = false; return; }
+    // Alley-oop: R1 held while the Solid is on its way (in the air or loose, nobody holding it) builds the shot's power
+    // before you have it; catch it still holding R1 and let go to shoot at once, no wind-up
+    const r1 = !!Y && down(5) && !LAB.get('swords.on');
+    if (!holding) {
+      if (get('oop', 1) && r1 && o.state !== 'held' && Y.downT <= 0 && !game.DUEL && game.demon.alive && !game.demon.dying) oopT += rdt; else oopT = 0;
+      if (wasHolding) clear(); wasHolding = false; return;
+    }
     if (!wasHolding) {   // just got it: buttons already down (the catch) don't count until they're let go
       stale = new Set(); for (const b of [0, 1, 2, 3, 5]) if (down(b)) stale.add(b);
       press = null; Y.charging = false; Y.ctl.castHeld = false;
+      if (oopT >= get('oopMin', 0.15) && r1) {   // caught with R1 still held: the shot is already charged
+        stale.delete(5); press = { b: 5, t: oopT, to: 'shot', oop: true };
+        game.popup('ALLEY-OOP', Y.pos, '#ffd23f', true); game.rumble(Y, 0.15, 0.6, 70);
+      }
+      oopT = 0;
     }
     wasHolding = true;
     LAB.skip('madden', [0, 1, 2, 3]);   // the game doesn't see the face buttons while you hold it
@@ -240,7 +253,7 @@ LAB.shelf('madden', 'Passing', (game) => {
         if (p.aim) p.aim.locked = true;   // the shot goes where the ring was when you let go
         // Throw time: the further it goes, the longer it takes to get it away (a wind-up before it leaves your hands)
         const far = p.to === 'shot' ? (game.demon.alive ? hd(Y.pos, game.demon.pos) : 0) : hd(Y.pos, p.to.pos);
-        const wt = get('throwTime', 0) * far / 10;
+        const wt = p.oop ? 0 : get('throwTime', 0) * far / 10;   // an alley-oop goes at once
         if (wt > 0.02) winding = { p, t: 0, len: wt, Y }; else release(Y, p);
       }
     }
@@ -314,7 +327,14 @@ LAB.shelf('madden', 'Passing', (game) => {
     u.line.material.color.copy(u.outer.material.color);
   }
   function place(cam) {
-    if (!wasHolding || !map) return;
+    if (!wasHolding || !map) {   // not holding it: only the alley-oop's meter, while R1 builds power on the way in
+      const Y = game.you, s = oopT > 0 && Y ? screen(cam, Y.pos.x, Y.y + 1.9 * (Y.root.scale.y || 1), Y.pos.z) : null;
+      if (!s) { if (oopShown) { meter.style.display = 'none'; oopShown = false; } return; }
+      s[1] -= 4 + (barsOn() ? 10 : 0); const k = Math.min(1, oopT / get('bullet', 0.5));
+      mLabel.textContent = 'ALLEY-OOP'; mFill.style.width = (k * 100).toFixed(0) + '%'; mMark.style.left = '100%';
+      meter.style.display = ''; meter.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px) translate(-50%,-100%)`; oopShown = true;
+      return;
+    }
     cam.updateMatrixWorld();
     const show = get('icons', 1);
     for (const W of game.ALL) {
@@ -340,7 +360,7 @@ LAB.shelf('madden', 'Passing', (game) => {
         s[1] -= 4 + (barsOn() ? 10 : 0);
         const k = press.to === 'shot' ? Math.min(1, press.t / get('bullet', 0.5)) : kindOf(press.t), dt0 = press.dart, r0 = get('dartStart', 5), r1 = get('dartMin', 0.4);
         const fill = dt0 ? 1 - (dt0.r - r1) / Math.max(0.01, r0 - r1) : press.to === 'shot' ? k : Math.min(1, press.t / (get('bullet', 0.5) + 0.6));
-        mLabel.textContent = dt0 ? (fill > 0.92 ? 'NOW' : press.t > get('dartTime', 1) ? 'OPENING' : 'AIM') : press.to === 'shot' ? (k >= 1 ? 'FULL SHOT' : 'SHOT') : press.t > get('bullet', 0.5) + 0.6 ? 'TOO LONG' : k <= 0 ? 'LOB' : k >= 1 ? 'BULLET' : 'TOUCH';
+        mLabel.textContent = dt0 ? (fill > 0.92 ? 'NOW' : press.t > get('dartTime', 1) ? 'OPENING' : 'AIM') : press.to === 'shot' ? (press.oop ? 'ALLEY-OOP' : k >= 1 ? 'FULL SHOT' : 'SHOT') : press.t > get('bullet', 0.5) + 0.6 ? 'TOO LONG' : k <= 0 ? 'LOB' : k >= 1 ? 'BULLET' : 'TOUCH';
         mFill.style.width = (fill * 100).toFixed(0) + '%';
         mMark.style.left = press.to === 'shot' ? '100%' : (get('bullet', 0.5) / (get('bullet', 0.5) + 0.6) * 100).toFixed(0) + '%';
         meter.style.display = ''; meter.style.transform = `translate(${s[0].toFixed(1)}px,${s[1].toFixed(1)}px) translate(-50%,-100%)`;
@@ -358,6 +378,9 @@ LAB.shelf('madden', 'Passing', (game) => {
       frame: () => { hook(); tick(); }, apply: (v) => { if (!v) { clear(); wasHolding = false; o.labMadden = false; } } },
     { id: 'tap', label: 'Lob below', help: 'A press shorter than this is a lob: high and soft', min: 0.05, max: 0.5, step: 0.05, value: 0.15, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'shotSpeed', label: 'Shot speed', help: 'How fast R1 shoots the Solid at the demon. Faster is flatter: it flies in a straight line', min: 12, max: 50, step: 1, value: 30, dice: false, fmt: (x) => x + ' M/S' },
+    { id: 'oop', label: 'Alley-oop', help: 'Hold R1 while the Solid is on its way to you to build the shot before you catch it; catch it still holding R1 and let go to shoot at once, with no wind-up', kind: 'onoff', value: 1, dice: false },
+    { id: 'oopMin', label: 'Alley-oop from', help: 'How long R1 has to be held before the catch for it to count', min: 0.05, max: 1, step: 0.05, value: 0.15, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
+    { id: 'oopSpeed', label: 'Alley-oop speed', help: 'How much faster an alley-oop shot flies than a plain one', min: 1, max: 2, step: 0.05, value: 1.25, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'shotAim', label: 'Shot aim', help: 'Holding R1, a target ring sits on the demon: point it with the left stick, like a pass, and let go to shoot where it is. It sways, more on the run, so a shot can miss', kind: 'onoff', value: 1, dice: false },
     { id: 'shotRight', label: 'Right stick push', help: 'How far the right stick pushes the ring, on top of the left stick (hold it against your run to pull the ring back). OFF leaves the right stick to the camera', min: 0, max: 2, step: 0.1, value: 1, dice: false, fmt: (x) => (x ? Math.round(x * 100) + '%' : 'OFF') },
     { id: 'shotReach', label: 'Aim reach', help: 'How far off the middle of the demon the ring goes with the left stick pushed all the way', min: 0.5, max: 8, step: 0.25, value: 3.5, dice: false, fmt: (x) => x + ' M' },
