@@ -156,7 +156,7 @@ LAB.shelf('madden', 'Passing', (game) => {
   // ---- Shot aim: holding R1, a target ring sits on the demon. The left stick points it (as with a pass); it
   // sways, more on the run and with the demon close, and the shot flies straight at wherever it is when you let go, so
   // off the body is a miss.
-  const camR = new T.Vector3(), aimC = new T.Vector3();
+  const camR = new T.Vector3(), aimC = new T.Vector3(), side = new T.Vector3(), faceAt = new T.Vector3();
   function onBody(pt) { for (const q of game.demonParts()) if (Math.hypot(q.x - pt.x, (q.y ?? pt.y) - pt.y, q.z - pt.z) < q.r + 0.35) return true; return false; }
   function shotAimStep(p, dt) {
     if (!get('shotAim', 1) || !game.demon.alive || game.demon.dying) { p.aim = null; return; }
@@ -179,7 +179,11 @@ LAB.shelf('madden', 'Passing', (game) => {
     const amp = get('shotSway', 1) * (0.12 + run * 1.3 + (near < 6 ? (1 - Math.max(0, near) / 6) * 0.5 : 0)), t = A.t * 1.6 + A.ph;
     const wx = (Math.sin(t * 1.3) + 0.6 * Math.sin(t * 2.9 + 1.7) + 0.3 * Math.sin(t * 6.1)) / 1.9 * amp, wy = (Math.sin(t * 1.7 + 0.4) + 0.6 * Math.sin(t * 3.3 + 2.2) + 0.3 * Math.sin(t * 5.3)) / 1.9 * amp * 0.7;
     aimC.copy(game.demonAim(Y).pos);
-    A.pt.copy(aimC).addScaledVector(camR, A.sx + wx); A.pt.y = Math.max(0.2, aimC.y + A.sy + wy);
+    // sideways is across the line from you to the demon (the right-hand side as the camera sees it), so the ring stays
+    // square to you wherever you run
+    let ux = aimC.x - Y.pos.x, uz = aimC.z - Y.pos.z; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+    side.set(-uz, 0, ux); if (side.dot(camR) < 0) side.negate();
+    A.pt.copy(aimC).addScaledVector(side, A.sx + wx); A.pt.y = Math.max(0.2, aimC.y + A.sy + wy);
     A.on = onBody(A.pt);
   }
   let aimG = null;
@@ -194,7 +198,8 @@ LAB.shelf('madden', 'Passing', (game) => {
       for (let i = 0; i < 4; i++) { const tk = new T.Mesh(new T.PlaneGeometry(0.08, 0.3), mat()); const a = i * Math.PI / 2; tk.position.set(Math.cos(a) * 0.92, Math.sin(a) * 0.92, 0); tk.rotation.z = a + Math.PI / 2; aimG.add(tk); }
       aimG.traverse((c) => { c.renderOrder = 20; c.frustumCulled = false; });
     }
-    aimG.visible = true; aimG.position.copy(A.pt); aimG.quaternion.copy(cam.quaternion);
+    aimG.visible = true; aimG.position.copy(A.pt);
+    const Y = game.you; if (Y) aimG.lookAt(faceAt.set(Y.pos.x, Y.y + 1, Y.pos.z)); else aimG.quaternion.copy(cam.quaternion);   // turned to face you, the one shooting
     aimG.scale.setScalar(get('shotRing', 1) * (A.locked ? 0.85 : 1 + 0.06 * Math.sin(game.time * 9)));
     const col = A.on ? game.solid.color : MISS;
     aimG.traverse((c) => { if (c.material) c.material.color.copy(col).lerp(WHITE3, A.on ? 0.35 : 0.15); });
