@@ -196,12 +196,28 @@ LAB.shelf('solidlook', 'Solid look', (game) => {
     }
     if (u >= 1) endAnim();
   }
+  // held while it changes: out in front of whoever caught it, until the new shape is whole; then the game takes it to the shoulder
+  let front = null;   // { W, t: time left out front after the change, l: where it is, in the holder's space }
+  const fs = new T.Vector3();
+  function frontFrame(dt) {
+    const o = game.orb, far = get('changeOut', 1.1);
+    if (anim && o.state === 'held' && far > 0) { if (!front || front.W !== o.holder) front = { W: o.holder, t: 0.15, l: o.p.clone().sub(o.holder.root.position).applyAxisAngle(UPV, -o.holder.yaw) }; }
+    else if (front && !anim) { front.t -= dt; if (front.t <= 0) front = null; }
+    if (!front) return;
+    const W = front.W;
+    if (!(o.state === 'held' && o.holder === W) || W.charging || far <= 0) { front = null; return; }
+    front.l.lerp(fs.set(0, 1.05, far), 1 - Math.exp(-14 * dt));   // in the holder's own space, so it keeps up when they run
+    o.p.copy(front.l).applyAxisAngle(UPV, W.yaw).add(W.root.position);   // its own spot, so the game's pull to the shoulder waits
+    game.orbMesh.position.copy(o.p); game.orbLight.position.copy(o.p);
+  }
+  const UPV = new T.Vector3(0, 1, 0);
   const CHANGE = ['GAME', 'FORGE', 'SHATTER'];
-  window.FEATURES.on('frame', (dt) => animFrame(dt), 'lab');   // (always: the default, FORGE, is on)
+  window.FEATURES.on('frame', (dt) => { frontFrame(dt); animFrame(dt); }, 'lab');   // (always: the default, FORGE, is on)
 
   return [
-    { id: 'change', label: 'Shape change', help: 'When the Solid becomes another shape. FORGE: the old one bursts into its edges and the new one\'s edges fly in and lock together. SHATTER: only the burst. GAME: the game\'s own pop', min: 0, max: 2, step: 1, value: 1, fmt: (x) => CHANGE[x], apply: (v) => { if (!v) endAnim(); } },
-    { id: 'changeTime', label: 'Change time', help: 'How long the shape change takes', min: 0.2, max: 1.5, step: 0.05, value: 0.6, fmt: (x) => x.toFixed(2) + ' S' },
+    { id: 'solid.change', label: 'Shape change', help: 'When the Solid becomes another shape. FORGE: the old one bursts into its edges and the new one\'s edges fly in and lock together. SHATTER: only the burst. GAME: the game\'s own pop', min: 0, max: 2, step: 1, value: 1, fmt: (x) => CHANGE[x], apply: (v) => { if (!v) endAnim(); } },
+    { id: 'solid.changeOut', label: 'Change spot', help: 'How far in front of the catcher the Solid changes shape, before it goes to the shoulder (0: at the shoulder)', min: 0, max: 2.5, step: 0.1, value: 1.1, fmt: (x) => (x ? x.toFixed(1) : 'SHOULDER') },
+    { id: 'solid.changeTime', label: 'Change time', help: 'How long the shape change takes', min: 0.2, max: 1.5, step: 0.05, value: 0.6, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'solid.core', label: 'Core size', help: 'The small solid shape in the middle (0 is none: just the frame and shell)', min: 0, max: 1, step: 0.02, value: 0.42, dice: true, fmt: pct, apply: shape },
     { id: 'solid.coreBright', label: 'Core brightness', help: 'How bright the small shape in the middle is: below 100% it dims, above it lights up in its own colour', min: 0, max: 3, step: 0.1, value: 1, dice: true, fmt: pct },
     { id: 'solid.shell', label: 'Shell', help: 'The faint see-through skin; it brightens as resonance builds', min: 0, max: 4, step: 0.25, value: 1, dice: true, fmt: pct },

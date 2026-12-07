@@ -531,7 +531,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     RG.last = kk;
     if ((RG.hold -= dt) <= 0) RG.chip += (kk - RG.chip) * (1 - Math.exp(-5 * dt)); if (RG.chip < kk) RG.chip = kk;
     RG.heal -= dt; RG.shake = Math.max(0, RG.shake - dt);
-    const nTxt = Math.ceil(life.hp - 1e-6) + ''; if (RG.num.textContent !== nTxt) RG.num.textContent = nTxt;
+    const nTxt = hp100() + ''; if (RG.num.textContent !== nTxt) RG.num.textContent = nTxt;
   }
   function ringDraw() {
     if (!RG || !RG.show) return;
@@ -724,7 +724,7 @@ LAB.shelf('archon', 'Archon', (game) => {
       const tk = life.max + ''; if (tk !== hud.sticks) { hud.sticks = tk; sBar.querySelectorAll('.tick').forEach(e => e.remove()); for (let i = 1; i < life.max; i++) { const t = document.createElement('i'); t.className = 'tick'; t.style.left = (i / life.max * 100) + '%'; sBar.appendChild(t); } }
       const S = game.solid, key = S ? S.name + ':' + hexOf(S) : '';
       if (key !== hud.solidKey) { hud.solidKey = key; slEl.style.setProperty('--sc', hexOf(S)); sIco.style.clipPath = ICON[S && S.name] || ICON.octahedron; }
-      const nTxt = Math.ceil(life.hp - 1e-6) + ''; if (sN.textContent !== nTxt) sN.textContent = nTxt;
+      const nTxt = hp100() + ''; if (sN.textContent !== nTxt) sN.textContent = nTxt;
       const lc = 'ar-sl' + (k <= 0.3 ? ' low' : ''); if (slEl.className !== lc) slEl.className = lc;
     }
   }
@@ -745,6 +745,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (life.hp <= 0) shatter();
     return was - life.hp;
   };
+  function hp100() { return Math.max(0, Math.ceil(life.hp / (life.max || 1) * 100 - 1e-6)); }   // the number shown: out of 100, whatever the max
   function resetLife() { life.max = Math.round(get('solidHp', 10)); life.hp = life.max; life.shown = ''; drawLife(); }
   // for the Spells shelf: heal the Solid, hurt a defender (and break it at 0, as a hard throw does)
   LAB.archonHeal = (n) => { if (!lifeOn() || life.hp >= life.max) return 0; const was = life.hp; life.hp = Math.min(life.max, life.hp + n); drawLife(); return life.hp - was; };

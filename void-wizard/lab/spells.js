@@ -16,7 +16,7 @@
 //          defenders near it are stunned.
 //          HOLY SMITE: a column of light on the Archon; the more different wizards caught the Solid this play, the
 //          harder it hits (a play ends when the Solid drops or a defender gets it).
-// Shared moments (Moments): Manga Impact on a perfect catch and a sack, Level Up at full resonance, Dash Trail on a dive,
+// Shared moments (Moments): Manga Impact on a perfect catch and a sack, Level Up at full resonance (without its confetti layer: `drop` leaves layers out by name), Dash Trail on a dive,
 // Fury Mark over a defender that rushes you.
 // The effects: vfx.lab's engine (with its layers drawn in the object's own space) placed in the game's own scene, so
 // the game's look, bloom and screen effects work on them; vfx.lab's own renderer, bloom, looks and manga overlays aren't
@@ -62,7 +62,7 @@ LAB.shelf('spells', 'Spells', (game) => {
       shared = { blank, nullPath, UP: V3(0, 1, 0), QX90: new T.Quaternion().setFromAxisAngle(V3(1, 0, 0), Math.PI / 2) };
     }
     const proj = P.build(), lite = get('lite', 0.6), bri = get('bright', 0.55);
-    proj.layers = proj.layers.filter(l => !SKIP[l.type]).map(l => window.VFX.data.upgradeLayer(l));
+    proj.layers = proj.layers.filter(l => !SKIP[l.type] && !(opt.drop && opt.drop.includes(l.name))).map(l => window.VFX.data.upgradeLayer(l));   // opt.drop: layers left out, by name
     for (const l of proj.layers) {
       if (l.type === 'particles') l.count = Math.max(4, Math.round(l.count * lite));
       if (typeof l.intensity === 'number') l.intensity *= bri;
@@ -323,7 +323,7 @@ LAB.shelf('spells', 'Spells', (game) => {
     // shared moments
     if (moments()) {
       const r = o.res || 0;
-      if (r >= 5 && lastRes < 5) { const W = o.state === 'held' && o.holder ? o.holder : game.you; play('Level Up', { at: ground(W.pos), scale: 0.8, follow: follow(W) }); }
+      if (r >= 5 && lastRes < 5) { const W = o.state === 'held' && o.holder ? o.holder : game.you; play('Level Up', { at: ground(W.pos), scale: 0.8, follow: follow(W), drop: ['Confetti'] }); }
       const s = LAB.archonStats ? LAB.archonStats.sacks : 0;
       if (s > lastSacks) { const W = game.you; play('Manga Impact', { at: ground(W.pos), scale: 0.6 }); }
       for (const Gd of guards()) {
