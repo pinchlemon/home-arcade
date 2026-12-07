@@ -45,7 +45,7 @@
   const COLOUR_BY = ['ALONG', 'LENGTH', 'SPECKLE'];
   const BACKS = [['LIGHT', 0xe4e6e9, 0x9ea2a8], ['DARK', 0x3b3e46, 0x0e0f12], ['WARM', 0xf0e2cf, 0xa58f78], ['NONE', 0, 0], ['GREY', 0xa3a6ab, 0x5f6267]];
   const LAYER = ['part', 'where', 'density', 'len', 'width', 'col'];
-  const STRUCT = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'accent', 'accentPart', 'palette', 'colourBy', 'jitter', 'splay', 'comb', 'variety', 'taper', 'detail', 'fur', 'furLayers', 'furFine', 'head', 'skin', 'ruf', 'rufWidth', 'rufWaves', 'rufDepth', 'rufIn', 'rufOut', 'rufLift', 'ruf2', 'ruf2Width', 'ruf2Waves', 'ruf2Depth', 'ruf2In', 'ruf2Out', 'ruf2Lift', 'ruf3', 'ruf3Width', 'ruf3Waves', 'ruf3Depth', 'ruf3In', 'ruf3Out', 'ruf3Lift',
+  const STRUCT = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'accent', 'accentPart', 'palette', 'colourBy', 'jitter', 'splay', 'comb', 'variety', 'taper', 'detail', 'fur', 'furLayers', 'furFine', 'head', 'skin', 'spread', 'ruf', 'rufWidth', 'rufWaves', 'rufDepth', 'rufIn', 'rufOut', 'rufLift', 'ruf2', 'ruf2Width', 'ruf2Waves', 'ruf2Depth', 'ruf2In', 'ruf2Out', 'ruf2Lift', 'ruf3', 'ruf3Width', 'ruf3Waves', 'ruf3Depth', 'ruf3In', 'ruf3Out', 'ruf3Lift',
     ...LAYER, ...LAYER.map(k => 'l2' + k), ...LAYER.map(k => 'l3' + k)];
 
   const rngOf = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -56,14 +56,24 @@
   // carries on from its end)
   function body(rnd) {
     const kind = v('reef.body', 0), S = v('reef.size', 1), TH = v('reef.thick', 1), curl = v('reef.curl', 0.5), br = v('reef.branch', 0.5);
-    const segs = [];
+    const segs = [], spread = v('reef.spread', 0.7);
     const turn = (d, amt) => { const r = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); return d.clone().applyAxisAngle(r, amt).normalize(); };
-    const path = (p0, d0, n, len, r0, r1, t0, t1, bend, flat) => {
+    // Spread: every point laid down so far pushes new growth away (more the closer and the fatter), so branches
+    // fan out instead of crossing or curling back into each other; points of the same path and round the joint it
+    // starts from don't count
+    const placed = []; let pathId = 0;
+    const repel = (p, id, p0, r, r0) => { const f = V(), dd = V();
+      for (const q of placed) { if (q.id === id || q.p.distanceTo(p0) < r0 * 1.8) continue;
+        dd.subVectors(p, q.p); const dist = dd.length(), reach = (q.r + r) * 2.4 + 0.3 * v('reef.size', 1); if (dist < reach && dist > 1e-6) f.addScaledVector(dd, Math.pow(1 - dist / reach, 2) / dist); }
+      return f; };
+    const path = (p0, d0, n, len, r0, r1, t0, t1, bend, flat, out) => {
       let p = p0.clone(), d = d0.clone(), spin = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize();
-      const pts = [p0];
+      const pts = [p0], id = ++pathId;
       for (let i = 0; i < n; i++) {
-        spin = turn(spin, 0.6); d.applyAxisAngle(spin, bend * (0.5 + rnd() * 0.5)); if (flat) { d.z *= 0.2; } d.normalize();
-        p = p.clone().addScaledVector(d, len / n); pts.push(p);
+        spin = turn(spin, 0.6); d.applyAxisAngle(spin, bend * (0.5 + rnd() * 0.5));
+        if (spread > 0) { d.addScaledVector(repel(p, id, p0, r0 + (r1 - r0) * (i / n), r0), spread * 1.6); if (out) d.addScaledVector(out(p), spread * 0.18); }
+        if (flat) { d.z *= 0.2; } d.normalize();
+        p = p.clone().addScaledVector(d, len / n); pts.push(p); placed.push({ p, r: r0 + (r1 - r0) * ((i + 1) / n), id });
       }
       for (let i = 0; i < n; i++) {
         const u0 = i / n, u1 = (i + 1) / n;
@@ -78,6 +88,8 @@
       for (let i = 0; i < n; i++) {
         yaw = yaw * 0.8 + (rnd() - 0.5) * curl * 0.9; pitch = pitch * 0.8 + (rnd() - 0.5) * curl * 0.7;
         d.applyAxisAngle(V(0, 1, 0), yaw * 0.5).applyAxisAngle(V(0, 0, 1), pitch * 0.5).normalize();
+        if (spread > 0) { const f = V(), dd = V(); for (let j = 0; j < pts.length - 5; j++) { dd.subVectors(p, pts[j]); const dist = dd.length(), reach = R * 3.2; if (dist < reach && dist > 1e-6) f.addScaledVector(dd, Math.pow(1 - dist / reach, 2) / dist); }
+          if (f.lengthSq() > 1e-8) { d.addScaledVector(f, spread * 1.5).normalize(); yaw *= 0.5; pitch *= 0.5; } }   // it never curls back through itself
         p = p.clone().addScaledVector(d, L / n); pts.push(p);
       }
       const hb = v('reef.head', 0), rad = (u) => Math.max(R * Math.pow(Math.max(0.05, Math.sin(Math.PI * (0.06 + 0.88 * u))), 0.6), R * 1.35 * hb * Math.exp(-(((u - 0.03) / 0.07) ** 2)));   // Head: a round bulb at its first end
@@ -88,14 +100,17 @@
       const grow = (p, d, r, depth, t) => {
         const len = S * (flat ? 0.75 : 0.9) * (1 - depth * 0.12) * (0.75 + rnd() * 0.5);
         const tEnd = t + 1;
-        const e = path(p, d, 3, len, r, r * 0.78, t, tEnd, 0.18 + curl * 0.35, flat);
+        const e = path(p, d, 3, len, r, r * 0.78, t, tEnd, 0.18 + curl * 0.35, flat, flat ? null : (q) => V(q.x, 0, q.z).normalize().multiplyScalar(0.6).add(V(0, 0.9, 0)));
         all.push(tEnd);
         if (depth >= depthMax) return;
         const kids = rnd() < 0.35 + br * 0.6 ? 2 + (rnd() < br * 0.4 ? 1 : 0) : 1;
+        const ux = V(0, 1, 0).cross(e.dir); if (ux.lengthSq() < 1e-6) ux.set(1, 0, 0); ux.normalize(); const uz = e.dir.clone().cross(ux).normalize(), az0 = rnd() * Math.PI * 2;
         for (let k = 0; k < kids; k++) {
           let nd;
           if (flat) { const a = Math.atan2(e.dir.y, e.dir.x) + (kids === 1 ? (rnd() - 0.5) * 0.4 : (k / (kids - 1) - 0.5) * (0.9 + br * 0.6)); nd = V(Math.cos(a), Math.sin(a), (rnd() - 0.5) * 0.08).normalize(); }
-          else nd = turn(e.dir, kids === 1 ? 0.25 : 0.45 + rnd() * 0.45);
+          else if (kids === 1) nd = turn(e.dir, 0.25);
+          else { const az = az0 + (k / kids) * Math.PI * 2 * (0.85 + spread * 0.15) + (rnd() - 0.5) * 0.5 * (1 - spread), tl = 0.45 + rnd() * 0.45;   // spaced evenly round the parent, not at random
+            nd = e.dir.clone().multiplyScalar(Math.cos(tl)).addScaledVector(ux, Math.sin(tl) * Math.cos(az)).addScaledVector(uz, Math.sin(tl) * Math.sin(az)).normalize(); }
           grow(e.end, nd, r * 0.74, depth + 1, tEnd);
         }
       };
@@ -110,6 +125,10 @@
         const c = i ? V(rnd() - 0.5, (rnd() - 0.5) * 0.8, rnd() - 0.5).normalize().multiplyScalar(S * (0.35 + rnd() * 0.45 + curl * 0.3)) : V(0, 0, 0);
         const t = Math.min(1, c.length() / (S * 1.1));
         segs.push({ a: c, b: c, ra: r, rb: r, ta: t, tb: t });
+      }
+      for (let it = 0; it < 24 * spread; it++) for (let i = 1; i < segs.length; i++) for (let j = 0; j < segs.length; j++) {   // lumps pushed apart until they only just overlap
+        if (i === j) continue; const A = segs[i], B = segs[j], dd = A.a.clone().sub(B.a), dist = dd.length() || 1e-3, want = (A.ra + B.ra) * (0.95 - 0.35 * (1 - spread));
+        if (dist < want) { A.a.addScaledVector(dd.normalize(), (want - dist) * 0.5); }
       }
     } else {   // STAR: arms out from a middle, curling up at the ends
       const arms = 4 + Math.floor(rnd() * 3 + br * 2), R = 0.3 * S * TH, tilt = rnd() * 0.5, mid = V(0, 0, 0);
@@ -690,9 +709,16 @@ transformedNormal = - transformedNormal;
         if (Ly.part < 0 || Ly.n < 1) return;
         const N = Math.round(Ly.n * detail), len0 = Ly.len * S, lists = [[], []], kinds = [Ly.part, v('reef.accentPart', 1)];
         reach = Math.max(reach, len0);
+        // Spread: parts keep a little apart (no two bases closer than part of their width), so crowded patches thin out instead of piling up
+        const gap = new Map(), gk = (p, h) => Math.floor(p.x / h) + ',' + Math.floor(p.y / h) + ',' + Math.floor(p.z / h);
+        const wOf = (kk, L) => kk === 1 ? L : kk === 5 ? L * Ly.wid * 0.5 : kk === 6 ? L * Math.max(0.5, Ly.wid * 2.5) : kk === 7 ? L * Ly.wid * 3 : L * Ly.wid * (kk === 3 ? 1.6 : kk === 4 ? 2.4 : 1);
+        const gh = Math.max(1e-3, wOf(Ly.part, len0) * 0.9);
         for (let tries = 0; tries < N * 8 && lists[0].length + lists[1].length < N; tries++) {
           const x = zoned(Ly.where); if (!x) continue;
           const k = rnd() < Ly.accent ? 1 : 0, kk = kinds[k], t = x.t;
+          const spread = v('reef.spread', 0.7); if (spread > 0 && kk !== 7) { const need = wOf(kk, len0) * 0.45 * spread; let close = false; const b = gk(x.p, gh).split(',').map(Number);
+            for (let a = -1; a <= 1 && !close; a++) for (let c = -1; c <= 1 && !close; c++) for (let e = -1; e <= 1 && !close; e++) for (const q of gap.get((b[0] + a) + ',' + (b[1] + c) + ',' + (b[2] + e)) || []) if (q.distanceTo(x.p) < need) { close = true; break; }
+            if (close) continue; const key = gk(x.p, gh); if (!gap.has(key)) gap.set(key, []); gap.get(key).push(x.p); }
           const dir = x.n.clone().addScaledVector(x.along, kk === 7 ? 0 : comb).add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(splay * (kk === 7 ? 0.5 : 2))).normalize();
           const prof = Ly.where === 6 || Ly.where === 8 ? 1 : 1 - taper * (kind === 0 ? Math.pow(Math.abs(t * 2 - 1), 1.5) : t * 0.6);
           const L1 = len0 * Math.max(0.15, prof) * (1 - variety * 0.5 + variety * rnd()) * (k ? 0.45 : 1);
@@ -1003,6 +1029,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
     { id: 'thick', label: 'Thickness', help: 'How fat the body is', min: 0.3, max: 2.5, step: 0.05, value: 1 },
     { id: 'head', label: 'Head', help: 'WORM: a round bulb at its first end (0: none)', min: 0, max: 1.6, step: 0.05, value: 0 },
     { id: 'curl', label: 'Curl', help: 'How much it bends and winds', min: 0, max: 1.5, step: 0.05, value: 0.5 },
+    { id: 'spread', label: 'Spread', help: 'Branches and lumps keep apart instead of crossing or curling into each other', min: 0, max: 1.5, step: 0.05, value: 0.7 },
     { id: 'branch', label: 'Branching', help: 'More branches, lumps or arms', min: 0, max: 1, step: 0.05, value: 0.5 },
     { id: 'bend', label: 'Bend', help: 'The whole body moving: a worm undulates, coral and arms sway from the root', min: 0, max: 2, step: 0.05, value: 0.4 },
     { id: 'bendSpeed', label: 'Bend speed', help: 'How fast the body moves', min: 0, max: 3, step: 0.1, value: 0.8 },
