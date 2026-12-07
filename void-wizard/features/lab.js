@@ -463,6 +463,21 @@ feature('lab', ({ game, on }) => {
   document.head.appendChild(css);
   const btn = document.createElement('button');
   btn.className = 'lab-btn'; btn.type = 'button'; btn.textContent = 'LAB';
+  // the PHONE PAD and PS5 PAD chips go in a row to the left of this button, whatever its width (it shows the preset's name)
+  let chipKey = '';
+  setInterval(() => {
+    const b = btn.getBoundingClientRect(), pp = document.querySelector('.pp-chip'), ps = document.querySelector('.ps-chip');
+    const key = [b.left, b.top, b.height, !!pp, !!ps, pp && pp.offsetWidth, getComputedStyle(btn).display].join();
+    if (key === chipKey) return; chipKey = key;
+    const hide = !b.width;   // the button is away (the duel): back where the chips were made to sit
+    let right = innerWidth - b.left + 8;
+    for (const c of [pp, ps]) {
+      if (!c) continue;
+      if (hide) { c.style.right = c.style.top = ''; continue; }
+      c.style.right = right + 'px'; c.style.top = (b.top + (b.height - c.offsetHeight) / 2) + 'px';
+      right += c.offsetWidth + 8;
+    }
+  }, 300);
   const panel = document.createElement('div');
   panel.className = 'lab'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Lab');
   const tip = document.createElement('div'); tip.className = 'lab-toast'; tip.hidden = true; let tipT = 0;
