@@ -1,8 +1,10 @@
 // Pressing a button disturbs its pixel icon: the icon's own cells move by whole steps of its grid and settle exactly back.
-// Numbers (svgText, data-text) slide in scanlines; every other icon flexes like a struck drum skin, from its centre.
+// Numbers (svgText, data-text) slide in scanlines; small icons (12 cells or less, like the 7×7 ones) get a ring that travels out
+// from the centre, moving only the pixels it passes; bigger ones (the tab solids) flex like a struck drum skin.
 // Drawn on one canvas over the app. The pressed screen usually redraws ~90 ms later, so each frame finds the icon again at
 // the same spot (same grid size), hides it and draws its moved cells in its current colours. Off under Reduced motion.
 let cv = null, g = null, opts = null, hits = [], running = false;
+const SPEED = 0.45, AMP = 1.5;   // her pick: strong, a bit under half speed
 
 export function init(o) {
   opts = o;
@@ -23,7 +25,8 @@ export function strike(el) {
   const svg = iconOf(el); if (!svg) return;
   const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect();
   const h = { N: vb.width, M: vb.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2, text: svg.hasAttribute('data-text'), t0: performance.now(), svg: null };
-  if (!h.text) drumInit(h);
+  h.kind = h.text ? 'scan' : Math.max(h.N, h.M) <= 12 ? 'ring' : 'drum';
+  if (h.kind === 'drum') drumInit(h);
   hits = hits.filter(q => { const same = Math.abs(q.cx - h.cx) < 3 && Math.abs(q.cy - h.cy) < 3; if (same) show(q); return !same; });
   hits.push(h);
   if (!running) { running = true; requestAnimationFrame(frame); }
@@ -45,7 +48,7 @@ function drumStep(h, t) {
   }
 }
 function drum(h, x, y) {
-  const W = h.W, k = (y + 1) * W + (x + 1), R = reach(h.N, h.M), G = R * Math.max(h.N, h.M) * 0.55;
+  const W = h.W, k = (y + 1) * W + (x + 1), R = reach(h.N, h.M) * AMP, G = R * Math.max(h.N, h.M) * 0.55;
   const cap = (n) => Math.max(-R - 0.4, Math.min(R + 0.4, n));
   return [Math.round(cap(-(h.u[k + 1] - h.u[k - 1]) / 2 * G)), Math.round(cap(-(h.u[k + W] - h.u[k - W]) / 2 * G))];
 }
@@ -53,7 +56,17 @@ function drum(h, x, y) {
 function scan(h, t, x, y) {
   const lam = Math.max(3, h.M * 0.8), behind = h.M * 3 * t - Math.abs(y - (h.M - 1) / 2);
   if (behind < 0) return [0, 0];
-  return [Math.round(reach(h.N, h.M) * 1.3 * Math.exp(-t / 0.17) * Math.sin(2 * Math.PI * behind / lam) * (y % 2 ? 1 : -1)), 0];
+  return [Math.round(reach(h.N, h.M) * 1.3 * AMP * Math.exp(-t / 0.17) * Math.sin(2 * Math.PI * behind / lam) * (y % 2 ? 1 : -1)), 0];
+}
+
+// Ring: one wavefront (and a fainter echo) leaves the centre; only the pixels it is passing step out one cell, along their
+// own line from the centre, then step back. On a small grid this keeps the icon readable while the ripple visibly moves through.
+function ring(h, t, x, y) {
+  const dx = x - (h.N - 1) / 2, dy = y - (h.M - 1) / 2, d = Math.hypot(dx, dy); if (d < 0.5) return [0, 0];
+  const f = Math.max(h.N, h.M) * 1.6 * t, near = (r) => Math.max(0, 1 - Math.abs(d - r) / 0.9);
+  const a = AMP * Math.exp(-t / 0.5) * (near(f) + 0.8 * near(f - 2.5));
+  const m = Math.min(1, Math.round(a)); if (!m) return [0, 0];
+  return [Math.round(dx / d * m), Math.round(dy / d * m)];
 }
 
 // the icon's lit cells right now, with their colours (every pixel icon is drawn with pixel.js sq(): "Mx yh0.88v0.88h-0.88z")
@@ -79,13 +92,13 @@ function frame(now) {
   const d = cv.width / innerWidth;
   g.clearRect(0, 0, cv.width, cv.height);
   hits = hits.filter(h => {
-    const t = (now - h.t0) / 1000;
+    const t = (now - h.t0) / 1000 * SPEED;
     const svg = t < 0.9 ? find(h) : null;
     if (svg !== h.svg) { show(h); h.svg = svg; }
     if (!svg) return false;                                  // gone (another screen) or finished
-    if (!h.text) drumStep(h, t);
+    if (h.kind === 'drum') drumStep(h, t);
     const r = svg.getBoundingClientRect(), cs = r.width / h.N, list = cells(svg);
-    const offs = list.map(([x, y]) => (h.text ? scan(h, t, x, y) : drum(h, x, y)));
+    const offs = list.map(([x, y]) => (h.kind === 'scan' ? scan(h, t, x, y) : h.kind === 'ring' ? ring(h, t, x, y) : drum(h, x, y)));
     if (t > 0.2 && offs.every(o => !o[0] && !o[1])) { show(h); return false; }   // settled: the real icon is right again
     svg.style.visibility = 'hidden';
     const well = svg.closest('.well'), wr = well ? well.getBoundingClientRect() : r;
