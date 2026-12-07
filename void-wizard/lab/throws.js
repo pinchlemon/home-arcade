@@ -7,6 +7,7 @@ LAB.shelf('throws', 'Throws', (game) => {
     const o = game.orb;
     if (o.state !== 'air' || o.touched || !o.last || !game.demon.alive || (game.DUEL && !game.PARTY)) return;
     if (o.labTo && !(o.labShotAt || o.labShot || o.labSuper)) return;   // a pass goes to its teammate, never to the demon
+    if (o.labAimed) return;   // a shot aimed with Passing's target ring goes where it was aimed
     const parts = game.demonParts(); if (!parts.length) return;
     to.set(parts[0].x - o.p.x, parts[0].y - o.p.y, parts[0].z - o.p.z);
     const sp = Math.hypot(o.v.x, o.v.z), d = Math.hypot(to.x, to.z);
