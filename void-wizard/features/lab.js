@@ -426,7 +426,7 @@ feature('lab', ({ game, on }) => {
   .lab-head{padding:9px 6px 3px;font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--di)}
   .lab-row{position:relative;display:flex;align-items:center;gap:5px;min-height:38px;padding:3px 6px;border-radius:6px}
   .lab-row.on{background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1.5px var(--acc)}
-  .lab-row .lb{flex:1;min-width:0;text-align:left}
+  .lab-row .lb{flex:1;min-width:0;text-align:left;min-height:38px;display:flex;flex-direction:column;justify-content:center}
   .lab-row .lb b{display:block;font-size:12px;font-weight:600;color:var(--t);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lab-row.moved .lb b{color:var(--acc)}
   .lab-row{flex-wrap:wrap}
@@ -491,12 +491,15 @@ feature('lab', ({ game, on }) => {
 
   let mini = false, shelfAt = 3, sel = 0, sayText = '', sayT = 0, unblockWhenUp = false, grid = false, gridAt = 0;
   function toggle(want) {
-    open = want === undefined ? !open : want; panel.hidden = !open; grid = false; if (open) syncPresets(true);   // the newest presets from your other devices
+    open = want === undefined ? !open : want; panel.hidden = !open; grid = false; if (!open) helpOpen.clear(); if (open) syncPresets(true);   // the newest presets from your other devices
     if (open) { game.blockPad = true; unblockWhenUp = false; draw(); } else unblockWhenUp = true;   // the game gets the controller back once you let go
     syncPause();
   }
   function say(t) { sayText = t; sayT = performance.now(); draw(); }
-  function goShelf(i) { shelfAt = (i + shelves.length) % shelves.length; sel = 0; grid = false; draw(); }
+  function goShelf(i) { shelfAt = (i + shelves.length) % shelves.length; sel = 0; grid = false; helpOpen.clear(); draw(); }
+  // help opened by a click or tap stays open, so rows above never shrink and nothing moves under the pointer; the
+  // knob you're on always shows its help (the controller's way), and moving with the controller closes the others
+  const helpOpen = new Set();
 
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const control = (t) => (t.kind === 'onoff' ? `<button class="k sw acc" data-flip="${t.id}">${esc(fmt(t, values[t.id]))}</button>`
@@ -506,8 +509,8 @@ feature('lab', ({ game, on }) => {
     const k = (x) => ((x - t.min) / (t.max - t.min) * 100).toFixed(1) + '%';
     const bar = t.kind === 'onoff' ? '' : `<span class="bar"><span style="width:${k(v)}"></span><em style="left:${k(t.value)}"></em></span>`;
     // the knob you're on shows its help, its pin, and (when it isn't normal) a button to put it back
-    const help = lit && t.help ? `<i class="help">${esc(typeof t.help === 'function' ? t.help(v) : t.help)}</i>` : '';
-    const extra = lit ? (t.setting ? '' : `<button class="k ic${pinned ? ' lit' : ''}" data-pin="${t.id}" aria-label="${pinned ? 'Unpin' : 'Pin'} ${esc(t.label)}">${ic('pin', pinned ? '#ffd23f' : '#8f8d88', 'P')}</button>`)
+    const help = (lit || helpOpen.has(t.id)) && t.help ? `<i class="help">${esc(typeof t.help === 'function' ? t.help(v) : t.help)}</i>` : '';
+    const open1 = lit || helpOpen.has(t.id), extra = open1 ? (t.setting ? '' : `<button class="k ic${pinned ? ' lit' : ''}" data-pin="${t.id}" aria-label="${pinned ? 'Unpin' : 'Pin'} ${esc(t.label)}">${ic('pin', pinned ? '#ffd23f' : '#8f8d88', 'P')}</button>`)
       + (moved ? `<button class="k ic" data-normal="${t.id}" aria-label="Put ${esc(t.label)} back to normal">${ic('reset', '#e4e2dc', 'N')}</button>` : '') : '';
     return `<div class="lab-row${lit ? ' on' : ''}${moved ? ' moved' : ''}" data-i="${i}">${pinned ? '<span class="pin"></span>' : ''}<span class="lb"><b>${esc(t.label)}</b>${bar}</span>${extra}${control(t)}${help}</div>`;
   }
@@ -571,7 +574,7 @@ feature('lab', ({ game, on }) => {
     // what was pressed, to find again after the redraw: its own data attribute, or its row
     const attr = Object.keys(d)[0], q = attr ? '[data-' + attr.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()) + '="' + CSS.escape(d[attr]) + '"]' : null;
     anchor = { sel: r ? '.lab-row[data-i="' + r.dataset.i + '"]' + (q && b !== r ? ' ' + q : '') : q, top: b.getBoundingClientRect().top, t: performance.now() };
-    if (r && !(d.inc || d.dec || d.flip)) sel = +r.dataset.i;   // turning a knob with its buttons doesn't select its row (that would open its help and move the rows under the pointer)
+    if (r) { const was = rowsOf(shelf())[sel]; if (was && was.id) helpOpen.add(was.id); sel = +r.dataset.i; const t0 = rowsOf(shelf())[sel]; if (t0 && t0.id) helpOpen.add(t0.id); }   // its help opens below it and stays open (see helpOpen)
     if (d.sh) { goShelf(shelfAt + +d.sh); return; }
     if ('grid' in d) { grid = !grid; gridAt = shelfAt; draw(); return; }
     if (d.go !== undefined) { goShelf(+d.go); return; }
@@ -642,8 +645,8 @@ feature('lab', ({ game, on }) => {
       const sh = shelf(), list = rowsOf(sh), t = knobShelf(sh) ? list[sel] : null;
       if (down(1)) toggle(false);
       else {
-        if (rep(12) && list.length) { sel = (sel + list.length - 1) % list.length; draw(); }
-        if (rep(13) && list.length) { sel = (sel + 1) % list.length; draw(); }
+        if (rep(12) && list.length) { sel = (sel + list.length - 1) % list.length; helpOpen.clear(); draw(); }
+        if (rep(13) && list.length) { sel = (sel + 1) % list.length; helpOpen.clear(); draw(); }
         // L2 held: left and right go to the end; R2 held: five steps at a time
         if (t && t.kind !== 'onoff') {
           if (b(6)) { if (down(14)) turn(t, -1, 'end'); if (down(15)) turn(t, 1, 'end'); }
