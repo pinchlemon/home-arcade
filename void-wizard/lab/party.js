@@ -128,6 +128,26 @@ LAB.shelf('party', 'Party', (game) => {
     const v = game.orb.v, r = (1 - get('accuracy', 0.7)) * 0.35 * (Math.random() * 2 - 1), c = Math.cos(r), s = Math.sin(r), x = v.x;
     v.x = x * c - v.z * s; v.z = x * s + v.z * c;
   }
+  // Each teammate keeps its own place in the formation from the order on (the nearest free one), so a pass or a switch
+  // of who you control doesn't send everyone running across to new places; and "your side" turns round slowly after you.
+  let form = null;   // { order, ang, at: Map(W -> place), t }
+  function formSpot(W, D, you) {
+    const now = game.time || 0, want = Math.atan2(you.pos.z - D.pos.z, you.pos.x - D.pos.x);
+    if (!form || form.order !== order) form = { order, ang: want, at: new Map(), t: now };
+    if (now > form.t) { let d = want - form.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); form.ang += d * (1 - Math.exp(-1.2 * (now - form.t))); form.t = now; }
+    const team = game.ALL.filter((w) => w !== you), n = team.length;
+    for (const [w, k] of form.at) if (!team.includes(w) || k >= n) form.at.delete(w);
+    if (!form.at.has(W)) {   // the nearest place nobody has
+      const used = new Set(form.at.values()); let best = 0, bd = 1e9;
+      for (let k = 0; k < n; k++) { if (used.has(k)) continue; const a = placeAng(k, n, form.ang), d = Math.hypot(D.pos.x + Math.cos(a) * 8 - W.pos.x, D.pos.z + Math.sin(a) * 8 - W.pos.z); if (d < bd) { bd = d; best = k; } }
+      form.at.set(W, best);
+    }
+    return { k: form.at.get(W), n, yours: form.ang };
+  }
+  function placeAng(k, n, yours) {   // roughly where place k is, to hand out the nearest one
+    const f = get('formation', 0), side = k % 2 ? -1 : 1, row = Math.floor(k / 2) + 1, half = Math.max(1, Math.ceil(n / 2));
+    return f === 3 ? yours + side * Math.atan2(row * get('formGap', 2.6), 8) : f === 1 ? yours + side * row * (Math.PI / 2) / half : f === 2 ? yours + side * (Math.PI * 0.62 + (row - 1) * 0.32) : yours + (k + 1) * Math.PI * 2 / (n + 1);
+  }
   function think(W, dt) {
     const o = game.orb, D = game.demon, you = game.you, live = D.alive && !D.dying;
     const ai = W.labAI || (W.labAI = { hold: 0, decided: false, shoot: false, goal: 0.5, to: null });
@@ -189,7 +209,7 @@ LAB.shelf('party', 'Party', (game) => {
           const side = i % 2 ? -1 : 1, row = Math.floor(i / 2), ang = base + side * (Math.PI / 2 + row * 0.55);
           slot.set(cx + Math.cos(ang) * S, 0, cz + Math.sin(ang) * S);
           if (order === 'surround') {   // Formation: where Surround puts everyone, measured from the demon and your side of it
-            const yours = Math.atan2(you.pos.z - D.pos.z, you.pos.x - D.pos.x), ring = K + get('formDist', 2.5), f = get('formation', 0);
+            const { k: i, n, yours } = formSpot(W, D, you), ring = K + get('formDist', 2.5), f = get('formation', 0);
             const side = i % 2 ? -1 : 1, row = Math.floor(i / 2) + 1, half = Math.max(1, Math.ceil(n / 2));
             if (f === 3) {   // WALL: a line across between the demon and you, you in the middle
               const gap = get('formGap', 2.6), px = -Math.sin(yours), pz = Math.cos(yours);

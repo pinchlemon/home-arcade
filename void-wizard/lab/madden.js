@@ -153,7 +153,7 @@ LAB.shelf('madden', 'Passing', (game) => {
     for (const W of game.ALL) W.labMadden = false;
     LAB.skip('madden', null);
   }
-  // ---- Shot aim: holding R1, a target ring sits on the demon. The right stick moves it (the left stick still runs); it
+  // ---- Shot aim: holding R1, a target ring sits on the demon. The left stick points it (as with a pass); it
   // sways, more on the run and with the demon close, and the shot flies straight at wherever it is when you let go, so
   // off the body is a miss.
   const camR = new T.Vector3(), aimC = new T.Vector3();
@@ -163,15 +163,18 @@ LAB.shelf('madden', 'Passing', (game) => {
     const Y = game.you;
     if (!p.aim) p.aim = { sx: 0, sy: 0, ph: Math.random() * 20, pt: new T.Vector3(), on: true, t: 0 };
     const A = p.aim; A.t += dt;
-    const gp = game.pad, dz = (a) => (Math.abs(a) < 0.15 ? 0 : (a - Math.sign(a) * 0.15) / 0.85);
-    const rx = gp ? dz(gp.axes[2] || 0) : 0, ry = gp ? dz(gp.axes[3] || 0) : 0, sp = get('shotSteer', 5);
-    A.sx = Math.max(-5, Math.min(5, A.sx + rx * sp * dt)); A.sy = Math.max(-3, Math.min(3, A.sy - ry * sp * dt));
+    // the left stick points it, like a pass: centred is the middle of the demon, pushed is that far off to that side
+    // (away from the camera is up), so running at it while you aim pulls the shot about
+    game.camera.getWorldDirection(camR); const fx = camR.x, fz = camR.z, fl = Math.hypot(fx, fz) || 1;
+    camR.set(-fz / fl, 0, fx / fl);   // the camera's right, flat
+    const st = game.stick || { x: 0, z: 0 }, reach = get('shotReach', 3.5);
+    const tx = (st.x * camR.x + st.z * camR.z) * reach, ty = (st.x * fx / fl + st.z * fz / fl) * reach * 0.7, e = 1 - Math.exp(-12 * dt);
+    A.sx += (tx - A.sx) * e; A.sy += (ty - A.sy) * e;
     // the sway: running and pressure make it wider
     const run = Math.min(1, Math.hypot(Y.vel.x, Y.vel.z) / runSpeed());
     let near = 99; for (const q of game.demonParts()) near = Math.min(near, Math.hypot(q.x - Y.pos.x, q.z - Y.pos.z) - q.r);
     const amp = get('shotSway', 1) * (0.12 + run * 1.3 + (near < 6 ? (1 - Math.max(0, near) / 6) * 0.5 : 0)), t = A.t * 1.6 + A.ph;
     const wx = (Math.sin(t * 1.3) + 0.6 * Math.sin(t * 2.9 + 1.7) + 0.3 * Math.sin(t * 6.1)) / 1.9 * amp, wy = (Math.sin(t * 1.7 + 0.4) + 0.6 * Math.sin(t * 3.3 + 2.2) + 0.3 * Math.sin(t * 5.3)) / 1.9 * amp * 0.7;
-    game.camera.getWorldDirection(camR); camR.set(-camR.z, 0, camR.x).normalize();   // the camera's right, flat
     aimC.copy(game.demonAim(Y).pos);
     A.pt.copy(aimC).addScaledVector(camR, A.sx + wx); A.pt.y = Math.max(0.2, aimC.y + A.sy + wy);
     A.on = onBody(A.pt);
@@ -217,7 +220,7 @@ LAB.shelf('madden', 'Passing', (game) => {
         if (to && (to === 'shot' || !(to.downT > 0))) { press = { b, t: 0, to }; if (to !== 'shot' && get('dart', 0)) dartStart(press); }
       }
     }
-    game.labStickBusy = !!(press && ((press.dart && get('dartRight', 1)) || press.aim));
+    game.labStickBusy = !!(press && press.dart && get('dartRight', 1));
     pcAim = press;
     if (!pcHooked) { pcHooked = true; window.FEATURES.on('camera', passCam, 'lab'); }
     if (press) {
@@ -331,8 +334,8 @@ LAB.shelf('madden', 'Passing', (game) => {
       frame: () => { hook(); tick(); }, apply: (v) => { if (!v) { clear(); wasHolding = false; o.labMadden = false; } } },
     { id: 'tap', label: 'Lob below', help: 'A press shorter than this is a lob: high and soft', min: 0.05, max: 0.5, step: 0.05, value: 0.15, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'shotSpeed', label: 'Shot speed', help: 'How fast R1 shoots the Solid at the demon. Faster is flatter: it flies in a straight line', min: 12, max: 50, step: 1, value: 30, dice: false, fmt: (x) => x + ' M/S' },
-    { id: 'shotAim', label: 'Shot aim', help: 'Holding R1, a target ring sits on the demon: steer it with the right stick and let go to shoot where it is. It sways, more on the run, so a shot can miss', kind: 'onoff', value: 1, dice: false },
-    { id: 'shotSteer', label: 'Aim steering', help: 'How fast the right stick moves the target ring', min: 1, max: 12, step: 0.5, value: 5, dice: false, fmt: (x) => x + ' M/S' },
+    { id: 'shotAim', label: 'Shot aim', help: 'Holding R1, a target ring sits on the demon: point it with the left stick, like a pass, and let go to shoot where it is. It sways, more on the run, so a shot can miss', kind: 'onoff', value: 1, dice: false },
+    { id: 'shotReach', label: 'Aim reach', help: 'How far off the middle of the demon the ring goes with the left stick pushed all the way', min: 0.5, max: 8, step: 0.25, value: 3.5, dice: false, fmt: (x) => x + ' M' },
     { id: 'shotSway', label: 'Aim sway', help: 'How much the ring sways (it sways most at a run and with the demon close)', min: 0, max: 3, step: 0.1, value: 1, dice: false, fmt: (x) => (x ? Math.round(x * 100) + '%' : 'OFF') },
     { id: 'shotRing', label: 'Aim ring size', help: 'How big the target ring looks', min: 0.4, max: 3, step: 0.1, value: 1, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'bullet', label: 'Bullet at', help: 'Hold this long for a full bullet: fast and flat (in between is a touch pass)', min: 0.2, max: 1.5, step: 0.05, value: 0.5, dice: false, fmt: (x) => x.toFixed(2) + ' S' },

@@ -6,7 +6,7 @@ LAB.shelf('camera', 'Camera', (game) => {
   // right stick: left and right swing the camera around you (your controls turn with it), up and down zoom (or tilt,
   // with Stick up / down on TILT: raise the camera over you or bring it down low).
   // Clicking the stick (R3) swings the camera round behind where you're facing (R3: BEHIND, smooth) or puts it back (RESET). Not in the duel, where the right stick sets the team's shape.
-  let yaw = 0, zoom = 1, pitch = 0, last = 0, r3Was = false, swing = false, baseAng = null;   // baseAng: which way the game's own camera looks from, before the turn   // pitch: Free tilt's raise or lower of the camera, in radians
+  let yaw = 0, zoom = 1, pitch = 0, last = 0, r3Was = false, swing = false /* or the angle it's swinging to */, baseAng = null;   // baseAng: which way the game's own camera looks from, before the turn   // pitch: Free tilt's raise or lower of the camera, in radians
   window.FEATURES.on('frame', () => {
     const now = performance.now() / 1000, dt = Math.min(0.1, now - (last || now)); last = now;
     if (!(LAB.get('camera.stick') ?? 1) || game.DUEL) { if (yaw || zoom !== 1 || pitch) { yaw = 0; zoom = 1; pitch = 0; game.MOD.turn = game.labLockTurn || 0; } game.labCamYaw = 0; return; }
@@ -22,15 +22,15 @@ LAB.shelf('camera', 'Camera', (game) => {
     }
     const r3 = LAB.btn(game.you || { gp }, 'camReset', 11);
     if (r3 && !r3Was) {
-      if (LAB.get('camera.r3') ?? 1) { if (game.you) swing = true; }   // BEHIND: swing round behind where you're facing
+      if (LAB.get('camera.r3') ?? 1) { if (game.you && baseAng != null) swing = game.you.yaw + Math.PI - baseAng; }   // BEHIND: swing round behind where you were facing when you pressed it
       else { yaw = 0; zoom = 1; pitch = 0; }
     }
     r3Was = r3;
     if (rx) swing = false;   // the stick takes over
-    if (swing && game.you && baseAng != null) {
-      let want = game.you.yaw + Math.PI - baseAng, d = want - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-      yaw += d * (1 - Math.exp(-(LAB.get('camera.r3Speed') ?? 6) * dt));
-      if (Math.abs(d) < 0.01) swing = false;
+    if (swing !== false) {   // a fixed angle, picked at the press: it doesn't follow you after, and the stick takes over at once
+      let d = swing - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+      const sp = LAB.get('camera.r3Speed') ?? 14; yaw += sp >= 40 ? d : d * (1 - Math.exp(-sp * dt));
+      if (Math.abs(d) < 0.01) { yaw += d; swing = false; }
     }
     game.labCamYaw = yaw; game.MOD.turn = yaw + (game.labLockTurn || 0);   // lock-on adds its own turn
   }, 'lab');
@@ -81,7 +81,7 @@ LAB.shelf('camera', 'Camera', (game) => {
     { id: 'stickY', label: 'Stick up / down', help: 'ZOOM moves the camera in and out; TILT raises it over you or brings it down low, for full control around you', min: 0, max: 1, step: 1, value: 0, dice: false, fmt: (v) => (v ? 'TILT' : 'ZOOM'),
       apply: (v) => { if (!v) pitch = 0; } },
     { id: 'r3', label: 'R3', help: 'Clicking the right stick: BEHIND swings the camera round behind where you\'re facing; RESET puts it back as it started', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (v) => (v ? 'BEHIND' : 'RESET') },
-    { id: 'r3Speed', label: 'R3 swing speed', help: 'How fast the camera swings round behind you', min: 1, max: 20, step: 0.5, value: 6, dice: false },
+    { id: 'r3Speed', label: 'R3 swing speed', help: 'How fast the camera swings round behind you (MAX: at once)', min: 2, max: 40, step: 1, value: 14, dice: false, fmt: (x) => (x >= 40 ? 'MAX' : x) },
     { id: 'invertX', label: 'Invert left / right', help: 'Swap which way the right stick turns the camera', kind: 'onoff', value: 0, dice: false },
     { id: 'invertY', label: 'Invert up / down', help: 'Swap which way the right stick tilts (or zooms) the camera', kind: 'onoff', value: 0, dice: false },
     { id: 'lowClose', label: 'Close when low', help: 'Tilting the camera down toward the ground also brings it in toward you (0 keeps the distance)', min: 0, max: 0.9, step: 0.05, value: 0.65, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
