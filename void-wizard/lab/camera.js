@@ -27,6 +27,16 @@ LAB.shelf('camera', 'Camera', (game) => {
     }
     r3Was = r3;
     if (rx) swing = false;   // the stick takes over
+    // Passing's shot camera steers it round behind you toward the demon, smoothly, for as long as it keeps asking; your
+    // controls turn with it the whole way (so up is always away from the camera), and the right stick takes over
+    if (steer) {
+      if (now - steer.at > 0.25) steer = null;
+      else if (rx) steer.off = true;
+      else if (!steer.off && baseAng != null) {   // a critically damped spring: it eases in as well as out, no kick at the start
+        let d = steer.ang - baseAng - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+        const w = steer.rate, h = Math.min(dt, 0.05); steer.v += (w * w * d - 2 * w * steer.v) * h; yaw += steer.v * h;
+      }
+    }
     if (swing !== false) {   // a fixed angle, picked at the press: it doesn't follow you after, and the stick takes over at once
       let d = swing - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       const sp = LAB.get('camera.r3Speed') ?? 14; yaw += sp >= 40 ? d : d * (1 - Math.exp(-sp * dt));
@@ -57,6 +67,8 @@ LAB.shelf('camera', 'Camera', (game) => {
   }
   // another shelf hands the camera a direction to keep (Passing's shot camera, as the Solid lands): the angle of the
   // camera round you, as atan2(x, z) of camera minus look; from there the right stick turns it as usual
+  let steer = null;
+  LAB.camSteer = (ang, rate) => { const now = performance.now() / 1000; if (steer) { steer.ang = ang; steer.rate = rate; steer.at = now; } else steer = { ang, rate, at: now, off: false, v: 0 }; };
   LAB.camFace = (ang) => { if (baseAng == null) return; let y = ang - baseAng; yaw = Math.atan2(Math.sin(y), Math.cos(y)); swing = false; };
   window.FEATURES.on('camera', (cam, look) => {
     baseAng = Math.atan2(cam.position.x - look.x, cam.position.z - look.z);
