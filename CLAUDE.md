@@ -31,7 +31,8 @@ A no-code game-dev and arcade web app, used on an iPhone 16 Pro (home-screen app
 - Update flow: the app compares its own `BUILD` with `version.json` on GitHub; idle it reloads itself, inside a full-screen tool it waits until you leave. Settings > Display shows the build time; Update clears saved copies.
 
 ## Design system
-- Dark plates; round black "wells" with white pixel icons; Saira font; slightly rounded corners (`--r-*` variables in `app/app.css`).
+- Dark plates; round black "wells" with white pixel icons; slightly rounded corners (`--r-*` variables in `app/app.css`).
+- Type: Chakra Petch (OFL), self-hosted in `app/fonts/` so it works offline (the Studio, the phone pad and Void Wizard's Lab load the same files). Six sizes `--fs-1`..`--fs-6` (10, 11, 12, 14, 16, 18px) and two letter spacings `--tr-title` (.05em) and `--tr-caps` (.08em, all-caps labels) in `app/app.css`: use these, not new numbers.
 - Five tabs, one per Platonic solid, each with one colour used for everything in it: Shelf #ff4fd8 (dodecahedron), Lab #7dff6a (cube), Studio #4d7cff (icosahedron), Ideas #ff5a1f (tetrahedron), Settings #ffd23f (octahedron). The colours follow the solids' colours in Void Wizard's Void Archon preset (purple, green, blue, coral, amber), using Hedron's own five colours.
 - Selection uses a ring; pressing a button highlights it like a selected one and only one thing is lit at a time; one soft click sound per press. The page never scrolls; layouts are fit to the screen (rows per page 1 to 4). Landscape has its own layout (tab column left, panel narrow with the shape on top).
 - iOS quirks to remember: home-screen apps get less height than the screen (black band), so layout is centered by measurement; iOS Safari hides a controller from a page until a button is pressed (the app tells launched games via `sessionStorage` `ha.pad`); Low Power Mode caps pages at 30 fps.

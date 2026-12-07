@@ -351,7 +351,7 @@ export function openGameEditor(app, g) {
       const per = 5, pages = Math.max(1, Math.ceil(ids.length / per)), pg = Math.min(ed.objPage, pages - 1), slice = ids.slice(pg * per, pg * per + per);
       const rowsHtml = slice.map(id => {
         const o = all[id], k = placedCount(id), kind = isActor(o) ? (o.behaviors || []).length + ' behaviors' : 'Built in · ' + o.base;
-        return `<button class="orow" ${A(() => { ed.obj = id; ed.addingBehavior = false; rerender(); })}>${well(40, svgRows(glyph(o.symbol || o.base), o.color || BONE))}<span class="t"><span class="title ell" style="font-size:14px">${esc(o.name)}</span><span class="sub">${esc(kind)}</span></span><span class="cap" style="color:var(--muted)">${k} placed</span></button>`;
+        return `<button class="orow" ${A(() => { ed.obj = id; ed.addingBehavior = false; rerender(); })}>${well(40, svgRows(glyph(o.symbol || o.base), o.color || BONE))}<span class="t"><span class="title ell" style="font-size:var(--fs-4)">${esc(o.name)}</span><span class="sub">${esc(kind)}</span></span><span class="cap" style="color:var(--muted)">${k} placed</span></button>`;
       }).join('');
       return `<div class="plate bar gap20" style="flex:none" data-pad="pager">
           <span class="cap" style="color:var(--muted);padding-left:10px">Objects · ${ids.length}</span>
@@ -406,7 +406,7 @@ export function openGameEditor(app, g) {
     return `<div class="plate bar gap20" style="flex:none">
         ${iconBtn('back', A(() => { ed.obj = null; ed.addingBehavior = false; rerender(); }), { color: '#fff', label: 'All objects' })}
         <button class="namebtn" style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left" ${A(() => { const nm = prompt('Object name', o.name); if (nm && nm.trim()) setObj(x => { x.name = nm.trim().slice(0, 20); }); })} aria-label="Rename ${esc(o.name)}">
-          ${well(28, svgRows(glyph(o.symbol || o.base), o.color || BONE))}<span style="display:flex;flex-direction:column;min-width:0"><span class="title ell" style="font-size:14px">${esc(o.name)}</span><span class="sub">${k} placed · tap to rename</span></span></button>
+          ${well(28, svgRows(glyph(o.symbol || o.base), o.color || BONE))}<span style="display:flex;flex-direction:column;min-width:0"><span class="title ell" style="font-size:var(--fs-4)">${esc(o.name)}</span><span class="sub">${k} placed · tap to rename</span></span></button>
         ${iconBtn('dup', A(() => { let n = 2; while (all[id + n]) n++; changeObjects(a2 => { a2[id + n] = { ...structuredClone(o), name: (o.name + ' ' + n).slice(0, 20) }; }); ed.obj = id + n; rerender(); }), { label: 'Copy ' + o.name })}
         ${iconBtn('trash', A(() => {
           if (!confirm(k ? `Delete ${o.name}? Its ${k} placed ${k === 1 ? 'copy goes' : 'copies go'} too.` : `Delete ${o.name}?`)) return;
@@ -510,7 +510,7 @@ export function openGameEditor(app, g) {
     const isOn = !!val(on.path);
     return `<div class="plate bar gap20" style="flex:none" data-pad="pager">
         ${iconBtn('left', A(() => { ed.fgroup = (k + fs.length - 1) % fs.length; rerender(); }), { color: '#fff', label: 'Previous feature' })}
-        <span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center"><span class="cap acc ell" style="max-width:100%">${esc(f.name)}</span><span class="sub" style="font-size:11px">${isOn ? 'On' : 'Off'} · ${k + 1}/${fs.length}</span></span>
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center"><span class="cap acc ell" style="max-width:100%">${esc(f.name)}</span><span class="sub" style="font-size:var(--fs-2)">${isOn ? 'On' : 'Off'} · ${k + 1}/${fs.length}</span></span>
         ${iconBtn('right', A(() => { ed.fgroup = (k + 1) % fs.length; rerender(); }), { color: '#fff', label: 'Next feature' })}
       </div>
       <div class="plate inspector" style="margin-top:8px">${f.about ? `<div class="grow"><span class="t"><span class="sub" style="white-space:normal">${esc(f.about)}</span></span></div>` : ''}${field(on)}${(f.fields || []).map(field).join('')}${ask}</div>`;
@@ -536,7 +536,7 @@ export function openGameEditor(app, g) {
     const page = ed.labPage ? 1 : 0, P = protos(), I = ideas();
     const pager = `<div class="plate bar gap20" style="flex:none" data-pad="pager">
         ${iconBtn('left', A(() => { ed.labPage = page ? 0 : 1; ed.labSel = null; rerender(); }), { color: '#fff', label: 'Previous page' })}
-        <span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center"><span class="cap acc">${page ? 'Ideas' : 'Prototypes'}</span><span class="sub" style="font-size:11px">${page ? I.length + (I.length === 1 ? ' idea' : ' ideas') : P.length + ' saved'} · ${page + 1}/2</span></span>
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center"><span class="cap acc">${page ? 'Ideas' : 'Prototypes'}</span><span class="sub" style="font-size:var(--fs-2)">${page ? I.length + (I.length === 1 ? ' idea' : ' ideas') : P.length + ' saved'} · ${page + 1}/2</span></span>
         ${iconBtn('right', A(() => { ed.labPage = page ? 0 : 1; ed.labSel = null; rerender(); }), { color: '#fff', label: 'Next page' })}
       </div>`;
     const rowOf = (cap, sub, btns, edited) => `<div class="grow"><span class="t"><span class="cap"${edited ? ` style="color:${GREEN}"` : ''}>${esc(cap)}</span><span class="sub clamp2">${esc(sub)}</span></span><span style="display:flex;gap:2px;flex:none">${btns}</span></div>`;
@@ -647,7 +647,7 @@ export function openGameEditor(app, g) {
         panel = objectsPanel(n);
       } else if (ed.tab === 'background') {
         screen = `<div class="screen fit gap20 stack" id="stk" style="perspective:1100px;touch-action:none;cursor:grab"><div class="rig${ed.combined ? ' flat' : ''}" style="transform:${ed.combined ? 'rotateX(0deg) rotateZ(0deg) scale(1.3)' : `rotateX(${ed.pitch}deg) rotateZ(${ed.yaw}deg)`}">${bgHtml()}</div>
-          <span class="cap" id="stkhint" style="position:absolute;left:18px;top:14px;font-size:9px;color:#6f6d69;pointer-events:none">${ed.combined ? 'All layers together, facing forward' : 'Drag to tilt · tap a layer'}</span>
+          <span class="cap" id="stkhint" style="position:absolute;left:18px;top:14px;font-size:var(--fs-1);color:#6f6d69;pointer-events:none">${ed.combined ? 'All layers together, facing forward' : 'Drag to tilt · tap a layer'}</span>
           <button class="btn bare" id="combine" aria-pressed="${!!ed.combined}" style="position:absolute;right:8px;bottom:6px" ${A(() => { ed.combined = !ed.combined; refreshBg(); })}>${well(28, svgRows(G.grid, BONE))}<span class="lbl">${ed.combined ? 'Spread' : 'Combine'}</span></button></div>`;
         panel = `<div class="plate bar" role="toolbar" aria-label="Backdrop">
           <div style="display:flex;gap:6px;align-items:center">${viewSwitch(false)}<span class="vsep"></span><span class="cap acc" style="padding-left:4px">Backdrop · ${schema.background.length} layers</span></div></div>${bgPanel()}`;
@@ -659,7 +659,7 @@ export function openGameEditor(app, g) {
         const groups = schema.groups, k = Math.min(ed.group, groups.length - 1), gr = groups[k];
         panel = `<div class="plate bar gap20" style="flex:none" data-pad="pager">
             ${iconBtn('left', A(() => { ed.group = (k + groups.length - 1) % groups.length; rerender(); }), { color: '#fff', label: 'Previous group' })}
-            <span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center"><span class="cap acc">${esc(gr.name)}</span><span class="sub" style="font-size:11px">${gr.scope === 'universal' ? 'Shared by all games' : 'Only in ' + esc(g.name)} · ${k + 1}/${groups.length}</span></span>
+            <span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center"><span class="cap acc">${esc(gr.name)}</span><span class="sub" style="font-size:var(--fs-2)">${gr.scope === 'universal' ? 'Shared by all games' : 'Only in ' + esc(g.name)} · ${k + 1}/${groups.length}</span></span>
             ${iconBtn('right', A(() => { ed.group = (k + 1) % groups.length; rerender(); }), { color: '#fff', label: 'Next group' })}
           </div>
           <div class="plate inspector" style="margin-top:8px">${gr.fields.map(field).join('')}
