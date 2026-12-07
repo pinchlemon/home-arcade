@@ -19,7 +19,7 @@ feature('lab', ({ game, on }) => {
   const wizName = (k) => { const [col, key, d, role] = WIZ[k]; const own = get('ball.own'); return (own ? SOLID_NAMES[(get('ball.' + key) ?? d) % 5] : col) + ' wizard' + (role === 'you' ? ' (you start as)' : role === 'teammate' ? ' (your first teammate)' : ''); };
   const LAYOUT = [
     ['match', 'Match', [['Match', 'match.on match.lives match.capture'], ['Pentacle', 'match.reach match.dice']]],
-    ['map', 'Map', [['Map', 'map.pick'], ['Practice Dome', 'map.size map.grass map.sway map.bloom'], ['Astral Arena', 'astral.size astral.glow astral.sky astral.rocks astral.drift'], ['The Void', 'stars.bright stars.amount stars.size stars.colours stars.twinkle']]],
+    ['map', 'Map', [['Map', 'map.pick'], ['Practice Dome', 'map.size map.grass map.sway map.bloom'], ['Astral Arena', 'astral.size astral.glow astral.sky astral.skyHue astral.skySat astral.skyCon astral.skyTint astral.skyTintHue astral.far astral.rocks astral.drift'], ['The Void', 'stars.bright stars.amount stars.size stars.colours stars.twinkle']]],
     ['team', 'Team', [['Team', 'party.wizards party.team party.orders'], ['Who you control', 'party.switch party.pick ball.switch madden.control'],
       ['Teammate brains', 'party.spacing party.keepAway party.courage party.shoot party.shotRange party.accuracy party.think party.toYou']]],
     ['madness', 'Madness', [['Madness', 'madness.on madness.limit madness.recover madness.controls madness.wrong madness.throwOff madness.vision madness.meter']]],
@@ -39,7 +39,7 @@ feature('lab', ({ game, on }) => {
       ['Extra solids', 'spawn.count spawn.size spawn.bounce spawn.kick spawn.pickup spawn.power spawn.damage']]],
     ['solidLook', 'Solid look', [['Colours', 'colours.solid0 colours.solid1 colours.solid2 colours.solid3 colours.solid4'],
       ['Shape', 'bodies.solid solid.size0 solid.size1 solid.size2 solid.size3 solid.size4 solid.core solid.coreBright solid.shell'], ['Frame', 'solid.edges solid.thick solid.frameGlow'],
-      ['Glow', 'solid.glow solid.light'], ['Orbiting sparks', 'solid.sparks solid.sparkSize solid.sparkSpeed solid.sparkDist'], ['Motion', 'throws.spiral solid.spin solid.trail solid.trailLen'], ['Shape change', 'solid.change solid.changeTime']]],
+      ['Glow', 'solid.glow solid.light'], ['Orbiting sparks', 'solid.sparks solid.sparkSize solid.sparkSpeed solid.sparkDist'], ['Motion', 'throws.spiral solid.spin solid.trail solid.trailLen'], ['Shape change', 'solid.change solid.changeOut solid.changeTime']]],
     ['abilities', 'Abilities', [['Abilities', 'abilities.on abilities.by abilities.bigOn abilities.dice abilities.small abilities.big abilities.hold'], ['Tetrahedron', 'abilities.burn abilities.blast'], ['Cube', 'abilities.blockTime abilities.wallLen abilities.wallTime abilities.opacity abilities.maxBlocks'], ['Icosahedron', 'abilities.freeze abilities.expose abilities.confused abilities.slam']]],
     ['spells', 'Spells', [['Effects', 'spells.fx spells.moments spells.size spells.lite spells.bright spells.flash'], ['Blue · Red', 'spells.meteor spells.ember'], ['Green', 'spells.mend spells.mendR spells.ward spells.wardR'], ['Purple', 'spells.menace spells.hole spells.holeR'], ['Gold', 'spells.stun spells.smite spells.smitePer']]],
     ['swords', 'Swords', [['Swords', 'swords.on swords.length swords.damage swords.maxHits swords.cooldown'], ['Fire', 'swords.fireBoost swords.perLevel swords.maxLevel']]],
