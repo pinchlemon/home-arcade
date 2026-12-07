@@ -22,7 +22,7 @@ feature('lab', ({ game, on }) => {
     ['map', 'Map', [['Map', 'map.pick'], ['Practice Dome', 'map.size map.grass map.sway map.bloom'], ['Astral Arena', 'astral.size astral.glow astral.sky astral.rocks astral.drift'], ['The Void', 'stars.bright stars.amount stars.size stars.colours stars.twinkle']]],
     ['team', 'Team', [['Team', 'party.wizards party.team party.orders'], ['Who you control', 'party.switch party.pick ball.switch madden.control'],
       ['Teammate brains', 'party.spacing party.keepAway party.courage party.shoot party.shotRange party.accuracy party.think party.toYou']]],
-    ['madness', 'Madness', [['Madness', 'madness.on madness.limit madness.recover madness.controls madness.vision madness.meter']]],
+    ['madness', 'Madness', [['Madness', 'madness.on madness.limit madness.recover madness.controls madness.wrong madness.throwOff madness.vision madness.meter']]],
     ['wizards', 'Wizards', [['Moving', 'world.speed world.jump world.gravity world.endless'], ['Health', 'health.on health.you health.buddy health.knock world.safe'],
       ['Own solids', 'ball.own ball.ownYou ball.ownMate ball.ownGreen ball.ownPurple ball.ownGold'], ['Size', 'bodies.wizard bodies.buddy'],
       ['Look', 'colours.youCloak colours.youTrim colours.buddyCloak colours.buddyTrim colours.greenCloak colours.greenTrim colours.purpleCloak colours.purpleTrim colours.goldCloak colours.goldTrim colours.trimH']]],

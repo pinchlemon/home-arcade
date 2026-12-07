@@ -1,11 +1,12 @@
 // Lab shelf: Madness. Hold the Solid too long and it gets to you: a meter over the holder's head fills while they
 // hold it (in Hold limit seconds) and drains once they let go (in Calm down). Past halfway, the one you control goes
-// mad: your controls swirl (the game's input turn, MOD.turn, swung back and forth) and your view goes wavy and
+// mad: your controls swirl (the game's input turn, MOD.turn, swung back and forth; fully mad it points somewhere else
+// altogether now and then), your throws go off target, and your view goes wavy and
 // psychedelic (a screen stage: rippling, colours turning, red and blue pulling apart). Other wizards only fill the meter.
 LAB.shelf('madness', 'Madness', (game) => {
   const T = game.THREE, get = (k, d) => { const v = LAB.get('madness.' + k); return v == null ? d : v; };
   const M = new Map();   // wizard -> madness, 0 to 1
-  let mine = 0, lastOff = 0, wrote = null, hooked = false, view = 0, stageOn = false;
+  let mine = 0, lastOff = 0, wrote = null, hooked = false, view = 0, stageOn = false, wild = 0, wildGoal = 0, wildT = 0;
   const css = document.createElement('style');
   css.textContent = `.md-mad{position:fixed;left:0;top:0;z-index:6;pointer-events:none;width:46px;height:5px;background:rgba(0,0,0,.6);box-shadow:0 0 0 1px rgba(0,0,0,.7);display:none}
   .md-mad b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#7a5cff,#ff4fd8,#ffd23f);transform-origin:left}
@@ -48,7 +49,11 @@ LAB.shelf('madness', 'Madness', (game) => {
     mine = Y ? M.get(Y) || 0 : 0;
     const k = on ? madK() : 0;
     // controls: the input's turn swung back and forth (on top of whatever turn the camera gave it)
-    const MOD = game.MOD, off = k * get('controls', 1) * (Math.sin(game.time * 1.3) * 1.1 + Math.sin(game.time * 3.7) * 0.45);
+    // fully mad: every so often your stick points somewhere else altogether (Wrong way), until you calm down a little
+    if (on && mine >= 0.97 && get('wrong', 1)) { if ((wildT -= dt) <= 0) { wildT = 0.5 + Math.random() * 0.7; wildGoal = (Math.random() * 2 - 1) * Math.PI * get('wrong', 1); } }
+    else { wildGoal = 0; wildT = 0; }
+    wild += (wildGoal - wild) * (1 - Math.exp(-6 * dt));
+    const MOD = game.MOD, off = k * get('controls', 1) * (Math.sin(game.time * 1.3) * 1.1 + Math.sin(game.time * 3.7) * 0.45) + wild;
     const base = wrote !== null && MOD.turn === wrote ? MOD.turn - lastOff : MOD.turn || 0;
     if (off || lastOff) { MOD.turn = base + off; wrote = MOD.turn; lastOff = off; } else { wrote = null; lastOff = 0; }
     // vision
@@ -67,12 +72,23 @@ LAB.shelf('madness', 'Madness', (game) => {
     bar.classList.toggle('full', m > 0.5);
   }
   window.FEATURES.on('frame', frame, 'lab');
+  // throws while mad go off target: turned aside (up to about 70° when fully mad), too hard or too soft, too high or low
+  window.FEATURES.on('throw', (W) => {
+    game.orb.labMadThrow = false;
+    if (!get('on', 0) || W !== game.you) return;
+    const a = (W === game.you ? madK() : 0) * get('throwOff', 1); if (a <= 0.01) return;
+    const v = game.orb.v, ang = (Math.random() * 2 - 1) * 1.2 * a, c = Math.cos(ang), sn = Math.sin(ang), sp = 1 + (Math.random() - 0.5) * 0.7 * a;
+    const x = v.x * c - v.z * sn, z = v.x * sn + v.z * c; v.x = x * sp; v.z = z * sp; v.y *= 1 + (Math.random() - 0.5) * 0.6 * a;
+    game.orb.labMadThrow = true;
+  }, 'lab');
   LAB.madness = (W) => M.get(W || game.you) || 0;
   return [
     { id: 'on', label: 'Madness', help: 'Hold the Solid too long and you go mad: past halfway your controls swirl and your view goes wavy. Letting go calms you down', kind: 'onoff', value: 0 },
     { id: 'limit', label: 'Hold limit', help: 'Seconds of holding to go fully mad', min: 1, max: 20, step: 0.5, value: 6, fmt: (x) => x + ' S' },
     { id: 'recover', label: 'Calm down', help: 'Seconds to calm down fully after letting go', min: 0.5, max: 10, step: 0.5, value: 3, fmt: (x) => x + ' S' },
     { id: 'controls', label: 'Swirling controls', help: 'How far your controls swing round when mad', min: 0, max: 2, step: 0.1, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'wrong', label: 'Wrong way', help: 'Fully mad, your stick keeps pointing somewhere else (up to right round)', min: 0, max: 1, step: 0.05, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'throwOff', label: 'Wild throws', help: 'How far off target your passes and shots go when mad', min: 0, max: 2, step: 0.1, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'vision', label: 'Wavy view', help: 'How wavy and psychedelic your view gets when mad', min: 0, max: 2, step: 0.1, value: 1, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'meter', label: 'Madness meter', help: 'A bar over the holder\'s head', kind: 'onoff', value: 1 }
   ];
