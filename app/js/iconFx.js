@@ -1,10 +1,10 @@
 // Pressing a button disturbs its pixel icon: the icon's own cells move by whole steps of its grid and settle exactly back.
-// Numbers (svgText, data-text) and arrows slide in scanlines; small icons (12 cells or less, like the 7×7 ones) get a ring that travels out
+// Numbers (svgText, data-text) slide in scanlines; arrows get a one-cell pulse that runs from tail to tip; small icons (12 cells or less, like the 7×7 ones) get a ring that travels out
 // from the centre, moving only the pixels it passes; bigger ones (the tab solids) flex like a struck drum skin.
 // Drawn on one canvas over the app. The pressed screen usually redraws ~90 ms later, so each frame finds the icon again at
 // the same spot (same grid size), hides it and draws its moved cells in its current colours. Off under Reduced motion.
 let cv = null, g = null, opts = null, hits = [], running = false;
-const SPEED = 0.45, RING_SPEED = 1, AMP = 1.5;   // her picks: strong, a bit under half speed; the small icons' ring a bit quicker
+const SPEED = 0.45, RING_SPEED = 1, CHASE_SPEED = 1.175, AMP = 1.5;   // her picks: strong, a bit under half speed; the small icons' ring a bit quicker; arrows' chase 3/4 up the preview's slider
 
 export function init(o) {
   opts = o;
@@ -17,7 +17,7 @@ export function init(o) {
 }
 
 const iconOf = (el) => [...el.querySelectorAll('.well svg')].find(s => s.viewBox && s.viewBox.baseVal && s.viewBox.baseVal.width && s.getBoundingClientRect().width > 0);
-const ARROWS = new Set(['left', 'right', 'up', 'down', 'back']);   // arrows slide in scanlines, like numbers
+const ARROWS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1], back: [-1, 0] };   // the way each arrow points
 const reach = (N, M) => Math.max(1, Math.round(Math.min(N, M) / 20));   // one cell on small icons, two on the big solids
 
 // a button was pressed: start its icon moving
@@ -26,7 +26,9 @@ export function strike(el) {
   const svg = iconOf(el); if (!svg) return;
   const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect();
   const h = { N: vb.width, M: vb.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2, text: svg.hasAttribute('data-text'), t0: performance.now(), svg: null };
-  h.kind = h.text || ARROWS.has(svg.dataset.icon) ? 'scan' : Math.max(h.N, h.M) <= 12 ? 'ring' : 'drum';
+  const dir = !h.text && ARROWS[svg.dataset.icon];
+  if (dir) [h.dx, h.dy] = dir;
+  h.kind = dir ? 'chase' : h.text ? 'scan' : Math.max(h.N, h.M) <= 12 ? 'ring' : 'drum';
   if (h.kind === 'drum') drumInit(h);
   hits = hits.filter(q => { const same = Math.abs(q.cx - h.cx) < 3 && Math.abs(q.cy - h.cy) < 3; if (same) show(q); return !same; });
   hits.push(h);
@@ -58,6 +60,13 @@ function scan(h, t, x, y) {
   const lam = Math.max(3, h.M * 0.8), behind = h.M * 3 * t - Math.abs(y - (h.M - 1) / 2);
   if (behind < 0) return [0, 0];
   return [Math.round(reach(h.N, h.M) * 1.3 * AMP * Math.exp(-t / 0.17) * Math.sin(2 * Math.PI * behind / lam) * (y % 2 ? 1 : -1)), 0];
+}
+
+// Chase: a pulse runs along the arrow from tail to tip; the cells it is passing step one cell forward, then back.
+// lo/hi: the arrow's extent along its direction, measured on its lit cells.
+function chase(h, t, x, y) {
+  const p = t / 0.32 * 1.5 - 0.25, along = x * h.dx + y * h.dy, s = h.hi > h.lo ? (along - h.lo) / (h.hi - h.lo) : 1;
+  return Math.abs(s - p) < 0.2 ? [h.dx, h.dy] : [0, 0];
 }
 
 // Ring: one wavefront (and a fainter echo) leaves the centre; only the pixels it is passing step out one cell, along their
@@ -93,13 +102,14 @@ function frame(now) {
   const d = cv.width / innerWidth;
   g.clearRect(0, 0, cv.width, cv.height);
   hits = hits.filter(h => {
-    const t = (now - h.t0) / 1000 * (h.kind === 'ring' ? RING_SPEED : SPEED);
+    const t = (now - h.t0) / 1000 * (h.kind === 'ring' ? RING_SPEED : h.kind === 'chase' ? CHASE_SPEED : SPEED);
     const svg = t < 0.9 ? find(h) : null;
     if (svg !== h.svg) { show(h); h.svg = svg; }
     if (!svg) return false;                                  // gone (another screen) or finished
     if (h.kind === 'drum') drumStep(h, t);
     const r = svg.getBoundingClientRect(), cs = r.width / h.N, list = cells(svg);
-    const offs = list.map(([x, y]) => (h.kind === 'scan' ? scan(h, t, x, y) : h.kind === 'ring' ? ring(h, t, x, y) : drum(h, x, y)));
+    if (h.kind === 'chase') { const a = list.map(([x, y]) => x * h.dx + y * h.dy); h.lo = Math.min(...a); h.hi = Math.max(...a); }
+    const offs = list.map(([x, y]) => (h.kind === 'scan' ? scan(h, t, x, y) : h.kind === 'chase' ? chase(h, t, x, y) : h.kind === 'ring' ? ring(h, t, x, y) : drum(h, x, y)));
     if (t > 0.2 && offs.every(o => !o[0] && !o[1])) { show(h); return false; }   // settled: the real icon is right again
     svg.style.visibility = 'hidden';
     const well = svg.closest('.well'), wr = well ? well.getBoundingClientRect() : r;
