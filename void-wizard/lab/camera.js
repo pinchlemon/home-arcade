@@ -46,7 +46,7 @@ LAB.shelf('camera', 'Camera', (game) => {
   }, 'lab');
   // Ball lean: after everything else, slide the view toward the Solid and back off to keep you both in it.
   // It only moves the camera, never turns it, so tilt, orbit and the right stick all stay as they are.
-  let lx = 0, lz = 0, lp = 0, lt = 0;
+  let lx = 0, lz = 0, lp = 0, lt = 0, leanBack = 1;
   const fw = new T.Vector3();
   // last of all: Ball play's lock-on view, when it's on (it sets game.labLockView)
   function finish(cam, look) { lean(cam, look); if (game.labLockView) game.labLockView(cam, look); fitNear(cam, look); }
@@ -55,8 +55,12 @@ LAB.shelf('camera', 'Camera', (game) => {
     if (!v || game.DUEL) { lx = lz = lp = 0; lt = 0; return; }
     const dt = lt ? Math.min(0.1, now - lt) : 0; lt = now;
     const p = game.orb.p, dx = p.x - look.x, dz = p.z - look.z, dist = Math.hypot(dx, dz);
-    let ox = dx * 0.5 * v, oz = dz * 0.5 * v; const m = Math.hypot(ox, oz); if (m > 7) { ox *= 7 / m; oz *= 7 / m; }
-    const pull = Math.min(8, Math.max(0, dist - 5) * 0.4 * v), k = 1 - Math.exp(-3 * dt);
+    // while Passing's shot camera has it turned toward the demon, the lean lets go (eased), so the view stays behind you
+    // instead of sliding after the shot; it comes back gently once the Solid is down
+    const held = !!(steer && !steer.off); if (held) leanBack = 0; else leanBack = Math.min(1, leanBack + dt * 0.8);
+    const lv = v * leanBack * leanBack * (3 - 2 * leanBack);
+    let ox = dx * 0.5 * lv, oz = dz * 0.5 * lv; const m = Math.hypot(ox, oz); if (m > 7) { ox *= 7 / m; oz *= 7 / m; }
+    const pull = Math.min(8, Math.max(0, dist - 5) * 0.4 * lv), k = 1 - Math.exp(-3 * dt);
     lx += (ox - lx) * k; lz += (oz - lz) * k; lp += (pull - lp) * k;
     cam.getWorldDirection(fw); cam.position.x += lx; cam.position.z += lz; cam.position.addScaledVector(fw, -lp);
   }

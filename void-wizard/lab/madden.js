@@ -263,20 +263,16 @@ LAB.shelf('madden', 'Passing', (game) => {
     const o = game.orb, sc = get('shotCam', 1) && game.demon.alive && !game.demon.dying;
     const aiming = (p && p.to === 'shot') || (winding && winding.p.to === 'shot');
     if (sc && aiming) shotCamOn = true; else if (!sc || (o.state !== 'air' && !aiming)) shotCamOn = false;
-    // It doesn't take the camera over: it asks the Camera shelf to turn round behind you toward the demon (smoothly, and
-    // your controls turn with it, so you never run the wrong way), and leans the view up a little toward the demon; when
-    // the Solid is down it just stops asking, and the camera stays where it got to.
+    // It doesn't take the camera over: it only asks the Camera shelf to turn round behind you toward the demon (smoothly,
+    // and your controls turn with it, so you never run the wrong way); when the Solid is down it just stops asking, and
+    // the camera, which never stopped following you, stays turned that way.
     const shotLook = shotCamOn && game.you;
     if (shotLook) {   // while you aim it follows the line from the demon through you; once the shot's away it holds that angle
       const t = game.demonAim(game.you).pos; pcSY = game.you; pcST.copy(t);
       if (aiming || pcAng == null) pcAng = Math.atan2(game.you.pos.x - t.x, game.you.pos.z - t.z);
       if (LAB.camSteer) LAB.camSteer(pcAng, get('shotCamSpeed', 3));
     } else pcAng = null;
-    pcS += ((shotLook ? 1 : 0) - pcS) * (1 - Math.exp(-2 * dt));
-    if (pcS > 0.002 && pcSY && !(p && p.to !== 'shot')) {
-      const w = pcS * pcS * (3 - 2 * pcS), L = look.clone(); L.x += (pcST.x - L.x) * 0.18 * w; L.z += (pcST.z - L.z) * 0.18 * w; L.y += (Math.max(1, pcST.y) - L.y) * 0.3 * w;
-      cam.lookAt(L); return;
-    }
+    if (shotCamOn) return;   // the Camera shelf does the rest: nothing here moves or aims the camera itself
     const want = p && game.you && p.to !== 'shot' && (mode === 2 || (mode === 1 && p.dart)) ? 1 : 0;
     if (want) pcY = game.you; const Y = pcY;   // easing back, it stays on the thrower
     pcW += (want - pcW) * (1 - Math.exp(-get('passCamSpeed', 5) * dt));
