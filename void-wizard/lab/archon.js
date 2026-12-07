@@ -368,15 +368,15 @@ LAB.shelf('archon', 'Archon', (game) => {
   // Solid turning slowly, with the same fire aura and sparks as the one on the field (Ball play's Fire aura, through
   // LAB.solidFire). BAR and PIPS are the older Solid bars, under the boss bar.
   const css = document.createElement('style');
-  css.textContent = `.ar-top{position:fixed;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;z-index:6;font-family:var(--font-pixel,monospace);color:#fff;text-shadow:0 0 3px #000;width:min(60vw,440px)}
+  css.textContent = `.ar-top{position:fixed;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;z-index:6;font-family:var(--font-pixel,monospace);color:#fff;text-shadow:0 0 3px #000;width:min(80vw,calc(440px * var(--hs,1)))}
   .ar-boss{width:100%;display:none}
-  .ar-bh{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;font-size:8px;letter-spacing:3px}
-  .ar-name{color:#eadcc0;opacity:.8}
-  .ar-tag{font-size:7px;letter-spacing:2px;color:#ff7a6a;opacity:0}
+  .ar-bh{display:flex;align-items:baseline;gap:calc(10px * var(--hs,1));margin:0 0 calc(5px * var(--hs,1));font-size:calc(10px * var(--hs,1));letter-spacing:calc(3px * var(--hs,1))}
+  .ar-name{color:#f2e6cc;opacity:.95}
+  .ar-tag{font-size:calc(9px * var(--hs,1));letter-spacing:calc(2px * var(--hs,1));color:#ff7a6a;opacity:0}
   .ar-tag.on{opacity:1}
   .ar-tag.open{color:#fff0c8;animation:arLow .6s steps(2) infinite}
-  .ar-row{display:flex;align-items:center;gap:8px}
-  .ar-bar{position:relative;flex:1;height:3px;background:rgba(255,255,255,.13);box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+  .ar-row{display:flex;align-items:center;gap:calc(10px * var(--hs,1))}
+  .ar-bar{position:relative;flex:1;height:calc(5px * var(--hs,1));background:rgba(255,255,255,.2);box-shadow:0 0 0 1px rgba(0,0,0,.6)}
   .ar-bar b{position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:left}
   .ar-bar .chip{background:rgba(255,255,255,.55)}
   .ar-bar .fill{background:linear-gradient(90deg,#c89a50,#f4e2b8);box-shadow:0 0 5px rgba(255,210,140,.45)}
@@ -386,8 +386,8 @@ LAB.shelf('archon', 'Archon', (game) => {
   .ar-bar.shield{box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 6px #7ac8ff}
   .ar-bar .tick{position:absolute;top:-1px;bottom:-1px;width:2px;margin-left:-1px;background:#000}
   .ar-bar .mark{position:absolute;top:-3px;bottom:-3px;width:1px;background:#fff;display:none}
-  .ar-stages{display:flex;gap:5px}
-  .ar-stages i{width:6px;height:6px;transform:rotate(45deg);background:#f4e2b8;box-shadow:0 0 4px rgba(255,200,120,.6)}
+  .ar-stages{display:flex;gap:calc(7px * var(--hs,1))}
+  .ar-stages i{width:calc(8px * var(--hs,1));height:calc(8px * var(--hs,1));transform:rotate(45deg);background:#f4e2b8;box-shadow:0 0 4px rgba(255,200,120,.6)}
   .ar-stages i.off{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
   .ar-stages i.now{animation:arLow .5s steps(2) infinite}
   .ar-stages i.gone{animation:arGone .7s steps(4) 1 forwards}
@@ -405,9 +405,9 @@ LAB.shelf('archon', 'Archon', (game) => {
   .ar-sbar .tick{position:absolute;top:0;bottom:0;width:1px;background:#000000a0}
   .ar-sl.low .fill{animation:arLow .5s steps(2) infinite}
   .ar-n{min-width:16px;text-align:right}
-  .ar-ring{position:fixed;left:max(6px,env(safe-area-inset-left,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));width:104px;height:104px;pointer-events:none;z-index:6;display:none}
+  .ar-ring{position:fixed;left:max(calc(14px * var(--hs,1)),env(safe-area-inset-left,0px));bottom:calc(14px * var(--hs,1) + env(safe-area-inset-bottom,0px));width:calc(104px * var(--hs,1));height:calc(104px * var(--hs,1));pointer-events:none;z-index:6;display:none}
   .ar-ring canvas{position:absolute;inset:0;width:100%;height:100%}
-  .ar-ring .num{position:absolute;right:8px;bottom:4px;font-family:var(--font-pixel,monospace);font-size:9px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+  .ar-ring .num{position:absolute;left:50%;bottom:calc(-4px * var(--hs,1));transform:translateX(-50%);font-family:var(--font-pixel,monospace);font-size:calc(11px * var(--hs,1));line-height:1;color:#fff;background:rgba(0,0,0,.55);padding:calc(2px * var(--hs,1)) calc(5px * var(--hs,1));border-radius:calc(3px * var(--hs,1));text-shadow:0 0 2px #000}
   @keyframes arHit{0%,50%{background:#ff4050}100%{background:#3a2a22}}
   @keyframes arLow{50%{opacity:.35}}
   @keyframes arGone{0%{background:#fff;box-shadow:0 0 10px #fff;transform:rotate(45deg) scale(2)}100%{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transform:rotate(45deg)}}
@@ -427,7 +427,11 @@ LAB.shelf('archon', 'Archon', (game) => {
   const hud = { bossChip: 1, bossHold: 0, lastHp: -1, hitT: 0, s: 1, sChip: 1, sHold: 0, healT: 0, ticks: '', sticks: '', place: 0, stages: '', solidKey: '', gone: -1 };
   const pct = (el, k) => { const v = 'scaleX(' + Math.max(0, Math.min(1, k)).toFixed(4) + ')'; if (el.style.transform !== v) el.style.transform = v; };
   const hexOf = (S) => '#' + ((S && S.color ? S.color.getHex() : S ? S.col : 0xffffff) >>> 0).toString(16).padStart(6, '0');
+  // HUD size: bigger on bigger screens (a laptop), never smaller than on the phone; HUD size knob on top
+  function hudScale() { const k = Math.max(1, Math.min(2.2, Math.min(innerWidth / 820, innerHeight / 480))) * get('hudScale', 1); return Math.round(k * 100) / 100; }
   function placeTop() {
+    const hs = hudScale() + ''; if (topEl.style.getPropertyValue('--hs') !== hs) topEl.style.setProperty('--hs', hs);
+    if (RG && RG.el.style.getPropertyValue('--hs') !== hs) RG.el.style.setProperty('--hs', hs);
     const mt = document.querySelector('.mt-hud'), below = mt && mt.style.display !== 'none' ? mt.getBoundingClientRect().bottom + 6 : 10;
     const tall = innerHeight > innerWidth ? 92 : 0;   // upright, below the corner buttons
     topEl.style.top = 'max(' + Math.round(Math.max(below, tall)) + 'px, env(safe-area-inset-top))';
@@ -594,20 +598,20 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (!IG.qs) { IG.qs = new T.Scene(); IG.qc = new T.Camera(); }
     IG.qs.add(mesh); return (IG.layers[i] = { cv, cx, tex, mesh, w: 0, h: 0 });
   }
-  function igText(c, str, x, y, size, col, sp) {   // pixel font, letter by letter (letter spacing everywhere)
-    c.font = size + 'px Silkscreen, ui-monospace, monospace'; c.textBaseline = 'top'; c.fillStyle = col;
-    c.shadowColor = 'rgba(0,0,0,0.9)'; c.shadowBlur = 3;
+  function igText(c, str, x, y, size, col, sp) {   // pixel font, letter by letter (letter spacing everywhere), with a dark outline so it reads through the screen effects
+    c.font = size + 'px Silkscreen, ui-monospace, monospace'; c.textBaseline = 'top'; c.lineJoin = 'round'; c.lineWidth = Math.max(1.5, size * 0.2); c.strokeStyle = 'rgba(0,0,0,0.8)'; c.fillStyle = col;
+    let xx = x; for (const ch of str) { c.strokeText(ch, xx, y); xx += c.measureText(ch).width + sp; }
     for (const ch of str) { c.fillText(ch, x, y); x += c.measureText(ch).width + sp; }
-    c.shadowBlur = 0;
   }
+  const fsz = (el) => parseFloat(getComputedStyle(el).fontSize) || 10, lsp = (el) => parseFloat(getComputedStyle(el).letterSpacing) || 0;
   function igBoss(c, now) {
     const n = tagEl.getBoundingClientRect(), nm = q('.ar-name').getBoundingClientRect(), b = barEl.getBoundingClientRect();
-    igText(c, 'ARCHON', nm.left, nm.top, 8, 'rgba(234,220,192,0.8)', 3);
+    const ne = q('.ar-name'); igText(c, 'ARCHON', nm.left, nm.top, fsz(ne), '#f2e6cc', lsp(ne));
     const tag = tagEl.textContent;
-    if (tag && !(tag === 'OPENING' && Math.floor(now * 3.3) % 2)) igText(c, tag, n.left, n.top, 7, tag === 'WARNING' ? '#ff7a6a' : '#fff0c8', 2);
+    if (tag && !(tag === 'OPENING' && Math.floor(now * 3.3) % 2)) igText(c, tag, n.left, n.top, fsz(tagEl), tag === 'WARNING' ? '#ff7a6a' : '#fff0c8', lsp(tagEl));
     const k = Math.max(0, D.hp / (game.demonMax || 1)), cls = barEl.className;
     c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(b.left - 1, b.top - 1, b.width + 2, b.height + 2);
-    c.fillStyle = 'rgba(255,255,255,0.13)'; c.fillRect(b.left, b.top, b.width, b.height);
+    c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(b.left, b.top, b.width, b.height);
     c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(b.left, b.top, b.width * hud.bossChip, b.height);
     let g;
     if (cls.includes('hit')) g = '#ffffff';
@@ -619,7 +623,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (cls.includes('shield')) { c.strokeStyle = '#7ac8ff'; c.lineWidth = 1; c.strokeRect(b.left - 2, b.top - 2, b.width + 4, b.height + 4); }
     // the stage dots
     [...stagesEl.children].forEach((d, i) => {
-      const r = d.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, h = 4.2;
+      const r = d.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, h = d.offsetWidth * 0.7;
       let lit = !d.classList.contains('off') && !d.classList.contains('gone'), sc = 1;
       if (d.classList.contains('now') && Math.floor(now * 4) % 2) lit = false;
       if (d.classList.contains('gone')) { const u = (now - IG.goneAt) / 0.7; if (u < 1) { lit = true; sc = 2 - u; } }
@@ -630,14 +634,18 @@ LAB.shelf('archon', 'Archon', (game) => {
   }
   function igRing(c, now, b) {
     c.drawImage(RG.R.domElement, b.left, b.top, b.width, b.height);
-    igText(c, RG.num.textContent, b.left + b.width * 0.86, b.top + b.height * 0.86, Math.round(9 * b.width / 104), '#ffffff', 0);
+    // the number in a small dark tag under the ring, at the same place and size as its DOM copy
+    const k = b.width / RG.el.offsetWidth, nr = RG.num, w = nr.offsetWidth * k, h = nr.offsetHeight * k, x = b.left + b.width / 2 - w / 2, y = b.bottom - (RG.el.offsetHeight - nr.offsetTop - nr.offsetHeight) * k - h;
+    c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(x, y, w, h);
+    const fs = fsz(nr) * k; c.font = fs + 'px Silkscreen, ui-monospace, monospace'; const tw = c.measureText(nr.textContent).width;
+    igText(c, nr.textContent, x + (w - tw) / 2, y + (h - fs) / 2, fs, '#ffffff', 0);
   }
   // where to paint the ring so that, once Curve, Bulge and Swirl have bent the picture, it shows whole, a little in
   // from the corner of what's left of the picture, at its own size
   function ringPic() {
     const W = innerWidth, H = innerHeight, rr = RG.el.getBoundingClientRect(), on = LAB.onScreen;
     if (!on) return rr;
-    const c0 = on(0, 0), m = 6;   // the picture's bottom left corner, on screen (0..1, y up)
+    const c0 = on(0, 0), m = 14 * hudScale();   // the picture's bottom left corner, on screen (0..1, y up)
     const sx = c0[0] * W + m + rr.width / 2, sy = (1 - c0[1]) * H - m - rr.height / 2;   // the ring's centre on screen, in px from the top
     let px = sx / W, py = 1 - sy / H;
     for (let i = 0; i < 8; i++) { const o = on(px, py); px += sx / W - o[0]; py += (1 - sy / H) - o[1]; }   // the picture point that lands there
@@ -649,7 +657,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     IG.r = r;
     const W = innerWidth, H = innerHeight, sx = rt.width / W, sy = rt.height / H, now = performance.now() / 1000, jobs = [];
     if (bossEl.style.display === 'block' && topEl.style.display !== 'none') jobs.push([bossEl.getBoundingClientRect(), igBoss, 14]);
-    if (RG && RG.el.style.display === 'block') jobs.push([ringPic(), igRing, 6]);
+    if (RG && RG.el.style.display === 'block') jobs.push([ringPic(), igRing, 10 * hudScale()]);
     IG.layers.forEach(L => { L.mesh.visible = false; });
     jobs.forEach(([b, draw, pad], i) => {
       const L = igLayer(i), x0 = Math.floor(b.left - pad), y0 = Math.floor(b.top - pad), x1 = Math.ceil(b.right + pad), y1 = Math.ceil(b.bottom + pad);
@@ -678,8 +686,8 @@ LAB.shelf('archon', 'Archon', (game) => {
     ringFrame(dt, lifeShown && style === 2);
     const topLife = lifeShown && style < 2;
     topEl.style.display = bossOn || topLife ? 'flex' : 'none';
-    if (!bossOn && !topLife) return;
     if ((hud.place -= dt) <= 0) { hud.place = 0.3; placeTop(); }
+    if (!bossOn && !topLife) return;
     bossEl.style.display = bossOn ? 'block' : 'none';
     if (bossOn) {
       const max = game.demonMax || 1, k = Math.max(0, D.hp / max);
@@ -1253,6 +1261,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'hover', label: 'Hover', help: 'It floats high enough that its rings never touch the ground (its core is higher in the opening too)', kind: 'onoff', value: 1 },
     { id: 'hudStyle', label: 'Bars drawn', help: 'IN GAME: the boss bar and the Solid ring are painted into the game\'s own picture, so every screen effect (pixels, colours, the curved screen, PS1, PS2, film) works on them too. OVERLAY: drawn sharp over the screen', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVERLAY', 'IN GAME'][x] },
     { id: 'hudBright', label: 'Bars brightness', help: 'How bright the bars are painted in (IN GAME): lower keeps the screen\'s bloom from turning them white', min: 0.3, max: 1.5, step: 0.05, value: 0.9, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
+    { id: 'hudScale', label: 'Bars size', help: 'How big the boss bar and the Solid ring are (they already grow on bigger screens, like a laptop)', min: 0.6, max: 2.5, step: 0.05, value: 1, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'bossBar', label: 'Boss bar', help: 'TOP: a thin bar at the top of the screen with its name, warnings, a dot for each stage and the damage draining away. OVER IT: the small bar above it', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVER IT', 'TOP'][x] },
     { id: 'stages', label: 'Stages', help: 'Its health in parts, a dot each by the boss bar. Each opening, hurt it enough to break one stage (it can\'t lose more than one an opening). 1: no stages', min: 1, max: 8, step: 1, value: 4 },
     { id: 'outside', label: 'Outside the opening', help: 'How much a hit does while it isn\'t open (with Stages): a stage only breaks in the opening', min: 0, max: 1, step: 0.05, value: 0.3, fmt: (x) => Math.round(x * 100) + '%' },
