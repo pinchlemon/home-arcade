@@ -643,11 +643,24 @@ LAB.shelf('archon', 'Archon', (game) => {
   }
   // where to paint the ring so that, once Curve, Bulge and Swirl have bent the picture, it shows whole, a little in
   // from the corner of what's left of the picture, at its own size
-  function ringPic() {
-    const W = innerWidth, H = innerHeight, rr = RG.el.getBoundingClientRect(), on = LAB.onScreen;
+  function ringPic() { return cornerPic(-1, RG.el.getBoundingClientRect()); }
+  // a ring-sized box in a bottom corner (side -1 left, 1 right), as cornerPic would paint it IN GAME, or where the DOM
+  // ring sits (mirrored for the right): the D-pad map (Team shelf) is centred where the ring is, in the other corner
+  function domCorner(side) {
+    const hs = hudScale(), w = 104 * hs, m = 14 * hs, left = side < 0 ? m : innerWidth - m - w, bottom = innerHeight - m;
+    return { left, top: bottom - w, right: left + w, bottom, width: w, height: w };
+  }
+  LAB.hudCorner = (side) => (inGame() && LAB.onScreen ? cornerPic(side, domCorner(side)) : domCorner(side));
+  LAB.hudInGame = () => inGame();
+  LAB.hudScale = () => hudScale();
+  LAB.igText = (...a) => igText(...a);
+  const igJobs = new Map();   // other shelves' IN GAME pieces: key -> () => [rect, draw(c, now, rect), pad] or null
+  LAB.igJob = (key, fn) => { if (fn) igJobs.set(key, fn); else igJobs.delete(key); };
+  function cornerPic(side, rr) {
+    const W = innerWidth, H = innerHeight, on = LAB.onScreen;
     if (!on) return rr;
-    const c0 = on(0, 0), m = 14 * hudScale();   // the picture's bottom left corner, on screen (0..1, y up)
-    const sx = c0[0] * W + m + rr.width / 2, sy = (1 - c0[1]) * H - m - rr.height / 2;   // the ring's centre on screen, in px from the top
+    const c0 = on(side < 0 ? 0 : 1, 0), m = 14 * hudScale();   // the picture's bottom corner, on screen (0..1, y up)
+    const sx = side < 0 ? c0[0] * W + m + rr.width / 2 : c0[0] * W - m - rr.width / 2, sy = (1 - c0[1]) * H - m - rr.height / 2;   // the box's centre on screen, in px from the top
     let px = sx / W, py = 1 - sy / H;
     for (let i = 0; i < 8; i++) { const o = on(px, py); px += sx / W - o[0]; py += (1 - sy / H) - o[1]; }   // the picture point that lands there
     const d = 0.01, o1 = on(px, py), o2 = on(px + d, py), k = Math.max(0.3, Math.hypot((o2[0] - o1[0]) * W, (o2[1] - o1[1]) * H) / (d * W));
@@ -659,6 +672,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     const W = innerWidth, H = innerHeight, sx = rt.width / W, sy = rt.height / H, now = performance.now() / 1000, jobs = [];
     if (bossEl.style.display === 'block' && topEl.style.display !== 'none') jobs.push([bossEl.getBoundingClientRect(), igBoss, 14]);
     if (RG && RG.el.style.display === 'block') jobs.push([ringPic(), igRing, 10 * hudScale()]);
+    for (const fn of igJobs.values()) { const j = fn(); if (j) jobs.push(j); }
     IG.layers.forEach(L => { L.mesh.visible = false; });
     jobs.forEach(([b, draw, pad], i) => {
       const L = igLayer(i), x0 = Math.floor(b.left - pad), y0 = Math.floor(b.top - pad), x1 = Math.ceil(b.right + pad), y1 = Math.ceil(b.bottom + pad);
@@ -673,7 +687,8 @@ LAB.shelf('archon', 'Archon', (game) => {
     const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(rt); r.render(IG.qs, IG.qc); r.autoClear = ac;
   }
   function igFrame() {   // each frame: is it on, and the DOM copies see-through while it is
-    const want = inGame() && ((bossEl.style.display === 'block' && topEl.style.display !== 'none') || !!(RG && RG.el.style.display === 'block'));
+    let extra = false; for (const fn of igJobs.values()) if (fn()) { extra = true; break; }
+    const want = inGame() && (extra || (bossEl.style.display === 'block' && topEl.style.display !== 'none') || !!(RG && RG.el.style.display === 'block'));
     if (want && !IG.added) { LAB.screen.addPre(igStage); IG.added = true; }
     if (want !== IG.on) { IG.on = want; if (LAB.screen) LAB.screen.sync(); }
     const op = want ? '0' : '';
@@ -681,6 +696,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (RG && RG.el.style.opacity !== op) RG.el.style.opacity = op;
     if (hud.gone !== IG.gone) { IG.gone = hud.gone; IG.goneAt = performance.now() / 1000; }
   }
+  window.FEATURES.on('frame', () => { if (igJobs.size) igFrame(); }, 'lab');   // with the Archon off too, for the other shelves' pieces
   function hudFrame(dt) {   // every frame while the Archon is on
     stageFrame();
     const bossOn = !!(A && get('bossBar', 1) && D.alive && !D.dying && !D.dummy && A.grow > 0.3), lifeShown = lifeOn(), style = get('lifeStyle', 2);
