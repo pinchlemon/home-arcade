@@ -4,7 +4,7 @@
 // Drawn on one canvas over the app. The pressed screen usually redraws ~90 ms later, so each frame finds the icon again at
 // the same spot (same grid size), hides it and draws its moved cells in its current colours. Off under Reduced motion.
 let cv = null, g = null, opts = null, hits = [], running = false;
-const SPEED = 0.45, RING_SPEED = 0.7, AMP = 1.5;   // her picks: strong, a bit under half speed; the small icons' ring a bit quicker
+const SPEED = 0.45, RING_SPEED = 1, AMP = 1.5;   // her picks: strong, a bit under half speed; the small icons' ring a bit quicker
 
 export function init(o) {
   opts = o;
