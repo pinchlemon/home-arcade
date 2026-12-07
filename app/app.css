@@ -34,6 +34,7 @@ body{background:transparent}
 /* plates */
 .plate{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 40%,rgba(0,0,0,.15)),var(--plate);border:1px solid var(--plate-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.55)}
 /* Settings › Background: rain behind the tabs (backdrop.js), fading out where iOS cuts the app off; see-through panels */
+canvas.iconfx{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}   /* iconFx.js: a pressed button's icon rippling */
 canvas.backdrop{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 84%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 16%,#000 84%,transparent 100%)}
 html.glass .plate{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 40%,rgba(0,0,0,.15)),var(--glass);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
 html.glass.blur .plate{-webkit-backdrop-filter:blur(10px) brightness(1.8);backdrop-filter:blur(10px) brightness(1.8)}

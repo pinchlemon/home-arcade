@@ -44,7 +44,7 @@ export function textRows(str) {
   return rows[0].length ? rows : ['0', '0', '0', '0', '0'];
 }
 export const textWidth = (str) => textRows(str)[0].length;
-export const svgText = (str, color, scale = 2) => svgRows(textRows(str), color, scale);
+export const svgText = (str, color, scale = 2) => svgRows(textRows(str), color, scale, ' data-text="1"');   // data-text: iconFx.js slides text in scanlines
 
 // ---- icons
 export const G = {
