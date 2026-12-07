@@ -22,7 +22,7 @@ function markFocus(root, app) {
   rows.forEach((r, k) => r.classList.toggle('pf', k === f));
 }
 const srow = (label, sub, control) => `<div class="plate setrow">
-  <span style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="title ell" style="font-size:14px">${esc(label)}</span><span class="sub">${esc(sub)}</span></span>${control}</div>`;
+  <span style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="title ell" style="font-size:var(--fs-4)">${esc(label)}</span><span class="sub">${esc(sub)}</span></span>${control}</div>`;
 const info = (text, act, label) => `<span style="display:flex;align-items:center;gap:2px;flex:none;min-width:0"><span class="sub" style="color:var(--text);max-width:170px">${esc(text)}</span>${act ? iconBtn('rename', act, { label }) : '<span style="width:6px"></span>'}</span>`;
 
 function setToken(app) {
