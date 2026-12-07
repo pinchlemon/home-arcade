@@ -1093,10 +1093,20 @@ LAB.shelf('archon', 'Archon', (game) => {
     const eyeW = new T.Mesh(new T.CircleGeometry(0.33, 16), M(0xf4efe0)); eyeW.position.set(0, 1.88, 0.5); rock.add(eyeW);
     const eyeR = new T.Mesh(new T.CircleGeometry(0.2, 16), M(0xd8342c, 0x401010)); eyeR.position.set(0, 1.88, 0.51); rock.add(eyeR);
     const eyeP = new T.Mesh(new T.CircleGeometry(0.09, 12), M(0x101010)); eyeP.position.set(0, 1.88, 0.52); rock.add(eyeP);
-    const halo = new T.Mesh(new T.TorusGeometry(0.95, 0.05, 6, 28), M(0xff6a2a, 0x401808)); halo.position.y = 1.85; rock.add(halo);
+    // the ring on an axle: a rod through the head from side to side, pinned to the ring at both ends, turned by a motor
+    // inside, so the ring tips forward and back (see dummyFrame)
+    const metal = new T.MeshLambertMaterial({ color: 0x8a8f9a, emissive: 0x15161a }), RR = 0.95;
+    const axle = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, RR * 2 + 0.24, 8), metal); axle.rotation.z = Math.PI / 2; axle.position.y = 1.85; rock.add(axle);
+    const halo = new T.Group(); halo.position.y = 1.85; rock.add(halo);
+    const band = new T.Mesh(new T.TorusGeometry(RR, 0.05, 6, 32), M(0xff6a2a, 0x401808)); band.rotation.x = Math.PI / 2; halo.add(band);   // lying flat, at rest
+    for (const sx of [-1, 1]) {   // a hub and a little gear where the axle meets the ring on each side
+      const hub = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.12, 10), metal); hub.rotation.z = Math.PI / 2; hub.position.x = sx * RR; halo.add(hub);
+      const gear = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 0.04, 8), metal); gear.rotation.z = Math.PI / 2; gear.position.set(sx * (RR + 0.09), 1.85, 0); rock.add(gear);
+      const cap = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 0.06, 10), M(0x2a2a30)); cap.rotation.z = Math.PI / 2; cap.position.set(sx * 0.56, 1.85, 0); rock.add(cap);   // where the rod comes out of the head
+    }
     for (let i = 0; i < 6; i++) { const t = new T.Mesh(new T.ConeGeometry(0.06, 0.4, 4), straw); const a = i / 6 * Math.PI * 2; t.position.set(Math.cos(a) * 0.5, 0.02, Math.sin(a) * 0.5); t.rotation.z = Math.PI; rock.add(t); }   // straw poking out
     g.visible = false; game.scene.add(g);
-    dum = { g, rock, head, halo, ax: 0, az: 0, vx: 0, vz: 0, sq: 0, sv: 0, show: 0, hits: 0 };
+    dum = { g, rock, head, halo, gears: rock.children.filter(c => c.geometry && c.geometry.parameters && c.geometry.parameters.radiusTop === 0.17), ax: 0, az: 0, vx: 0, vz: 0, sq: 0, sv: 0, show: 0, hits: 0, tilt: 0, tv: 0, dir: 1, wait: 0 };
   }
   function dummyFrame(dt, on) {
     if (!on || !get('dummy', 1)) { if (dum && dum.g.visible) { tv.set(0, 1, 0); game.spawnPuffs(14, 2.2, tv.set(0, 0, 0), 1.2); dum.g.visible = false; } return; }
@@ -1107,7 +1117,22 @@ LAB.shelf('archon', 'Archon', (game) => {
     const W = target(); let dy = Math.atan2(W.pos.x, W.pos.z) - dum.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); dum.g.rotation.y += dy * (1 - Math.exp(-2 * dt));
     // rocking: a spring back to upright
     for (const k of ['x', 'z']) { const a = 'a' + k, v = 'v' + k; dum[v] += (-dum[a] * 60 - dum[v] * 4) * dt; dum[a] += dum[v] * dt; }
-    dum.rock.rotation.set(dum.ax, 0, dum.az); dum.halo.rotation.set(Math.PI / 2 + Math.sin(game.time * 1.3) * 0.2, game.time * 0.8, 0);
+    dum.rock.rotation.set(dum.ax, 0, dum.az); // the motor: it drives the ring round its axle toward one stop, slows as it nears it, waits, then twists back the
+    // other way. The stops are just short of where the ring's edge would meet the shoulders (about 50°, worked out
+    // from the ring's size and the top of the body).
+    {
+      const RR = 0.95, lim = Math.acos(0.68 / RR) - 0.04, goal = dum.dir * lim, spd = 2.2;
+      if (dum.wait > 0) { dum.wait -= dt; if (dum.wait <= 0) dum.dir = -dum.dir; }
+      else {
+        const left = goal - dum.tilt, want = Math.sign(left) * Math.min(spd, Math.abs(left) * 4 + 0.15);   // easing in at the end
+        dum.tv += (want - dum.tv) * (1 - Math.exp(-10 * dt));
+        dum.tilt += dum.tv * dt;
+        if (Math.abs(goal - dum.tilt) < 0.01 || Math.sign(goal - dum.tilt) !== Math.sign(left)) { dum.tilt = goal; dum.tv = 0; dum.wait = 0.25 + Math.random() * 0.35; }
+      }
+      dum.tilt = Math.max(-lim, Math.min(lim, dum.tilt));
+      dum.halo.rotation.set(dum.tilt, 0, 0);
+      for (const g of dum.gears) g.rotation.x = dum.tilt * 3;   // the little gears turn with it, faster
+    }
     // what the game aims at and hits: its head (the weak spot) and its body, like any enemy
     dum.head.getWorldPosition(dv); dumParts[0] = { x: dv.x, y: dv.y, z: dv.z, r: 0.62 * s, weak: true };
     dum.rock.localToWorld(dv.set(0, 0.7, 0)); dumParts[1] = { x: dv.x, y: dv.y, z: dv.z, r: 0.7 * s };
