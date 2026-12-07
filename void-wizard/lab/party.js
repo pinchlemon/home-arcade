@@ -45,7 +45,34 @@ LAB.shelf('party', 'Party', (game) => {
   let order = null, grab = null;
   const ORDERS = { up: ['attack', 'ATTACK!'], down: ['hold', 'FALL BACK'], left: ['surround', 'SURROUND'], right: ['regroup', 'GROUP UP'] };
   const loose = () => { const o = game.orb; return o.state === 'ground' || (o.state === 'air' && (o.touched || !o.labTo)); };
+  // Left: a tap surrounds in the Formation knob's shape (RING unless changed); held, it opens the formations menu on
+  // the D-pad (up ARC, right PINCER, down WALL, left cancels), which stays up until you pick or cancel.
+  let formPick = 0, leftAt = 0, menu = false;
+  const FORMS = ['RING', 'ARC', 'PINCER', 'WALL'], MENU = { up: 1, right: 2, down: 3 };
+  const nowS = () => performance.now() / 1000;
+  function surround(f) {
+    const same = order === 'surround' && formPick === f;
+    formPick = f; order = same ? null : 'surround';   // the same again cancels
+    game.popup(order ? FORMS[f] : 'AS YOU WERE', game.you.pos, '#ffd23f', true); game.rumble(game.you, 0.1, 0.4, 60);
+    if (order && !game.brain) game.popup('TURN ON TEAM BRAIN', game.mate.pos, '#8f8d88', true);
+  }
+  function dpadFrame() {
+    if (!LAB.dpad) { leftAt = 0; menu = false; return padMap(); }
+    const gp = game.pad, held = !!(gp && gp.buttons[14] && gp.buttons[14].pressed);
+    if (leftAt) {
+      if (!held) { leftAt = 0; surround(get('formation', 0)); }   // a tap (or a key)
+      else if (nowS() - leftAt > get('holdMenu', 0.3)) { leftAt = 0; menu = true; game.rumble(game.you, 0.05, 0.3, 40); }
+    }
+    padMap();
+  }
+  window.FEATURES.on('frame', dpadFrame, 'lab');
   function give(dir) {
+    if (menu) {   // the formations menu is up
+      menu = false;
+      if (dir === 'left') { game.popup('CANCEL', game.you.pos, '#8f8d88', true); return; }
+      return surround(MENU[dir]);
+    }
+    if (dir === 'left') { leftAt = nowS(); return; }   // tap or hold: decided in dpadFrame
     if (dir === 'up' && loose()) {
       game.solidSpot(spot);
       let b = null, bd = 1e9; for (const W of game.ALL) if (W !== game.you && W.downT <= 0) { const d = hd(W.pos, spot); if (d < bd) { bd = d; b = W; } }
@@ -56,10 +83,35 @@ LAB.shelf('party', 'Party', (game) => {
     game.popup(order ? say : 'AS YOU WERE', game.you.pos, '#ffd23f', true); game.rumble(game.you, 0.1, 0.4, 60);
     if (order && !game.brain) game.popup('TURN ON TEAM BRAIN', game.mate.pos, '#8f8d88', true);
   }
+  // ---- the D-pad map, bottom right: what each direction gives now (the formations while that menu is up)
+  let mapEl = null, mapKey = '';
+  function padMap() {
+    const on = !!LAB.dpad && get('padMap', 1) && !document.body.classList.contains('duel');
+    if (!on) { if (mapEl) mapEl.style.display = 'none'; mapKey = ''; return; }
+    if (!mapEl) {
+      const css = document.createElement('style');
+      css.textContent = '.pm{position:fixed;z-index:25;right:max(26px, env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,auto);grid-template-rows:repeat(3,auto);align-items:center;justify-items:center;gap:2px 3px;font:600 10px var(--font-pixel,ui-monospace),ui-monospace,monospace;letter-spacing:.08em;pointer-events:none;opacity:var(--pm-op,.85)}' +
+        '.pm b{font-weight:600;padding:3px 5px;border-radius:4px;background:rgba(10,12,26,.6);color:#c9ceff;white-space:nowrap}.pm b.on{color:#0b0b0e;background:#ffd23f}.pm b.x{color:#8f8d88}' +
+        '.pm i{width:10px;height:10px;border-radius:2px;background:rgba(201,206,255,.5)}.pm.menu b{border:1px solid rgba(255,210,63,.6)}';
+      document.head.appendChild(css);
+      mapEl = document.createElement('div'); mapEl.className = 'pm'; document.body.appendChild(mapEl);
+    }
+    mapEl.style.display = '';
+    mapEl.style.setProperty('--pm-op', get('padMapOp', 0.85));
+    const sur = order === 'surround';
+    const cells = menu
+      ? { up: ['ARC', sur && formPick === 1], left: ['CANCEL', false, 'x'], right: ['PINCER', sur && formPick === 2], down: ['WALL', sur && formPick === 3] }
+      : { up: ['ATTACK', order === 'attack'], left: [sur ? FORMS[formPick] : FORMS[get('formation', 0)], sur], right: ['GROUP UP', order === 'regroup'], down: ['FALL BACK', order === 'hold'] };
+    const key = JSON.stringify(cells) + menu;
+    if (key === mapKey) return; mapKey = key;
+    const c = (d) => '<b class="' + (cells[d][1] ? 'on' : cells[d][2] || '') + '">' + cells[d][0] + '</b>';
+    mapEl.classList.toggle('menu', menu);
+    mapEl.innerHTML = '<span></span>' + c('up') + '<span></span>' + c('left') + '<i></i>' + c('right') + '<span></span>' + c('down') + '<span></span>';
+  }
   function orders(x) {
     LAB.dpad = x ? give : null;
     LAB.skip('orders', x ? [8, 12] : null);   // the game's own uses of Select (rumble test) and D-pad up (the duel link)
-    if (!x) { order = null; grab = null; }
+    if (!x) { order = null; grab = null; menu = false; leftAt = 0; }
   }
 
   // ---- more wizards, and the brain that runs every wizard you don't control (game.brain)
@@ -133,7 +185,7 @@ LAB.shelf('party', 'Party', (game) => {
   let form = null;   // { order, ang, at: Map(W -> place), t }
   function formSpot(W, D, you) {
     const now = game.time || 0, want = Math.atan2(you.pos.z - D.pos.z, you.pos.x - D.pos.x);
-    if (!form || form.order !== order) form = { order, ang: want, at: new Map(), t: now };
+    if (!form || form.order !== order || form.f !== formPick) form = { order, f: formPick, ang: want, at: new Map(), t: now };
     if (now > form.t) { let d = want - form.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); form.ang += d * (1 - Math.exp(-1.2 * (now - form.t))); form.t = now; }
     const team = game.ALL.filter((w) => w !== you), n = team.length;
     for (const [w, k] of form.at) if (!team.includes(w) || k >= n) form.at.delete(w);
@@ -145,7 +197,7 @@ LAB.shelf('party', 'Party', (game) => {
     return { k: form.at.get(W), n, yours: form.ang };
   }
   function placeAng(k, n, yours) {   // roughly where place k is, to hand out the nearest one
-    const f = get('formation', 0), side = k % 2 ? -1 : 1, row = Math.floor(k / 2) + 1, half = Math.max(1, Math.ceil(n / 2));
+    const f = formPick, side = k % 2 ? -1 : 1, row = Math.floor(k / 2) + 1, half = Math.max(1, Math.ceil(n / 2));
     return f === 3 ? yours + side * Math.atan2(row * get('formGap', 2.6), 8) : f === 1 ? yours + side * row * (Math.PI / 2) / half : f === 2 ? yours + side * (Math.PI * 0.62 + (row - 1) * 0.32) : yours + (k + 1) * Math.PI * 2 / (n + 1);
   }
   function think(W, dt) {
@@ -209,7 +261,7 @@ LAB.shelf('party', 'Party', (game) => {
           const side = i % 2 ? -1 : 1, row = Math.floor(i / 2), ang = base + side * (Math.PI / 2 + row * 0.55);
           slot.set(cx + Math.cos(ang) * S, 0, cz + Math.sin(ang) * S);
           if (order === 'surround') {   // Formation: where Surround puts everyone, measured from the demon and your side of it
-            const { k: i, n, yours } = formSpot(W, D, you), ring = K + get('formDist', 2.5), f = get('formation', 0);
+            const { k: i, n, yours } = formSpot(W, D, you), ring = K + get('formDist', 2.5), f = formPick;
             const side = i % 2 ? -1 : 1, row = Math.floor(i / 2) + 1, half = Math.max(1, Math.ceil(n / 2));
             if (f === 3) {   // WALL: a line across between the demon and you, you in the middle
               const gap = get('formGap', 2.6), px = -Math.sin(yours), pz = Math.cos(yours);
@@ -342,7 +394,10 @@ LAB.shelf('party', 'Party', (game) => {
       apply: (x) => { if (!x && mark) mark.visible = false; }, frame: marker },
     { id: 'pick', label: 'Change player', help: 'Triangle (when you are not holding the Solid) takes over the teammate your stick points at, or with the stick let go, the one nearest the Solid. Off: Triangle sets the buddy to follow, stay or wander',
       kind: 'onoff', value: 0, dice: false, frame: (dt) => { if (!LAB.get('party.switch')) marker(dt, 1); }, apply: (x) => { if (!x && mark && !LAB.get('party.switch')) mark.visible = false; } },
-    { id: 'formation', label: 'Formation', help: 'Where D-pad left (Surround) sends the team. RING: all the way round the demon. ARC: a half circle on your side. PINCER: two groups, one either side. WALL: a line across between the demon and you', min: 0, max: 3, step: 1, value: 0, dice: false, fmt: (x) => ['RING', 'ARC', 'PINCER', 'WALL'][x] },
+    { id: 'formation', label: 'Formation', help: 'The shape a tap of D-pad left (Surround) gives; hold left for the others. RING: all the way round the demon. ARC: a half circle on your side. PINCER: two groups, one either side. WALL: a line across between the demon and you', min: 0, max: 3, step: 1, value: 0, dice: false, fmt: (x) => ['RING', 'ARC', 'PINCER', 'WALL'][x] },
+    { id: 'holdMenu', label: 'Hold for formations', help: 'How long you hold D-pad left before the formations come up on the D-pad (up ARC, right PINCER, down WALL, left cancels)', min: 0.15, max: 1, step: 0.05, value: 0.3, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
+    { id: 'padMap', label: 'D-pad map', help: 'Bottom right: what each D-pad direction gives right now', kind: 'onoff', value: 1, dice: false },
+    { id: 'padMapOp', label: 'D-pad map strength', help: 'How solid the D-pad map is', min: 0.2, max: 1, step: 0.05, value: 0.85, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'formDist', label: 'Formation distance', help: 'How far from the demon they stand, past the Keep away distance', min: 0, max: 12, step: 0.5, value: 2.5, dice: false, fmt: (x) => x.toFixed(1) + ' M' },
     { id: 'formGap', label: 'Wall gap', help: 'How far apart they stand in a WALL', min: 1.2, max: 6, step: 0.2, value: 2.6, dice: false, fmt: (x) => x.toFixed(1) + ' M' },
     { id: 'orders', label: 'Team orders', help: 'D-pad while playing: up attack (or, with the Solid loose, the nearest teammate grabs it), down fall back, left surround, right group up (again: as you were). Nobody chases a loose Solid unless told. Start opens the Lab, Select + left or right flips presets',
