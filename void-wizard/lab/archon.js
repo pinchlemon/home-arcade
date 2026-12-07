@@ -132,7 +132,7 @@ LAB.shelf('archon', 'Archon', (game) => {
   }
 
   // ---------------------------------------------------------------- turning it on and off
-  const hook = { update, spawn, parts: () => parts, mouth: (out) => { if (!A) return out.set(0, 3, 0); return A.core.getWorldPosition(out); } };
+  const hook = { update, spawn, parts: () => (D.dummy ? dumParts : parts), mouth: (out) => { if (D.dummy && dumParts[0]) return out.set(dumParts[0].x, dumParts[0].y, dumParts[0].z); if (!A) return out.set(0, 3, 0); return A.core.getWorldPosition(out); } };
   function hideCentipede() {
     D.g.visible = false; for (const S of D.segs) S.g.visible = false;
     if (game.legGroup) game.legGroup.visible = false; if (D.disc) D.disc.material.opacity = 0;
@@ -143,13 +143,14 @@ LAB.shelf('archon', 'Archon', (game) => {
       if (!A) build();
       if (game.bossHook !== hook) { game.bossHook = hook; hideCentipede(); D.alive = false; D.dying = false; D.spawnT = 0.6; game.hpBar.visible = false; summon.wait = true; }
     } else if (game.bossHook === hook) {
-      game.bossHook = null; topEl.style.display = 'none'; ringFrame(0, false); igFrame(); summonFrame(false); dummyFrame(0, false); clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
+      game.bossHook = null; topEl.style.display = 'none'; ringFrame(0, false); igFrame(); summonFrame(false); dummyFrame(0, false); D.dummy = false; clearAttack(); clearOrbs(); A.root.visible = false; A.floor.visible = false; hideGuards();
       D.alive = false; D.dying = false; D.spawnT = 0.8; D.state = 'walk'; game.hpBar.visible = false; game.labBreathing = false;
     }
   }
   // the whole Archon flashes white when it's hit (the Demon shelf's White flash knobs); Shield gives back half
   window.FEATURES.on('demonHit', (dmg) => {
     if (!A || game.bossHook !== hook) return;
+    if (D.dummy) { D.hp = game.demonMax; dummyHit(dmg); return; }   // the practice dummy can't be hurt
     if (game.orb.labSuper && get('superCatch', 1) && !grab.on) grab.want = true;   // a super shot: it catches the Solid (next frame)
     if (LAB.get('demon.flash')) A.flashT = LAB.get('demon.flashLen') ?? 0.3;
     if (get('shield', 0) && D.alive && !D.dying && guardsUp() > 0 && dmg > 0) { D.hp += dmg * 0.5; if (D.hp > 0 && Math.random() < 0.5) shieldFx(); }
@@ -445,7 +446,7 @@ LAB.shelf('archon', 'Archon', (game) => {
   const stagesLeft = (hp) => Math.max(0, Math.ceil(hp / stageSize() - 1e-6));
   const isOpen = () => (D.state === 'recover' || (D.stunT || 0) > 0) && !stg.broke;
   function stageHit() {   // after every other shelf's demonHit (hooked on the first frame), so Exposed and Match have had their say
-    if (!A || game.bossHook !== hook || !D.alive || D.dying || stages() < 2 || (D.hp <= 0 && LAB.get('match.on'))) { stg.prev = D.hp; return; }   // (Match lets it below 0 only for a capture)
+    if (!A || game.bossHook !== hook || !D.alive || D.dying || D.dummy || stages() < 2 || (D.hp <= 0 && LAB.get('match.on'))) { stg.prev = D.hp; return; }   // (Match lets it below 0 only for a capture)
     const prev = stg.prev < 0 ? game.demonMax : stg.prev, n = stagesLeft(prev), floor = (n - 1) * stageSize(), open = isOpen();
     if (!open && D.hp > 0 && D.hp < prev) D.hp = prev - (prev - D.hp) * get('outside', 0.3);   // outside the opening it only grazes it
     if (n > 1 && D.hp <= floor + 1e-6) {
@@ -682,7 +683,7 @@ LAB.shelf('archon', 'Archon', (game) => {
   }
   function hudFrame(dt) {   // every frame while the Archon is on
     stageFrame();
-    const bossOn = !!(A && get('bossBar', 1) && D.alive && !D.dying && A.grow > 0.3), lifeShown = lifeOn(), style = get('lifeStyle', 2);
+    const bossOn = !!(A && get('bossBar', 1) && D.alive && !D.dying && !D.dummy && A.grow > 0.3), lifeShown = lifeOn(), style = get('lifeStyle', 2);
     ringFrame(dt, lifeShown && style === 2);
     const topLife = lifeShown && style < 2;
     topEl.style.display = bossOn || topLife ? 'flex' : 'none';
@@ -1063,8 +1064,8 @@ LAB.shelf('archon', 'Archon', (game) => {
   // ---- Summon: the game starts with just the wizards; Start (Enter on a keyboard) brings the Archon. Beaten, it waits
   // for Start again. (The Lab's Start button: hold it to open the Lab meanwhile.)
   const summon = { wait: false, el: null };
-  LAB.startWants = () => !!(A && game.bossHook === hook && summon.wait && !D.alive && !D.dying && get('summon', 1));
-  LAB.startPress = () => { if (!LAB.startWants()) return; summon.wait = false; D.spawnT = 0; game.shake(0.15); summonFrame(false); };
+  LAB.startWants = () => !!(A && game.bossHook === hook && summon.wait && (!D.alive || D.dummy) && !D.dying && get('summon', 1));
+  LAB.startPress = () => { if (!LAB.startWants()) return; summon.wait = false; leaveDummy(); D.spawnT = 0; game.shake(0.15); summonFrame(false); };
   function summonFrame(on) {
     if (!summon.el) {
       if (!on) return;
@@ -1095,7 +1096,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     const halo = new T.Mesh(new T.TorusGeometry(0.95, 0.05, 6, 28), M(0xff6a2a, 0x401808)); halo.position.y = 1.85; rock.add(halo);
     for (let i = 0; i < 6; i++) { const t = new T.Mesh(new T.ConeGeometry(0.06, 0.4, 4), straw); const a = i / 6 * Math.PI * 2; t.position.set(Math.cos(a) * 0.5, 0.02, Math.sin(a) * 0.5); t.rotation.z = Math.PI; rock.add(t); }   // straw poking out
     g.visible = false; game.scene.add(g);
-    dum = { g, rock, head, halo, ax: 0, az: 0, vx: 0, vz: 0, cd: 0, show: 0, hits: 0 };
+    dum = { g, rock, head, halo, ax: 0, az: 0, vx: 0, vz: 0, sq: 0, sv: 0, show: 0, hits: 0 };
   }
   function dummyFrame(dt, on) {
     if (!on || !get('dummy', 1)) { if (dum && dum.g.visible) { tv.set(0, 1, 0); game.spawnPuffs(14, 2.2, tv.set(0, 0, 0), 1.2); dum.g.visible = false; } return; }
@@ -1107,34 +1108,41 @@ LAB.shelf('archon', 'Archon', (game) => {
     // rocking: a spring back to upright
     for (const k of ['x', 'z']) { const a = 'a' + k, v = 'v' + k; dum[v] += (-dum[a] * 60 - dum[v] * 4) * dt; dum[a] += dum[v] * dt; }
     dum.rock.rotation.set(dum.ax, 0, dum.az); dum.halo.rotation.set(Math.PI / 2 + Math.sin(game.time * 1.3) * 0.2, game.time * 0.8, 0);
-    // the Solid hits it
-    dum.cd -= dt; const o = game.orb;
-    if (o.state !== 'air' || dum.cd > 0) return;
-    dum.head.getWorldPosition(dv); const hy = dv.y;
-    const dx = o.p.x, dz = o.p.z, dist = Math.hypot(dx, dz), R = 0.75 * s;
-    if (dist > R + 0.35 || o.p.y < 1.4 * s || o.p.y > hy + 0.9 * s) return;
-    const spd = Math.hypot(o.v.x, o.v.z), nx = dist > 0.01 ? dx / dist : 0, nz = dist > 0.01 ? dz / dist : 1, vn = o.v.x * nx + o.v.z * nz;
-    if (vn >= 0) return;
-    o.v.x -= 1.6 * vn * nx; o.v.z -= 1.6 * vn * nz; o.v.multiplyScalar(0.7); o.p.x = nx * (R + 0.4); o.p.z = nz * (R + 0.4); o.touched = true;
-    // knocked over the way the Solid was going (-n), worked out in its own turned frame
-    const f = Math.min(1.2, spd * 0.06), yaw = dum.g.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw);
-    const lx = -nx * c + nz * sn, lz = -nx * sn - nz * c;   // the push in its own space (x right, z forward)
-    dum.vz += -lx * f * 5; dum.vx += lz * f * 5; dum.cd = 0.25; dum.hits++;
-    const hard = spd > 17 || o.labSuper, n = Math.round(spd * (o.labSuper ? 2 : 1));
-    tv.copy(o.p); game.sparkBurst(tv, hard ? 26 : 12, hard ? 5 : 3, 0.5, 2.5, 0xffd890); game.shake(hard ? 0.2 : 0.06);
-    try { game.popup(String(n), new T.Vector3(0, hy + 1.2 * s, 0), hard ? '#ffe2a0' : '#ffffff', true); } catch (e) {}
-    if (game.rumble && o.last) try { game.rumble(o.last, 0.3, 0.4, 80); } catch (e) {}
+    // what the game aims at and hits: its head (the weak spot) and its body, like any enemy
+    dum.head.getWorldPosition(dv); dumParts[0] = { x: dv.x, y: dv.y, z: dv.z, r: 0.62 * s, weak: true };
+    dum.rock.localToWorld(dv.set(0, 0.7, 0)); dumParts[1] = { x: dv.x, y: dv.y, z: dv.z, r: 0.7 * s };
+    // squash and stretch when hit, settling
+    dum.sv += (-dum.sq * 90 - dum.sv * 7) * dt; dum.sq += dum.sv * dt;
+    dum.rock.scale.set(1 + dum.sq * 0.6, 1 - dum.sq, 1 + dum.sq * 0.6);
   }
+  const dumParts = [];
+  // hit by anything (the Solid, spells, blasts): it takes no damage, wobbles hard the way the hit came, and shows the number
+  function dummyHit(dmg) {
+    if (!dum) return;
+    const o = game.orb, s = size(); let hx = o.v.x, hz = o.v.z;
+    const near = o.state === 'air' && Math.hypot(o.p.x, o.p.z) < 4 * s; if (!near || Math.hypot(hx, hz) < 0.5) { const a = Math.random() * Math.PI * 2; hx = Math.sin(a); hz = Math.cos(a); }
+    const l = Math.hypot(hx, hz) || 1, yaw = dum.g.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw), ux = hx / l, uz = hz / l;
+    const lx = ux * c - uz * sn, lz = ux * sn + uz * c, f = 0.6 + Math.min(1.2, (dmg || 1) * 0.08);   // the push in its own space
+    dum.vz -= lx * f * 5; dum.vx += lz * f * 5; dum.sv += 6 * f; dum.hits++;
+    dum.head.getWorldPosition(dv);
+    try { game.popup(String(Math.max(1, Math.round(dmg || 1))), new T.Vector3(dv.x, dv.y + 1.2 * s, dv.z), '#ffe2a0', true); } catch (e) {}
+  }
+  function enterDummy() { D.dummy = true; D.alive = true; D.dying = false; D.hp = game.demonMax; D.state = 'walk'; D.stunT = 0; D.pos.set(0, 0, 0); clearAttack(); clearOrbs(); hideGuards(); }
+  function leaveDummy() { if (!D.dummy) return; D.dummy = false; D.alive = false; D.dying = false; dummyFrame(0, false); }
   function update(dt) {
     if (!A) return;
     grabFrame(dt);
     if (D.g.visible || (game.legGroup && game.legGroup.visible)) hideCentipede();
+    if (D.dummy) {   // the practice dummy stands in for it: an enemy everything aims at, that never attacks or dies
+      if (!summon.wait || !get('summon', 1) || !get('dummy', 1)) { leaveDummy(); return; }
+      A.root.visible = false; A.floor.visible = false; D.scale = 1; D.hp = game.demonMax; drawLife(); hudFrame(dt); igFrame(); summonFrame(true); dummyFrame(dt, true); return;   // (full size, so the game lets the Solid hit it)
+    }
     const s = size(), t = game.time;
     orbsFrame(dt); hops(dt); guardsFrame(dt); drawLife(); hudFrame(dt); igFrame();
     if (D.dying) { die(dt, s); return; }
     if (!D.alive) {
       A.root.visible = false; A.floor.visible = false;
-      if (summon.wait && get('summon', 1)) { summonFrame(true); dummyFrame(dt, true); return; }   // Summon: only the wizards (and the practice dummy), until Start
+      if (summon.wait && get('summon', 1)) { if (get('dummy', 1)) { enterDummy(); return; } summonFrame(true); return; }   // Summon: only the wizards (and the practice dummy), until Start
       D.spawnT -= dt; if (D.spawnT <= 0) spawn(); return;
     }
     summonFrame(false); dummyFrame(dt, false);
@@ -1329,7 +1337,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'flyTravel', label: 'Fly the way you run', help: 'Hit by one of its attacks (orbs, beam, floor), you fly on the way you were running, and drop the Solid that way; standing still, away from the hit', kind: 'onoff', value: 1 },
     { id: 'alwaysKnock', label: 'Its hits knock down', help: 'Its attacks (orbs, beam, floor) knock you down and make you drop the Solid even with No knockdowns on (Wizards shelf)', kind: 'onoff', value: 1 },
     { id: 'summon', label: 'Summon', help: 'The game starts with just the wizards; press Start (Enter on a keyboard) to bring the Archon, and again after you beat it. Hold Start to open the Lab meanwhile. OFF: it comes by itself', kind: 'onoff', value: 1, apply: (v) => { if (!v) summonFrame(false); } },
-    { id: 'dummy', label: 'Practice dummy', help: 'While it waits for Start, a straw puppet of it stands in the middle to throw at', kind: 'onoff', value: 1 },
+    { id: 'dummy', label: 'Practice dummy', help: 'While it waits for Start, a straw puppet of it stands in the middle: an enemy to everyone (your team goes for it when you direct them) that never attacks and can\'t be hurt. It wobbles when hit', kind: 'onoff', value: 1 },
     { id: 'hover', label: 'Hover', help: 'It floats high enough that its rings never touch the ground (its core is higher in the opening too)', kind: 'onoff', value: 1 },
     { id: 'hudStyle', label: 'Bars drawn', help: 'IN GAME: the boss bar and the Solid ring are painted into the game\'s own picture, so every screen effect (pixels, colours, the curved screen, PS1, PS2, film) works on them too. OVERLAY: drawn sharp over the screen', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVERLAY', 'IN GAME'][x] },
     { id: 'hudBright', label: 'Bars brightness', help: 'How bright the bars are painted in (IN GAME): lower keeps the screen\'s bloom from turning them white', min: 0.3, max: 1.5, step: 0.05, value: 0.9, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
