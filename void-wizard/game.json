@@ -614,16 +614,6 @@
     ],
     "ideas": [
       {
-        "id": "imxckz8yo",
-        "text": "practice dummy puppet in the middle before pressing start to face archon",
-        "made": 1796606258208
-      },
-      {
-        "id": "imwvcr2dj",
-        "text": "stronger pass magnet",
-        "made": 1795564514503
-      },
-      {
         "id": "imway2swx",
         "text": "map size and minimap option",
         "made": 1794330544353
@@ -650,6 +640,7 @@
       }
     ],
     "done": [
+      "imxckz8yo",
       "imxci3fpa",
       "imxchoht1",
       "imxchfcdd",
