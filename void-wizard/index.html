@@ -78,9 +78,10 @@ body.duel #duelBanner,body.duel #duelMeters,body.duel .pop,body.duel .solid-name
 @media (pointer:fine){ .hop{display:none} }
 /* with a controller connected, the screen is just the game */
 body.pad .hop, body.pad .stick, body.pad #tip, body.pad #hint{display:none!important}
-/* the PS5 PAD and PHONE PAD chips (engine/dualsense.js, engine/remotepad.js) sit in a row top left here, leaving the
-   bottom right to the D-pad map */
-html body .pp-chip,html body .ps-chip{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;right:auto}
+/* the PS5 PAD and PHONE PAD chips (engine/dualsense.js, engine/remotepad.js) sit in a row top left here, looking like
+   the buttons top right (PIXEL, FULLSCREEN), leaving the bottom right to the D-pad map */
+html body .pp-chip,html body .ps-chip{top:calc(12px + env(safe-area-inset-top,0px))!important;bottom:auto;right:auto!important;
+  font:inherit;font-size:10px;letter-spacing:.08em;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:0;padding:7px 10px;opacity:1}
 html body .ps-chip{left:max(16px, env(safe-area-inset-left,0px))}
 html body .pp-chip{left:calc(max(16px, env(safe-area-inset-left,0px)) + 76px)}
 .fs{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:calc(max(16px, env(safe-area-inset-right,0px)) + 92px);
