@@ -1,5 +1,5 @@
 // Pressing a button disturbs its pixel icon: the icon's own cells move by whole steps of its grid and settle exactly back.
-// Numbers (svgText, data-text) slide in scanlines; small icons (12 cells or less, like the 7×7 ones) get a ring that travels out
+// Numbers (svgText, data-text) and arrows slide in scanlines; small icons (12 cells or less, like the 7×7 ones) get a ring that travels out
 // from the centre, moving only the pixels it passes; bigger ones (the tab solids) flex like a struck drum skin.
 // Drawn on one canvas over the app. The pressed screen usually redraws ~90 ms later, so each frame finds the icon again at
 // the same spot (same grid size), hides it and draws its moved cells in its current colours. Off under Reduced motion.
@@ -17,6 +17,7 @@ export function init(o) {
 }
 
 const iconOf = (el) => [...el.querySelectorAll('.well svg')].find(s => s.viewBox && s.viewBox.baseVal && s.viewBox.baseVal.width && s.getBoundingClientRect().width > 0);
+const ARROWS = new Set(['left', 'right', 'up', 'down', 'back']);   // arrows slide in scanlines, like numbers
 const reach = (N, M) => Math.max(1, Math.round(Math.min(N, M) / 20));   // one cell on small icons, two on the big solids
 
 // a button was pressed: start its icon moving
@@ -25,7 +26,7 @@ export function strike(el) {
   const svg = iconOf(el); if (!svg) return;
   const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect();
   const h = { N: vb.width, M: vb.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2, text: svg.hasAttribute('data-text'), t0: performance.now(), svg: null };
-  h.kind = h.text ? 'scan' : Math.max(h.N, h.M) <= 12 ? 'ring' : 'drum';
+  h.kind = h.text || ARROWS.has(svg.dataset.icon) ? 'scan' : Math.max(h.N, h.M) <= 12 ? 'ring' : 'drum';
   if (h.kind === 'drum') drumInit(h);
   hits = hits.filter(q => { const same = Math.abs(q.cx - h.cx) < 3 && Math.abs(q.cy - h.cy) < 3; if (same) show(q); return !same; });
   hits.push(h);
