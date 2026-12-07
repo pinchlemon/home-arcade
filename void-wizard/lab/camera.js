@@ -55,6 +55,9 @@ LAB.shelf('camera', 'Camera', (game) => {
     const d = cam.position.distanceTo(look), n = Math.max(0.3, Math.min(near0, d * 0.4));
     if (Math.abs(cam.near - n) > 0.05) { cam.near = n; cam.updateProjectionMatrix(); }
   }
+  // another shelf hands the camera a direction to keep (Passing's shot camera, as the Solid lands): the angle of the
+  // camera round you, as atan2(x, z) of camera minus look; from there the right stick turns it as usual
+  LAB.camFace = (ang) => { if (baseAng == null) return; let y = ang - baseAng; yaw = Math.atan2(Math.sin(y), Math.cos(y)); swing = false; };
   window.FEATURES.on('camera', (cam, look) => {
     baseAng = Math.atan2(cam.position.x - look.x, cam.position.z - look.z);
     if (!yaw && zoom === 1 && !pitch) return finish(cam, look);

@@ -1133,8 +1133,8 @@ LAB.shelf('archon', 'Archon', (game) => {
     if (!dum) makeDummy();
     if (!dum.g.visible) { dum.g.visible = true; dum.show = 0; game.spawnPuffs(10, 1.6, tv.set(0, 0, 0), 1); }
     const s = size(); dum.show = Math.min(1, dum.show + dt * 3); dum.g.scale.setScalar(s * (0.2 + 0.8 * dum.show)); dum.g.position.set(0, 0, 0);
-    // turn to watch whoever has the Solid
-    const W = target(); let dy = Math.atan2(W.pos.x, W.pos.z) - dum.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); dum.g.rotation.y += dy * (1 - Math.exp(-2 * dt));
+    // turn to face you (the wizard you control), keeping up as you move
+    const W = game.you && game.ALL.includes(game.you) ? game.you : target(); let dy = Math.atan2(W.pos.x, W.pos.z) - dum.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); dum.g.rotation.y += dy * (1 - Math.exp(-get('dummyTurn', 6) * dt));
     // rocking: a spring back to upright
     for (const k of ['x', 'z']) { const a = 'a' + k, v = 'v' + k; dum[v] += (-dum[a] * 60 - dum[v] * 4) * dt; dum[a] += dum[v] * dt; }
     dum.rock.rotation.set(dum.ax, 0, dum.az); // the motor: it drives the ring round its axle toward one stop, slows as it nears it, waits, then twists back the
@@ -1383,6 +1383,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'alwaysKnock', label: 'Its hits knock down', help: 'Its attacks (orbs, beam, floor) knock you down and make you drop the Solid even with No knockdowns on (Wizards shelf)', kind: 'onoff', value: 1 },
     { id: 'summon', label: 'Summon', help: 'The game starts with just the wizards; press Start (Enter on a keyboard) to bring the Archon, and again after you beat it. Hold Start to open the Lab meanwhile. OFF: it comes by itself', kind: 'onoff', value: 1, apply: (v) => { if (!v) summonFrame(false); } },
     { id: 'dummy', label: 'Practice dummy', help: 'While it waits for Start, a straw puppet of it stands in the middle: an enemy to everyone (your team goes for it when you direct them) that never attacks and can\'t be hurt. It wobbles when hit', kind: 'onoff', value: 1 },
+    { id: 'dummyTurn', label: 'Dummy turn speed', help: 'How quickly the practice dummy turns to face you', min: 0.5, max: 20, step: 0.5, value: 6, dice: false },
     { id: 'hover', label: 'Hover', help: 'It floats high enough that its rings never touch the ground (its core is higher in the opening too)', kind: 'onoff', value: 1 },
     { id: 'hudStyle', label: 'Bars drawn', help: 'IN GAME: the boss bar and the Solid ring are painted into the game\'s own picture, so every screen effect (pixels, colours, the curved screen, PS1, PS2, film) works on them too. OVERLAY: drawn sharp over the screen', min: 0, max: 1, step: 1, value: 1, dice: false, fmt: (x) => ['OVERLAY', 'IN GAME'][x] },
     { id: 'hudBright', label: 'Bars brightness', help: 'How bright the bars are painted in (IN GAME): lower keeps the screen\'s bloom from turning them white', min: 0.3, max: 1.5, step: 0.05, value: 0.9, dice: false, fmt: (x) => Math.round(x * 100) + '%' },

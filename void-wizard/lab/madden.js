@@ -256,7 +256,10 @@ LAB.shelf('madden', 'Passing', (game) => {
     // is down or caught
     const o = game.orb, sc = get('shotCam', 1) && game.demon.alive && !game.demon.dying;
     const aiming = (p && p.to === 'shot') || (winding && winding.p.to === 'shot');
+    const was = shotCamOn;
     if (sc && aiming) shotCamOn = true; else if (!sc || (o.state !== 'air' && !aiming)) shotCamOn = false;
+    // as it lands, the camera keeps the way it was looking (the Camera shelf takes that angle), then it's yours again
+    if (was && !shotCamOn && pcY && LAB.camFace && pcW > 0.3) LAB.camFace(Math.atan2(pcPos.x - pcY.pos.x, pcPos.z - pcY.pos.z));
     const shotLook = shotCamOn && game.you;
     const want = shotLook || (p && game.you && p.to !== 'shot' && (mode === 2 || (mode === 1 && p.dart))) ? 1 : 0;
     if (want) pcY = game.you; const Y = pcY;   // easing back, it stays on the thrower
@@ -336,7 +339,7 @@ LAB.shelf('madden', 'Passing', (game) => {
   // placed after every camera move of the frame: hooked on the first frame, so it comes after the Camera and Feel shelves
   // (which hook the camera event when their files load) and the health bars, like they are
   let hooked = false;
-  const hook = () => { if (hooked) return; hooked = true; FX.on('camera', (cam) => { if (LAB.get('madden.on')) place(cam); }, 'lab'); };
+  const hook = () => { if (hooked) return; hooked = true; FX.on('placed', (cam) => { if (LAB.get('madden.on')) place(cam); }, 'lab'); };
   const barsOn = () => !!LAB.get('health.on');
   FX.on('catch', () => { o.labMadden = false; }, 'lab');
   return [

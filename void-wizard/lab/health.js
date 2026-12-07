@@ -74,7 +74,7 @@ LAB.shelf('health', 'Health', (game) => {
     }
   }
   // placed after every camera move of the frame (the Camera shelf's lean and right stick come last), so they stay on the heads
-  window.FEATURES.on('camera', (cam) => { if (on()) place(cam); }, 'lab');
+  window.FEATURES.on('placed', (cam) => { if (on()) place(cam); }, 'lab');
   function off() { for (const b of bars.values()) b.style.display = 'none'; for (const W of game.ALL) { W.labDown = false; W.labHp = W.labMax = undefined; } }
   return [
     { id: 'on', label: 'Health', help: 'Health bars over the wizards', kind: 'onoff', value: 0, dice: true,
