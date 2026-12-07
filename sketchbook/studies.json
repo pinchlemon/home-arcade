@@ -2,6 +2,12 @@
   "about": "Every study in the Sketchbook, in the order the Study tab lists them. Each file calls SKETCH.study({...}); see README.md.",
   "studies": [
     { "id": "patch", "file": "patch.js" },
+    { "id": "flow", "file": "flow.js" },
+    { "id": "attractor", "file": "attractor.js" },
+    { "id": "growth", "file": "growth.js" },
+    { "id": "life", "file": "life.js" },
+    { "id": "flock", "file": "flock.js" },
+    { "id": "tiles", "file": "tiles.js" },
     { "id": "look-swap", "file": "look-swap.js" },
     { "id": "spring-wizard", "file": "spring-wizard.js" },
     { "id": "chain-creature", "file": "chain-creature.js" },
