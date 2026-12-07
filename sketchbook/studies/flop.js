@@ -3,6 +3,7 @@
 // toward a walking pose, so the look is all in how hard the muscles pull.
 SKETCH.study({
   id: 'flop',
+  shelves: ['flop'],
   name: 'Flop',
   actName: 'Dive',
   hopName: 'Jump',

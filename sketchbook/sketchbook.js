@@ -311,9 +311,13 @@ function togglePanel(open = !panelOpen) {
   panelOpen = open; $('.panel').hidden = !open; hideHint();
   if (open) { if (tab === 1) sel = lookAt; drawPanel(); }
 }
+// shelves every study shows: how the picture is drawn and the screen effects; the rest belong to the studies that
+// name them in their own `shelves` list
+const SHARED_SHELVES = ['stage', 'view', 'ink', 'tone', 'colour', 'glow', 'screen', 'look', 'echo', 'print', 'ps1'];
+const mine = (shelfId) => SHARED_SHELVES.includes(shelfId) || (study.shelves || []).includes(shelfId);
 function shelfList() {   // first "In this look" (every knob that isn't normal), then the shelves
-  const sh = SHELF_ORDER.map(id => LAB.shelves.find(s => s.id === id)).filter(Boolean);
-  const now = Object.keys(LAB.recipe()).map(id => LAB.byId[id]);
+  const sh = SHELF_ORDER.filter(mine).map(id => LAB.shelves.find(s => s.id === id)).filter(Boolean);
+  const now = Object.keys(LAB.recipe()).filter(id => mine(id.split('.')[0])).map(id => LAB.byId[id]);
   return [{ id: 'now', name: 'In this look', toys: now }, ...sh];
 }
 function rowsOf() {

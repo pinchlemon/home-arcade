@@ -2,6 +2,7 @@
 // stone blocks to climb; the body follows the feet up and down and tilts to the slope. A pounces, B rears up.
 SKETCH.study({
   id: 'spider-walk',
+  shelves: ['spider'],
   name: 'Spider walk',
   actName: 'Pounce',
   hopName: 'Rear',

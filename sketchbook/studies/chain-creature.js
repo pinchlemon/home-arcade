@@ -3,6 +3,7 @@
 // glowing bugs to grow longer. A lunges, B rears up.
 SKETCH.study({
   id: 'chain-creature',
+  shelves: ['creature'],
   name: 'Chain creature',
   actName: 'Lunge',
   hopName: 'Rear',

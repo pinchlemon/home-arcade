@@ -4,6 +4,7 @@
 // Controller: stick moves the hand, A pulses, B new, X mutate. Keys: WASD hand, Space pulse, N new, M mutate.
 SKETCH.study({
   id: 'reef',
+  shelves: ['reef'],
   name: 'Reef',
   pointer: true,
   actName: 'New',
