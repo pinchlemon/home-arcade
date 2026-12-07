@@ -20,6 +20,7 @@ import { unseenCount } from './screens/sync.js';
 import * as launch from './launch.js';
 import * as cutscene from './cutscene.js';
 import * as backdrop from './backdrop.js';
+import * as iconFx from './iconFx.js';
 import * as artStore from './artStore.js';
 import { openIconEditor, slotOf, applySlots, HOST, hasText } from './iconEditor.js';
 import { applyOrder } from './arrange.js';
@@ -196,6 +197,7 @@ root.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('[data-a],.pbtn');
   if (!el || el.disabled || busyTap) return;
   letGo(); held = el; el.classList.add('pressed');
+  iconFx.strike(el);   // its pixel icon ripples (iconFx.js)
   if (selectable(el)) {
     const BOX = '[role="tablist"],[role="toolbar"],nav,.tray,.group';
     const box = el.closest(BOX) || el.parentElement;
@@ -246,6 +248,7 @@ root.addEventListener('click', (e) => {
   if (!el || el.disabled || busyTap) return;
   const fn = getAction(+el.dataset.a); if (!fn) return;
   el.classList.add('pressed'); el._firing = true; busyTap = true;
+  if (!e.detail) iconFx.strike(el);   // a controller or keyboard press (a touch already did it on pointerdown)
   setTimeout(() => {
     busyTap = false; el._firing = false;
     fn(e);
@@ -304,6 +307,7 @@ function checkVersion() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 
+iconFx.init({ enabled: () => !app.settings.reduceMotion });
 backdrop.init({ settings: () => app.settings, color: () => (SECTIONS[app.ui.tab] || {}).color || '#ffffff', active: () => !app.overlay });
 applySettings();
 render();
