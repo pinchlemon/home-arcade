@@ -211,6 +211,28 @@ LAB.shelf('solidlook', 'Solid look', (game) => {
     game.orbMesh.position.copy(o.p); game.orbLight.position.copy(o.p);
   }
   const UPV = new T.Vector3(0, 1, 0);
+  // ---------------------------------------------------------------- Ground ring: a ring on the ground under the Solid, the same
+  // strength however high it is, so you can always find it; and a drop line from the Solid down to it while it's up high
+  let gRing = null, gLine = null;
+  function groundFrame() {
+    const k = get('ring', 1), held = o.state === 'held', show = k > 0 && (!held || get('ringHeld', 0));
+    if (!show) { if (gRing) gRing.visible = gLine.visible = false; return; }
+    if (!gRing) {
+      gRing = new T.Mesh(new T.RingGeometry(0.74, 1, 48), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide }));
+      gRing.rotation.x = -Math.PI / 2; gRing.renderOrder = 3; game.scene.add(gRing);
+      const back = new T.Mesh(new T.RingGeometry(0.66, 1.08, 48), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, side: T.DoubleSide }));   // a dark edge, so it reads on a bright floor
+      back.position.z = -0.005; back.renderOrder = 2; gRing.add(back); gRing.userData.back = back;
+      gLine = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 1, 6, 1, true), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+      game.scene.add(gLine);
+    }
+    const col = game.solid.color, t = game.time || 0, sz = get('ringSize', 1) * (1 + Math.sin(t * 4) * 0.05);
+    gRing.visible = true; gRing.position.set(o.p.x, 0.03, o.p.z); gRing.scale.setScalar(sz);
+    gRing.material.color.copy(col).lerp(WHITE, 0.4); gRing.material.opacity = Math.min(1, 0.9 * k); gRing.userData.back.material.opacity = Math.min(0.7, 0.5 * k);
+    const h = o.p.y - 0.3, line = get('ringLine', 1);
+    gLine.visible = line > 0 && h > 1.2;
+    if (gLine.visible) { gLine.position.set(o.p.x, 0.03 + h / 2, o.p.z); gLine.scale.set(1, h, 1); gLine.material.color.copy(col); gLine.material.opacity = 0.35 * line * Math.min(1, (h - 1.2) / 1.5); }
+  }
+  window.FEATURES.on('frame', () => groundFrame(), 'lab');
   const CHANGE = ['GAME', 'FORGE', 'SHATTER'];
   window.FEATURES.on('frame', (dt) => { frontFrame(dt); animFrame(dt); }, 'lab');   // (always: the default, FORGE, is on)
 
@@ -224,6 +246,10 @@ LAB.shelf('solidlook', 'Solid look', (game) => {
     { id: 'solid.edges', label: 'Frame', help: 'How strong the frame of edges is (0 hides it)', min: 0, max: 1, step: 0.1, value: 1, dice: true, fmt: pct, apply: shape },
     { id: 'solid.thick', label: 'Frame thickness', help: 'HAIRLINE is the thin line; anything more draws the frame as solid bars this thick', min: 0, max: 0.08, step: 0.005, value: 0, dice: true, fmt: (x) => (x ? (x * 100).toFixed(1) : 'HAIRLINE') },
     { id: 'solid.frameGlow', label: 'Frame glow', help: 'How much light the frame\'s lines give off: they light up in their own colour and light up what\'s around them (with Bloom on, they glow)', min: 0, max: 3, step: 0.1, value: 0, dice: true, fmt: pct },
+    { id: 'solid.ring', label: 'Ground ring', help: 'A ring on the ground under the Solid, as clear high up as low down', min: 0, max: 2, step: 0.1, value: 1, fmt: pct },
+    { id: 'solid.ringSize', label: 'Ring size', help: 'How wide the ring is', min: 0.4, max: 2.5, step: 0.1, value: 1, fmt: pct },
+    { id: 'solid.ringHeld', label: 'Ring when held', help: 'Whether the ring shows while someone holds the Solid', min: 0, max: 1, step: 1, value: 0, fmt: (x) => (x ? 'ON' : 'OFF') },
+    { id: 'solid.ringLine', label: 'Drop line', help: 'A faint line from the Solid down to its ring while it\'s up high', min: 0, max: 2, step: 0.1, value: 1, fmt: pct },
     { id: 'solid.glow', label: 'Ground glow', help: 'The glow on the ground under it, which also shows where a throw will land', min: 0, max: 3, step: 0.25, value: 1, dice: true, fmt: pct },
     { id: 'solid.light', label: 'Light', help: 'The coloured light it casts on the wizards and the demon close by', min: 0, max: 3, step: 0.25, value: 1, dice: true, fmt: pct },
     { id: 'solid.sparks', label: 'Orbiting sparks', help: 'Sparks circling it as resonance builds (with Fire aura on): how many for each level of resonance. 1 shows your resonance exactly, one spark a level', min: 0, max: 3, step: 1, value: 2, dice: true, fmt: (x) => (x ? x + ' A LEVEL' : 'OFF') },
