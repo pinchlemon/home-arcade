@@ -169,7 +169,7 @@
     uBend: { value: 0 }, uBendK: { value: 3 }, uBendSpeed: { value: 1 }, uRooted: { value: 0 }, uWave: { value: 0 }, uWaveK: { value: 8 },
     uTip: { value: new T.Color(0) }, uTipAmt: { value: 0 }, uWax: { value: 0.3 }, uSSS: { value: 0.3 },
     uFur: { value: 0 }, uFurD: { value: 40 }, uFurTip: { value: new T.Color(1, 1, 1) }, uStudio: { value: 0 }, uFurHead: { value: 0 }, uQ: { value: 0 }, uKeyDir: { value: V(0.4, 0.8, 0.5) }, uRimDir: { value: V(-0.2, 0.4, -0.9) },
-    uSegs: { value: null }, uSegW: { value: 1 }
+    uSegs: { value: null }, uSegW: { value: 1 }, uRelief: { value: 0 }, uRelSize: { value: 1 }, uRidge: { value: 0.5 }
   });
   const VHEAD = `uniform float uFurHead; uniform float uTime, uSway, uSpeed, uHandR, uPush, uShy, uGrow, uRipAmp, uBend, uBendK, uBendSpeed, uRooted, uWave, uWaveK, uFur; uniform vec3 uCurrent, uHand; uniform vec4 uRip[4];
 attribute float aOrder, aDark; varying float vH, vDark; varying vec3 vMot, vTan; varying float vRuf;
@@ -236,7 +236,7 @@ transformed = mix(aAnchor, transformed, gg) + bodyMove(aOrder, aAnchor);
 #ifdef REEF_SEGS
 transformed = segMove(transformed);
 #endif`;
-  const FHEAD = `uniform vec3 uTip, uFurTip, uKeyDir, uRimDir; uniform float uTipAmt, uWax, uSSS, uFurD, uStudio, uQ; varying float vH, vDark; varying vec3 vMot, vTan; varying float vRuf;
+  const FHEAD = `uniform vec3 uTip, uFurTip, uKeyDir, uRimDir; uniform float uRelief, uRelSize, uRidge, uTipAmt, uWax, uSSS, uFurD, uStudio, uQ; varying float vH, vDark; varying vec3 vMot, vTan; varying float vRuf;
 float hq(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);   // value noise, for mottling
   return mix(mix(mix(hq(i), hq(i + vec3(1, 0, 0)), f.x), mix(hq(i + vec3(0, 1, 0)), hq(i + vec3(1, 1, 0)), f.x), f.y),
@@ -265,6 +265,56 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + 0.04, uQ * sm
   float fine = smoothstep(0.4, 1.2, length(fwidth(c))) * (1.0 - vRuf);   // strands thinner than a pixel: their average colour, so velvet reads smooth instead of speckled (not the head's tufts)
   diffuseColor.rgb = mix(mix(diffuseColor.rgb * 0.55, uFurTip, vShell * 0.85) * (0.93 + 0.14 * rh(id + 9.1)), mix(diffuseColor.rgb * 0.75, uFurTip, 0.2), fine); }   // each strand a little lighter or darker
 #endif`;
+  // Shade in creases, from the depth picture (screen-space ambient occlusion): around each pixel, points of the
+  // picture that stand in front of the surface's own slope darken it, the more the closer. Drawn over the finished
+  // picture by multiplying, a little warmer than grey. Needs the depth game.sceneDepth (smooth edges on).
+  let aoPass = null;
+  function aoStage() {
+    if (aoPass || !LAB.screen) return;
+    const mat = new T.ShaderMaterial({
+      uniforms: { tDepth: { value: null }, res: { value: new T.Vector2() }, near: { value: 0.1 }, far: { value: 200 }, proj: { value: 1 }, rad: { value: 0.3 }, str: { value: 1 } },
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D tDepth; uniform vec2 res; uniform float near, far, proj, rad, str;
+float lin(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / res; if (texture2D(tDepth, uv).x > 0.99999) { gl_FragColor = vec4(1.0); return; }
+  float z = lin(uv), pr = min(rad * proj / z, res.y * 0.15);
+  float a1 = lin(uv + vec2(1.0, 0.0) / res) - z, a2 = z - lin(uv - vec2(1.0, 0.0) / res), b1 = lin(uv + vec2(0.0, 1.0) / res) - z, b2 = z - lin(uv - vec2(0.0, 1.0) / res);
+  vec2 sl = vec2(abs(a1) < abs(a2) ? a1 : a2, abs(b1) < abs(b2) ? b1 : b2);   // the surface's own slope, from the nearer side
+  float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853, occ = 0.0;
+  for (int i = 0; i < 20; i++) {
+    float fi = float(i) + 0.5, ang = fi * 2.3999632 + jit; vec2 o = vec2(cos(ang), sin(ang)) * sqrt(fi / 20.0) * pr;
+    float dz = z + dot(sl, o) - lin(uv + o / res);
+    occ += smoothstep(0.25 * rad, 0.6 * rad, dz) * (1.0 - smoothstep(1.2 * rad, 3.0 * rad, dz));   // steps smaller than fur or grain don't count
+  }
+  gl_FragColor = vec4(exp(-vec3(1.0, 1.3, 1.55) * occ / 20.0 * str * 1.1), 1.0);
+}`,
+      depthTest: false, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.DstColorFactor, blendDst: T.ZeroFactor });
+    const sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), mat), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); q.frustumCulled = false; sc.add(q);
+    aoPass = { mat, on: 0, rad: 0.3 }; KIT.REEF_AO = aoPass;   // for tests
+    LAB.screen.addPre({ active: () => aoPass.on > 0, render(r, target) {
+      if (!game.sceneDepth) return; const c = game.camera, u = mat.uniforms;
+      u.tDepth.value = game.sceneDepth; u.res.value.set(target.width, target.height); u.near.value = c.near; u.far.value = c.far;
+      u.proj.value = target.height / (2 * Math.tan((c.fov * Math.PI) / 360)) / (c.zoom || 1); u.rad.value = aoPass.rad; u.str.value = aoPass.on;
+      const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(target); r.render(sc, cam); r.autoClear = ac;   // over the picture, not clearing it
+    } });
+  }
+  // Relief: a height field of pores, grain and ridges, in the creature's own rest space so it stays put as it moves,
+  // tilting the normal by how the height changes across the pixel (bump mapping from screen derivatives). Detail
+  // finer than a pixel fades out instead of shimmering.
+  const FRELIEF = `#ifndef REEF_FUR
+if (uRelief > 0.0) {
+  vec3 q = vMot / uRelSize; float w = (vn(q * 3.7 + 2.3) - 0.5) * 2.0;
+  vec3 cells = q * 30.0 + vec3(w, w * 0.8, -w * 0.6); float fp = max(length(dFdx(cells)), length(dFdy(cells)));
+  float grain = (vn(cells) - 0.5) * (1.0 - smoothstep(0.3, 1.0, fp)) + 0.25 * (vn(cells * 2.17 + 5.1) - 0.5) * (1.0 - smoothstep(0.15, 0.6, fp));
+  float ph = dot(q, vec3(5.8, 2.3, -4.4)) + w * 0.9 + 0.25 * sin(q.y * 6.0 + w);
+  float ridge = sin(6.2831853 * ph) * (1.0 - smoothstep(0.2, 0.66, fwidth(ph)));
+  float h = uRelief * uRelSize * (mix(0.028, 0.008, uRidge) * grain + mix(0.002, 0.016, uRidge) * ridge);
+  vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition), tx = cross(dpy, normal), ty = cross(normal, dpx);
+  float det = dot(dpx, tx); vec3 sl = (tx * dFdx(h) + ty * dFdy(h)) * sign(det) / max(abs(det), 1e-10);
+  normal = normalize(normal - sl / (1.0 + 0.45 * length(sl)));
+}
+#endif`;
   function hook(m, kind, U, segs) {   // kind: 'P' parts, 'B' body, 'F' fur; segs: follows a skeleton
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U);
@@ -280,6 +330,7 @@ transformedNormal = - transformedNormal;
 #endif`);
       s.fragmentShader = defs + FHEAD + s.fragmentShader
         .replace('#include <color_fragment>', FCOLOUR)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FRELIEF)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 1.0 - vDark; reflectedLight.indirectSpecular *= 1.0 - vDark; reflectedLight.directDiffuse *= 1.0 - 0.4 * vDark;   /* shade from what is close by */')
         .replace('#include <dithering_fragment>', m.isMeshBasicMaterial ? '#include <dithering_fragment>'
           : '{ float fr = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); gl_FragColor.rgb += diffuseColor.rgb * uWax * (0.3 + fr * fr * 1.4) + pow(diffuseColor.rgb, vec3(2.2)) * uSSS; if (uQ > 0.5) { vec3 Vv = normalize(vViewPosition); if (dot(vTan, vTan) > 0.01) { vec3 Tn = normalize(vTan), Hh = normalize(uKeyDir + Vv); float th = dot(Tn, Hh); gl_FragColor.rgb += pow(sqrt(max(0.0, 1.0 - th * th)), 40.0) * 0.16 * (0.35 + diffuseColor.rgb); }   /* strands shine along their length */ float thin = max(vH * 0.8, vRuf); gl_FragColor.rgb += pow(diffuseColor.rgb, vec3(0.75)) * pow(max(0.0, dot(Vv, -uRimDir)), 2.5) * thin * 0.9; }   /* light from behind glows through thin things */ vec3 c0 = gl_FragColor.rgb * 0.85, ac = clamp((c0 * (2.51 * c0 + 0.03)) / (c0 * (2.43 * c0 + 0.59) + 0.14), 0.0, 1.0); gl_FragColor.rgb = mix(gl_FragColor.rgb, ac, uStudio * 0.7); }\n#ifdef REEF_FUR\n{ float fs = 1.0 - abs(dot(normalize(vTan), normalize(vViewPosition))); gl_FragColor.rgb += mix(diffuseColor.rgb, uFurTip, 0.5) * pow(fs, 2.0) * 0.2 * uQ; }   /* velvet: brighter where it turns away */\n#endif\n#include <dithering_fragment>');
@@ -314,7 +365,7 @@ transformedNormal = - transformedNormal;
     else { const n = v('stage.bands', 3); if (!grad || gradN !== n) { gradN = n; const d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const g = Math.round(55 + (175 * i) / (n - 1)); d.set([g, g, g, 255], i * 4); }
       grad = new T.DataTexture(d, n, 1, T.RGBAFormat); grad.minFilter = grad.magFilter = T.NearestFilter; grad.generateMipmaps = false; grad.needsUpdate = true; }
       m = new T.MeshToonMaterial({ ...base, gradientMap: grad }); }
-    m.userData.reefKind = kind; if (kind === 'F') m.extensions = { derivatives: true };   // fur: to know when its strands are smaller than a pixel
+    m.userData.reefKind = kind; m.extensions = { derivatives: true };   // fur: to know when its strands are smaller than a pixel; all: relief   // fur: to know when its strands are smaller than a pixel
     return hook(m, kind, U, segs);
   }
 
@@ -713,7 +764,10 @@ transformedNormal = - transformedNormal;
     const KEYDIR = V(4, 8, 5).normalize(), m3 = new T.Matrix3(), ctr = V();
     function lightUp() {
       const cam = game.camera, L = KIT.lights; if (!cam || !L) return;
-      const q = qLevel(); U.uQ.value = q >= 2 ? 1 : 0; if (q < 2) return;
+      const q = qLevel(); U.uQ.value = q >= 2 ? 1 : 0;
+      game.msaa = q >= 2 ? (q >= 3 ? 8 : 4) : 0;   // smooth edges, and the depth picture for shade in creases
+      aoStage(); if (aoPass) { const want = q >= 2 ? v('reef.ao', 1) : 0; aoPass.rad = Math.max(0.05, R.radius * 0.14 * R.group.getWorldScale(V()).x); if (aoPass.on !== want) { aoPass.on = want; LAB.screen.sync(); } }
+      if (q < 2) return;
       m3.setFromMatrix4(cam.matrixWorldInverse);
       U.uKeyDir.value.copy(KEYDIR).applyMatrix3(m3).normalize(); U.uRimDir.value.copy(L.rim.position).normalize().applyMatrix3(m3).normalize();
       if (opts.backdrop === false) return;
@@ -745,7 +799,7 @@ transformedNormal = - transformedNormal;
       U.uSway.value = v('reef.sway', 0.12); U.uSpeed.value = v('reef.speed', 1); U.uCurrent.value.set(v('reef.current', 0.1), 0, v('reef.current', 0.1) * 0.4);
       U.uPush.value = v('reef.push', 0.6); U.uShy.value = v('reef.shy', 0.5); U.uRipAmp.value = v('reef.ripple', 0.7);
       U.uBend.value = R.bendOff ? 0 : v('reef.bend', 0.3) * 0.4 * S; U.uBendSpeed.value = v('reef.bendSpeed', 1); U.uWave.value = v('reef.wave', 0.3); U.uWaveK.value = 4 + v('reef.waveCount', 2) * 6;
-      U.uTipAmt.value = v('reef.tips', 0); U.uWax.value = v('reef.wax', 0.3); U.uSSS.value = v('reef.sss', 0.4); U.uStudio.value = v('reef.studio', 0); U.uFurHead.value = v('reef.furHead', 0); U.uHandR.value = 0.5 + R.reach * 1.5;
+      U.uTipAmt.value = v('reef.tips', 0); U.uWax.value = v('reef.wax', 0.3); U.uSSS.value = v('reef.sss', 0.4); U.uStudio.value = v('reef.studio', 0); U.uFurHead.value = v('reef.furHead', 0); U.uRelief.value = v('reef.relief', 0.5); U.uRelSize.value = v('reef.reliefSize', 1) * v('reef.size', 1); U.uRidge.value = v('reef.ridges', 0.5); U.uHandR.value = 0.5 + R.reach * 1.5;
       if (hand) U.uHand.value.lerp(hand, Math.min(1, dt * 14)); else U.uHand.value.set(99, 99, 99);
       const every = v('reef.breathe', 0); if (every && now - (R.lastBreath || 0) > every) { R.lastBreath = now; const s = R.segs[0]; if (s) R.pulse(s.a); }
       if (opts.float !== false) R.group.position.y = Math.sin(now * 0.6) * 0.06 * S;   // floating
@@ -772,7 +826,7 @@ transformedNormal = - transformedNormal;
     const vals = { 'reef.body': body, 'reef.part': part, 'reef.where': r() < 0.7 ? 0 : pick(P.WHERE.length), 'reef.col': r() < 0.7 ? 0 : pick(4), 'reef.accentPart': pick(P.PARTS.length), 'reef.accent': r() < 0.6 ? 0 : 0.1 + r() * 0.3, 'reef.palette': pick(P.PALS.length),
       'reef.colourBy': pick(3), 'reef.len': part === 1 ? 0.05 + r() * 0.15 : 0.1 + r() * 0.45, 'reef.width': 0.1 + r() * 0.4, 'reef.splay': r() * 0.6, 'reef.comb': r() < 0.5 ? 0 : (r() - 0.3) * 1.4,
       'reef.taper': r(), 'reef.variety': r() * 0.8, 'reef.curl': r() * 1.2, 'reef.branch': r(), 'reef.thick': 0.6 + r() * 1.1, 'reef.tips': r() < 0.5 ? 0 : r(), 'reef.seed': 1 + pick(999),
-      'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.2 + r() * 0.7, 'reef.wave': r() * 0.6, 'reef.sss': 0.3 + r() * 0.4,
+      'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.2 + r() * 0.7, 'reef.wave': r() * 0.6, 'reef.sss': 0.3 + r() * 0.4, 'reef.relief': 0.2 + r() * 0.9, 'reef.reliefSize': 0.5 + r() * 1.8, 'reef.ridges': r(),
       ...lay('reef.l2', r() < 0.75), ...lay('reef.l3', r() < 0.4) };
     // sometimes a ruffle or two, and finer fur
     Object.assign(vals, { 'reef.ruf': r() < 0.45 ? 1 + pick(4) : 0, 'reef.rufWidth': 0.15 + r() * 0.35, 'reef.rufWaves': 4 + r() * 14, 'reef.rufDepth': 0.2 + r() * 0.8, 'reef.rufIn': pick(5), 'reef.rufOut': pick(5),
@@ -835,6 +889,10 @@ transformedNormal = - transformedNormal;
     { id: 'ripple', label: 'Ripple', help: 'How hard a pulse makes the parts flinch as it spreads', min: 0, max: 1, step: 0.05, value: 0.7 },
     { id: 'breathe', label: 'Breathe', help: 'A pulse by itself every few seconds from the root', min: 0, max: 10, step: 0.5, value: 0, fmt: (x) => (x ? x + ' s' : 'OFF') },
     { id: 'growT', label: 'Grow time', help: 'Seconds to grow in from the root', min: 0.5, max: 8, step: 0.5, value: 2.5 },
+    { id: 'ao', label: 'Crease shade', help: 'Darker in creases and between parts, from the depth of the picture (HIGH and up)', min: 0, max: 2, step: 0.05, value: 1 },
+    { id: 'relief', label: 'Relief', help: 'Tiny bumps on the surface that catch the light: pores and grain', min: 0, max: 2, step: 0.05, value: 0.5 },
+    { id: 'reliefSize', label: 'Relief size', help: 'How big the bumps are', min: 0.2, max: 4, step: 0.05, value: 1 },
+    { id: 'ridges', label: 'Grain to ridges', help: 'Round pores and grain, or fine ridges running across', min: 0, max: 1, step: 0.05, value: 0.5 },
     { id: 'wax', label: 'Wax', help: 'Light seeming to glow through the edges (soft, waxy)', min: 0, max: 1.2, step: 0.05, value: 0.3 },
     { id: 'quality', label: 'Quality', help: 'AUTO (PHONE on a phone), PHONE, HIGH (shadows on itself, mottling, strands that shine, light through thin edges), ULTRA (sharper shadows)', min: 0, max: 3, step: 1, value: 0, fmt: (x) => ['AUTO', 'PHONE', 'HIGH', 'ULTRA'][x] },
     { id: 'studio', label: 'Studio light', help: 'Soft light from all round, like a photo studio, and film-like colour (Stage shade SOFT)', min: 0, max: 1.5, step: 0.05, value: 0 },

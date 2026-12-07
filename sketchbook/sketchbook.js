@@ -237,14 +237,24 @@ function frame(now) {
   camera.lookAt(target);
   if (shakeAmt > 0.001) { camera.position.x += (Math.random() - 0.5) * shakeAmt; camera.position.y += (Math.random() - 0.5) * shakeAmt; shakeAmt *= Math.exp(-10 * dt); }
   // draw: straight to the screen, or into a picture the screen effects work on
-  if (game.post) {
+  // a study may ask for smooth edges (game.msaa: samples, WebGL2 only); the picture then also keeps its depth
+  // (game.sceneDepth) for effects that need it, such as the Reef's shade in creases
+  const ms = game.msaa && renderer.capabilities.isWebGL2 ? game.msaa : 0;
+  if (game.post || ms) {
     const b = new T.Vector2(); renderer.getDrawingBufferSize(b);
-    if (!sceneRT) sceneRT = new T.WebGLRenderTarget(b.x, b.y, { minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+    if (sceneRT && (sceneRT.samples || 0) !== ms) { sceneRT.dispose(); sceneRT = null; }
+    if (!sceneRT) {
+      const o = { minFilter: T.NearestFilter, magFilter: T.NearestFilter };
+      sceneRT = ms ? new T.WebGLMultisampleRenderTarget(b.x, b.y, o) : new T.WebGLRenderTarget(b.x, b.y, o);
+      if (ms) { sceneRT.samples = ms; sceneRT.depthTexture = new T.DepthTexture(b.x, b.y); sceneRT.depthTexture.type = T.UnsignedIntType; }
+    }
     if (sceneRT.width !== b.x || sceneRT.height !== b.y) sceneRT.setSize(b.x, b.y);
+    game.sceneDepth = sceneRT.depthTexture || null;
     renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
-    renderer.setRenderTarget(game.post.target(renderer)); blit(renderer, sceneRT.texture);
-    game.post.draw(renderer); renderer.setRenderTarget(null);
-  } else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
+    if (game.post) { renderer.setRenderTarget(game.post.target(renderer)); blit(renderer, sceneRT.texture); game.post.draw(renderer); }
+    else { renderer.setRenderTarget(null); blit(renderer, sceneRT.texture); }
+    renderer.setRenderTarget(null);
+  } else { game.sceneDepth = null; renderer.setRenderTarget(null); renderer.render(scene, camera); }
   if (wantShot) { wantShot = false; grab(); }
   requestAnimationFrame(frame);
 }
