@@ -10,6 +10,7 @@
 import { icon, svgText } from '../app/js/pixel.js';
 import { click } from '../app/js/sound.js';
 import * as journal from './journal.js';
+journal.addBytes().catch(() => {});
 
 const T = window.THREE, game = LAB.game;
 const $ = (s, r = document) => r.querySelector(s);

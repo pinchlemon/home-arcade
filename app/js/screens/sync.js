@@ -95,7 +95,7 @@ export async function pushAll(app, quiet) {
     const base = await gh(app, `git/commits/${head}`), tree = [], pushed = [], art = [], schemaChanged = [];
     let snap = null, baseFiles = null;
     const newGames = [], madeDone = [], goneGames = [], refsDone = [];
-    let jDone = null;
+    let jDone = null, jMissing = 0;
     for (const it of items) {
       if (it.gone) { goneGames.push(it.game.file); continue; }
       if (it.refs) {
@@ -122,12 +122,13 @@ export async function pushAll(app, quiet) {
         try { doc = JSON.parse(b64decode((await gh(app, `contents/${JDIR}/journal.json?ref=${encodeURIComponent(branch)}`)).content)); } catch (e) { if (e.status !== 404) throw e; }
         const w = journal.waiting(), list = await journal.all(), up = list.filter(e => !e.pushed);
         for (const e of up) {
-          if (e.shot) {
-            const b = await gh(app, 'git/blobs', { content: store.toBase64(new Uint8Array(await e.shot.arrayBuffer())), encoding: 'base64' });
+          const bytes = await journal.bytesOf(e);   // a picture that can't be read goes up without it
+          if (bytes) {
+            const b = await gh(app, 'git/blobs', { content: store.toBase64(bytes), encoding: 'base64' });
             tree.push({ path: `${JDIR}/${e.id}.jpg`, mode: '100644', type: 'blob', sha: b.sha });
-          }
-          const { shot, pushed, ...rest } = e;
-          doc.entries = doc.entries.filter(x => x.id !== e.id); doc.entries.push({ ...rest, shot: shot ? e.id + '.jpg' : null });
+          } else if (e.shot) jMissing++;
+          const { shot, shotBytes, pushed, ...rest } = e;
+          doc.entries = doc.entries.filter(x => x.id !== e.id); doc.entries.push({ ...rest, shot: bytes ? e.id + '.jpg' : null });
         }
         if (w.deleted.length) {
           if (!baseFiles) baseFiles = new Set(((await gh(app, `git/trees/${base.tree.sha}?recursive=1`)).tree || []).map(e => e.path));
@@ -209,7 +210,7 @@ export async function pushAll(app, quiet) {
     const sy = S.getSync();
     sy.history = [{ msg: message, files: tree.length, hash: c.sha.slice(0, 7), when: Date.now() }, ...(sy.history || [])].slice(0, 30);
     sy.lastSync = 'Pushed ' + new Date().toISOString(); sy.lastAt = Date.now(); S.setSync(sy); remoteAt = 0;
-    app.toast('Pushed to GitHub');
+    app.toast(jMissing ? `Pushed · ${jMissing} ${jMissing === 1 ? 'picture' : 'pictures'} missing` : 'Pushed to GitHub');
   } catch (e) {
     app.toast('Push failed: ' + e.message);
   } finally { busy = false; app.render(); }

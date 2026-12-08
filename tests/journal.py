@@ -74,6 +74,25 @@ def main():
         check([e['id'] for e in doc2['entries']] == [doc['entries'][0]['id']], 'journal.json keeps only the other one')
         check(not any(t['path'].endswith('.jpg') and t.get('sha') for t in tree), 'pushed pictures are not sent again')
 
+        # an older snapshot whose stored picture Safari won't read from the app (NotFoundError): the push still goes
+        page.evaluate("""async () => {
+          const j = await import('/sketchbook/journal.js');
+          const d = await new Promise(ok => { const r = indexedDB.open('hedron-sketchbook', 1); r.onsuccess = () => ok(r.result); });
+          await new Promise(ok => { const t = d.transaction('journal', 'readwrite'); t.objectStore('journal').put({ id: 'jold', t: 1, study: 'reef', look: 0, recipe: {}, labels: [], note: 'old', shot: new Blob(['x'], { type: 'image/jpeg' }), pushed: false }); t.oncomplete = ok; });
+          Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException('The object can not be found here.', 'NotFoundError'));
+          await j.recount(true);
+        }""")
+        page.goto(url + 'app/'); page.wait_for_timeout(2500)
+        page.evaluate("() => { Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException('The object can not be found here.', 'NotFoundError')); }")
+        n = len(gh.trees)
+        page.locator('button:has-text("Push")').first.click(); page.wait_for_timeout(3000)
+        check(len(gh.trees) == n + 1, 'push goes even when a picture cannot be read')
+        if len(gh.trees) == n + 1:
+            doc3 = json.loads(next(t for t in gh.trees[-1] if t['path'] == 'sketchbook/journal/journal.json')['content'])
+            old = [e for e in doc3['entries'] if e['id'] == 'jold']
+            check(old and old[0]['shot'] is None and old[0]['note'] == 'old', 'that entry goes up without its picture')
+            check(not any(t['path'] == 'sketchbook/journal/jold.jpg' for t in gh.trees[-1]), 'no picture file for it')
+
         errs = page.errors + page.missing
         check(not errs, 'no errors: ' + '; '.join(errs))
         browser.close()
