@@ -999,19 +999,23 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
   // a random species: the knobs Mutate rolls (a body, parts, layers, palette, fur, motion)
   KIT.REEF.random = () => {
   const r = Math.random, pick = (n) => Math.floor(r() * n), P = { BODIES, PARTS, PALS, WHERE };
-    const body = pick(P.BODIES.length), part = pick(P.PARTS.length);
-    const lay = (pre, on) => on ? { [pre + 'part']: 1 + pick(P.PARTS.length), [pre + 'where']: pick(P.WHERE.length), [pre + 'density']: 200 + pick(15) * 100, [pre + 'len']: 0.1 + r() * 0.4, [pre + 'width']: 0.1 + r() * 0.5, [pre + 'col']: pick(4) } : { [pre + 'part']: 0 };
-    const vals = { 'reef.body': body, 'reef.part': part, 'reef.where': r() < 0.7 ? 0 : pick(P.WHERE.length), 'reef.col': r() < 0.7 ? 0 : pick(4), 'reef.accentPart': pick(P.PARTS.length), 'reef.accent': r() < 0.6 ? 0 : 0.1 + r() * 0.3, 'reef.palette': pick(P.PALS.length),
+    // weighted by her journal: CORAL is the favourite; BLOBS came out as random balls and bulges; a coat of FRILLs is too busy;
+    // the HEAD zone (a ball of parts at one end) looked stuck on. Fewer ingredients at once.
+    const weighted = (w) => { let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((x -= w[i]) < 0) return i; return 0; };
+    const body = weighted([0.15, 0.45, 0.15, 0.1, 0.15]), part = pick(P.PARTS.length - 1), zone = () => pick(P.WHERE.length - 1);
+    const lay = (pre, on) => on ? { [pre + 'part']: 1 + pick(P.PARTS.length), [pre + 'where']: zone(), [pre + 'density']: 200 + pick(15) * 100, [pre + 'len']: 0.1 + r() * 0.4, [pre + 'width']: 0.1 + r() * 0.5, [pre + 'col']: pick(4) } : { [pre + 'part']: 0 };
+    const vals = { 'reef.body': body, 'reef.part': part, 'reef.where': r() < 0.7 ? 0 : zone(), 'reef.col': r() < 0.7 ? 0 : pick(4), 'reef.accentPart': pick(P.PARTS.length), 'reef.accent': r() < 0.6 ? 0 : 0.1 + r() * 0.3, 'reef.palette': pick(P.PALS.length),
       'reef.colourBy': pick(3), 'reef.len': part === 1 ? 0.05 + r() * 0.15 : 0.1 + r() * 0.45, 'reef.width': 0.1 + r() * 0.4, 'reef.splay': r() * 0.6, 'reef.comb': r() < 0.5 ? 0 : (r() - 0.3) * 1.4,
       'reef.taper': r(), 'reef.variety': r() * 0.8, 'reef.curl': r() * 1.2, 'reef.branch': r(), 'reef.thick': 0.6 + r() * 1.1, 'reef.tips': r() < 0.5 ? 0 : r(), 'reef.seed': 1 + pick(999),
-      'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.12 + r() * 0.33, 'reef.wave': r() < 0.65 ? 0 : 0.08 + r() * 0.22, 'reef.sway': 0.03 + r() * 0.07, 'reef.sss': 0.3 + r() * 0.4, 'reef.relief': 0.2 + r() * 0.9, 'reef.reliefSize': 0.5 + r() * 1.8, 'reef.ridges': r(),
-      ...lay('reef.l2', r() < 0.75), ...lay('reef.l3', r() < 0.4) };
+      'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.1 + r() * 0.2, 'reef.wave': r() < 0.8 ? 0 : 0.06 + r() * 0.12, 'reef.sway': 0.02 + r() * 0.04, 'reef.sss': 0.3 + r() * 0.4, 'reef.relief': 0.2 + r() * 0.9, 'reef.reliefSize': 0.5 + r() * 1.8, 'reef.ridges': r(),
+      ...lay('reef.l2', r() < 0.65), ...lay('reef.l3', r() < 0.2) };
     // sometimes a ruffle or two, and finer fur
     Object.assign(vals, { 'reef.ruf': r() < 0.45 ? 1 + pick(4) : 0, 'reef.rufWidth': 0.15 + r() * 0.35, 'reef.rufWaves': 4 + r() * 14, 'reef.rufDepth': 0.2 + r() * 0.8, 'reef.rufIn': pick(5), 'reef.rufOut': pick(5),
       'reef.ruf2': r() < 0.25 ? 1 + pick(4) : 0, 'reef.ruf2Width': 0.15 + r() * 0.35, 'reef.ruf2Waves': 4 + r() * 14, 'reef.ruf2Depth': 0.2 + r() * 0.8, 'reef.ruf2In': pick(5), 'reef.ruf2Out': pick(5),
       'reef.furFine': vals['reef.fur'] ? 1 + r() * 2.5 : 1,
       // a head now and then: a small bulb on a worm, longer fur at one end only when there is fur
       'reef.head': body === 0 && r() < 0.3 ? 0.3 + r() * 0.35 : 0, 'reef.furHead': vals['reef.fur'] && r() < 0.25 ? 0.4 + r() * 0.8 : 0 });
+    if (vals['reef.ruf'] || vals['reef.ruf2']) vals['reef.l3part'] = 0;   // a ruffle counts as an ingredient: then two layers at most
     return vals;
   };
   const KNOBS = () => [
