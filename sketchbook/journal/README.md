@@ -2,6 +2,78 @@
 
 Snapshots kept in the Studio on the phone, pushed by Sync. Recipes are in journal.json.
 
+### Reef · Coral bloom · 2026-12-08 03:33
+
+<img src="jmxe5a0nk.jpg" width="240">
+
+very cool! weird shape but i like this one
+
+<sub>Screen · Vignette 0.20 · Glow · Tilt-shift 0.6 · PS1 · Fog 0.90 · Stage · Shading SOFT · Stage · Lights ONE · Camera · Distance 7.0 · Camera · Height 10 · Camera · Lens 30° · Reef · Species 452 · Reef · Body STAR · Reef · Palette EMBER · Reef · Coat BEAD · Reef · Coat amount 3000 · Reef · Coat length 0.20 · Reef · Accent parts CUP · Reef · Accent amount 0.35 · Reef · Layer 2 PETAL · Reef · Layer 2 amount 900 · Reef · Layer 2 width 0.30 · Reef · Colour RAMP · Reef · Where MIDDLE · Reef · Layer 3 amount 700 · Reef · Layer 3 length 0.10 · Reef · Layer 3 width 0.20 · Reef · Colour RAMP · Reef · Fur 0.70 · Reef · Fur fineness 2.50 · Reef · Ruffle width 0.34 · Reef · Ruffle waves 16.0 · Reef · Ruffle depth 0.45 · Reef · Ruffle base BODY · Reef · Ruffle edge BODY · Reef · Ruffle 2 width 0.18 · Reef · Ruffle 2 waves 7.5 · Reef · Ruffle 2 depth 0.35 · Reef · Ruffle 2 base RAMP 1 · Reef · Ruffle 2 edge BODY · Reef · Colour by SPECKLE · Reef · Variety 0.60 · Reef · Taper 0.00 · Reef · Splay 0.35 · Reef · Thickness 1.45 · Reef · Curl 0.05 · Reef · Branching 0.20 · Reef · Wave 0.25 · Reef · Sway 0.08 · Reef · Relief 0.75 · Reef · Relief size 1.70 · Reef · Grain to ridges 0.80 · Reef · Wax 0.15 · Reef · Studio light 1.00 · Reef · Glow through 0.35 · Reef · Backdrop GREY</sub>
+
+### Reef · Coral bloom · 2026-12-08 03:32
+
+<img src="jmxe5900b.jpg" width="240">
+
+really bad. clipping / overlapping snd super busy, floating with unnatural movements. awful shape
+
+<sub>Screen · Vignette 0.20 · Glow · Tilt-shift 0.6 · PS1 · Fog 0.90 · Stage · Shading SOFT · Stage · Lights ONE · Camera · Distance 7.0 · Camera · Height 10 · Camera · Lens 30° · Reef · Species 143 · Reef · Body FAN · Reef · Palette EMBER · Reef · Coat FRILL · Reef · Coat amount 3000 · Reef · Coat length 0.55 · Reef · Coat width 0.40 · Reef · Accent parts TUBE · Reef · Accent amount 0.25 · Reef · Where HEAD · Reef · Layer 2 amount 1600 · Reef · Layer 2 length 0.40 · Reef · Layer 2 width 0.60 · Reef · Colour LIGHT · Reef · Layer 3 BEAD · Reef · Where MIDDLE · Reef · Layer 3 amount 700 · Reef · Layer 3 length 0.10 · Reef · Layer 3 width 0.20 · Reef · Colour RAMP · Reef · Ruffle width 0.37 · Reef · Ruffle waves 7.0 · Reef · Ruffle 2 width 0.40 · Reef · Ruffle 2 waves 5.5 · Reef · Ruffle 2 depth 0.80 · Reef · Ruffle 2 base RAMP 1 · Reef · Ruffle 2 edge BODY · Reef · Colour by SPECKLE · Reef · Variety 0.05 · Reef · Taper 0.15 · Reef · Splay 0.05 · Reef · Thickness 0.85 · Reef · Curl 0.05 · Reef · Branching 0.45 · Reef · Bend 0.25 · Reef · Wave 0.10 · Reef · Sway 0.04 · Reef · Relief 0.80 · Reef · Relief size 0.60 · Reef · Grain to ridges 1.00 · Reef · Wax 0.15 · Reef · Studio light 1.00 · Reef · Glow through 0.65 · Reef · Backdrop GREY</sub>
+
+### Reef · Coral bloom · 2026-12-08 03:32
+
+<img src="jmxe58gfj.jpg" width="240">
+
+cool but weird shape and too busy
+
+<sub>Screen · Vignette 0.20 · Glow · Tilt-shift 0.6 · PS1 · Fog 0.90 · Stage · Shading SOFT · Stage · Lights ONE · Camera · Distance 7.0 · Camera · Height 10 · Camera · Lens 30° · Reef · Species 306 · Reef · Body FAN · Reef · Palette VELVET · Reef · Coat FRILL · Reef · Where EDGES · Reef · Coat amount 3000 · Reef · Coat length 0.10 · Reef · Coat width 0.40 · Reef · Accent parts HAIR · Reef · Accent amount 0.25 · Reef · Layer 2 HAIR · Reef · Where HEAD · Reef · Layer 2 amount 1600 · Reef · Layer 2 length 0.40 · Reef · Layer 2 width 0.60 · Reef · Colour LIGHT · Reef · Layer 3 HAIR · Reef · Where MIDDLE · Reef · Layer 3 amount 1400 · Reef · Layer 3 length 0.20 · Reef · Layer 3 width 0.30 · Reef · Colour TIP · Reef · Fur 0.65 · Reef · Fur fineness 3.50 · Reef · Ruffle EDGES · Reef · Ruffle width 0.22 · Reef · Ruffle waves 13.0 · Reef · Ruffle depth 0.55 · Reef · Ruffle edge TIP · Reef · Ruffle 2 width 0.23 · Reef · Ruffle 2 waves 16.5 · Reef · Ruffle 2 depth 0.50 · Reef · Ruffle 2 base RAMP 1 · Reef · Ruffle 2 edge BODY · Reef · Tips 0.55 · Reef · Variety 0.60 · Reef · Taper 0.30 · Reef · Splay 0.05 · Reef · Comb 1.0 · Reef · Thickness 1.15 · Reef · Curl 0.20 · Reef · Branching 0.75 · Reef · Bend 0.30 · Reef · Wave 0.00 · Reef · Sway 0.10 · Reef · Relief 1.00 · Reef · Relief size 1.65 · Reef · Grain to ridges 0.15 · Reef · Wax 0.15 · Reef · Studio light 1.00 · Reef · Glow through 0.30 · Reef · Backdrop GREY</sub>
+
+### Reef · Coral bloom · 2026-12-08 03:31
+
+<img src="jmxe56oj9.jpg" width="240">
+
+very cool but floaty and clipping / unnatural movements
+
+<sub>Screen · Vignette 0.20 · Glow · Tilt-shift 0.6 · PS1 · Fog 0.90 · Stage · Shading SOFT · Stage · Lights ONE · Camera · Distance 7.0 · Camera · Height 10 · Camera · Lens 30° · Reef · Species 295 · Reef · Body BLOBS · Reef · Palette LAGOON · Reef · Coat TUBE · Reef · Coat amount 3000 · Reef · Coat length 0.20 · Reef · Coat width 0.45 · Reef · Accent parts SPINE · Reef · Where RIDGE · Reef · Layer 2 amount 1300 · Reef · Layer 2 length 0.15 · Reef · Layer 2 width 0.15 · Reef · Colour BODY · Reef · Where ALL · Reef · Layer 3 amount 1200 · Reef · Layer 3 width 0.35 · Reef · Colour BODY · Reef · Ruffle waves 5.0 · Reef · Ruffle depth 0.90 · Reef · Ruffle base BODY · Reef · Ruffle edge RAMP 1 · Reef · Ruffle 2 width 0.40 · Reef · Ruffle 2 waves 9.5 · Reef · Ruffle 2 depth 0.70 · Reef · Ruffle 2 edge RAMP 1 · Reef · Colour by SPECKLE · Reef · Variety 0.50 · Reef · Taper 0.35 · Reef · Splay 0.10 · Reef · Thickness 1.30 · Reef · Curl 0.85 · Reef · Bend 0.45 · Reef · Wave 0.15 · Reef · Sway 0.04 · Reef · Relief 0.65 · Reef · Relief size 1.90 · Reef · Grain to ridges 0.15 · Reef · Wax 0.15 · Reef · Studio light 1.00 · Reef · Glow through 0.55 · Reef · Backdrop GREY</sub>
+
+### Reef · Coral bloom · 2026-12-08 03:30
+
+<img src="jmxe561hx.jpg" width="240">
+
+pretty with a cool shape, but a weird bulge in the middle
+
+<sub>Screen · Vignette 0.20 · Glow · Tilt-shift 0.6 · PS1 · Fog 0.90 · Stage · Shading SOFT · Stage · Lights ONE · Camera · Distance 7.0 · Camera · Height 10 · Camera · Lens 30° · Reef · Species 94 · Reef · Body CORAL · Reef · Palette EMBER · Reef · Coat CUP · Reef · Where ENDS · Reef · Coat amount 3000 · Reef · Coat width 0.35 · Reef · Colour BODY · Reef · Accent parts HAIR · Reef · Layer 2 PETAL · Reef · Where RIDGE · Reef · Layer 2 amount 1300 · Reef · Layer 2 length 0.15 · Reef · Layer 2 width 0.15 · Reef · Colour BODY · Reef · Where ALL · Reef · Layer 3 amount 1200 · Reef · Layer 3 width 0.35 · Reef · Colour BODY · Reef · Ruffle ALL ROUND · Reef · Ruffle width 0.46 · Reef · Ruffle waves 4.0 · Reef · Ruffle depth 0.75 · Reef · Ruffle edge RAMP 1 · Reef · Ruffle 2 RIDGE · Reef · Ruffle 2 width 0.18 · Reef · Ruffle 2 waves 7.0 · Reef · Ruffle 2 depth 0.90 · Reef · Ruffle 2 edge RAMP 1 · Reef · Colour by LENGTH · Reef · Variety 0.10 · Reef · Taper 1.00 · Reef · Splay 0.15 · Reef · Thickness 1.65 · Reef · Curl 0.95 · Reef · Branching 0.65 · Reef · Bend 0.25 · Reef · Wave 0.15 · Reef · Sway 0.04 · Reef · Relief 0.20 · Reef · Relief size 1.25 · Reef · Grain to ridges 0.30 · Reef · Wax 0.15 · Reef · Studio light 1.00 · Reef · Glow through 0.55 · Reef · Backdrop GREY</sub>
+
+### Reef · Coral bloom · 2026-12-08 03:29
+
+<img src="jmxe5442k.jpg" width="240">
+
+lots of clipping here not a great shape
+
+<sub>Screen · Vignette 0.20 · Glow · Tilt-shift 0.6 · PS1 · Fog 0.90 · Stage · Shading SOFT · Stage · Lights ONE · Camera · Distance 7.0 · Camera · Height 10 · Camera · Lens 30° · Reef · Species 910 · Reef · Body STAR · Reef · Coat CUP · Reef · Coat amount 3000 · Reef · Coat length 0.25 · Reef · Coat width 0.30 · Reef · Colour LIGHT · Reef · Accent parts STALK · Reef · Layer 2 HAIR · Reef · Where HEAD · Reef · Layer 2 amount 1400 · Reef · Layer 2 length 0.45 · Reef · Layer 2 width 0.25 · Reef · Colour BODY · Reef · Where ALL · Reef · Layer 3 amount 1200 · Reef · Layer 3 width 0.35 · Reef · Colour BODY · Reef · Ruffle width 0.33 · Reef · Ruffle waves 8.0 · Reef · Ruffle depth 1.00 · Reef · Ruffle base RAMP 1 · Reef · Ruffle edge RAMP 2 · Reef · Ruffle 2 width 0.44 · Reef · Ruffle 2 waves 13.5 · Reef · Ruffle 2 depth 0.25 · Reef · Ruffle 2 base RAMP 1 · Reef · Ruffle 2 edge BODY · Reef · Colour by SPECKLE · Reef · Variety 0.60 · Reef · Taper 0.85 · Reef · Thickness 0.70 · Reef · Curl 0.20 · Reef · Bend 0.30 · Reef · Wave 0.00 · Reef · Sway 0.08 · Reef · Relief 0.55 · Reef · Relief size 2.20 · Reef · Grain to ridges 0.55 · Reef · Wax 0.15 · Reef · Studio light 1.00 · Reef · Backdrop GREY</sub>
+
+### Reef · Coral bloom · 2026-12-08 03:28
+
+<img src="jmxe530jh.jpg" width="240">
+
+decent, but kinda feels like randomly placed balls
+
+<sub>Screen · Vignette 0.20 · Glow · Tilt-shift 0.6 · PS1 · Fog 0.90 · Stage · Shading SOFT · Stage · Lights ONE · Camera · Distance 7.0 · Camera · Height 10 · Camera · Lens 30° · Reef · Species 585 · Reef · Body BLOBS · Reef · Palette MOSS · Reef · Coat PETAL · Reef · Coat amount 3000 · Reef · Coat width 0.15 · Reef · Accent parts FRILL · Reef · Accent amount 0.30 · Reef · Layer 2 STALK · Reef · Layer 2 amount 800 · Reef · Layer 2 length 0.50 · Reef · Layer 2 width 0.40 · Reef · Colour RAMP · Reef · Where ALL · Reef · Layer 3 amount 1200 · Reef · Layer 3 width 0.35 · Reef · Colour BODY · Reef · Ruffle width 0.28 · Reef · Ruffle waves 10.0 · Reef · Ruffle depth 0.65 · Reef · Ruffle base BODY · Reef · Ruffle edge RAMP 2 · Reef · Ruffle 2 width 0.23 · Reef · Ruffle 2 waves 8.5 · Reef · Ruffle 2 depth 0.95 · Reef · Ruffle 2 base BODY · Reef · Ruffle 2 edge BODY · Reef · Colour by LENGTH · Reef · Tips 0.40 · Reef · Variety 0.70 · Reef · Taper 0.55 · Reef · Splay 0.25 · Reef · Thickness 1.30 · Reef · Curl 0.80 · Reef · Branching 0.80 · Reef · Bend 0.15 · Reef · Wave 0.00 · Reef · Sway 0.08 · Reef · Relief 0.30 · Reef · Relief size 0.70 · Reef · Grain to ridges 0.90 · Reef · Wax 0.15 · Reef · Studio light 1.00 · Reef · Glow through 0.35 · Reef · Backdrop GREY</sub>
+
+### Reef · Coral bloom · 2026-12-08 03:27
+
+<img src="jmxe524lw.jpg" width="240">
+
+very nice! maybe a little boring, but very pleasant
+
+<sub>Screen · Vignette 0.20 · Glow · Tilt-shift 0.6 · PS1 · Fog 0.90 · Stage · Shading SOFT · Stage · Lights ONE · Camera · Distance 7.0 · Camera · Height 10 · Camera · Lens 30° · Reef · Species 92 · Reef · Body CORAL · Reef · Palette EMBER · Reef · Coat CUP · Reef · Coat amount 3000 · Reef · Coat length 0.20 · Reef · Coat width 0.35 · Reef · Accent parts HAIR · Reef · Accent amount 0.40 · Reef · Where ALL · Reef · Layer 2 amount 400 · Reef · Layer 2 length 0.40 · Reef · Colour RAMP · Reef · Where ALL · Reef · Layer 3 amount 1200 · Reef · Layer 3 width 0.35 · Reef · Colour BODY · Reef · Ruffle width 0.46 · Reef · Ruffle waves 10.5 · Reef · Ruffle depth 0.90 · Reef · Ruffle edge BODY · Reef · Ruffle 2 width 0.38 · Reef · Ruffle 2 waves 17.0 · Reef · Ruffle 2 depth 0.75 · Reef · Ruffle 2 base RAMP 3 · Reef · Variety 0.10 · Reef · Taper 0.05 · Reef · Splay 0.45 · Reef · Comb -0.4 · Reef · Curl 0.10 · Reef · Branching 0.40 · Reef · Bend 0.20 · Reef · Wave 0.00 · Reef · Sway 0.06 · Reef · Relief 0.30 · Reef · Relief size 1.15 · Reef · Grain to ridges 0.65 · Reef · Wax 0.15 · Reef · Studio light 1.00 · Reef · Backdrop GREY</sub>
+
+### Reef · Coral bloom · 2026-12-08 03:26
+
+<img src="jmxe50rm5.jpg" width="240">
+
+this one is really nice. still some overlapping / clipping elements. but a big improvement. love the gradient and shape
+
+<sub>Screen · Vignette 0.20 · Glow · Tilt-shift 0.6 · PS1 · Fog 0.90 · Stage · Shading SOFT · Stage · Lights ONE · Camera · Distance 7.0 · Camera · Height 10 · Camera · Lens 30° · Reef · Species 690 · Reef · Body CORAL · Reef · Palette URCHIN · Reef · Coat CUP · Reef · Coat amount 3000 · Reef · Coat length 0.50 · Reef · Coat width 0.15 · Reef · Accent parts SPINE · Reef · Accent amount 0.40 · Reef · Layer 2 FRILL · Reef · Layer 2 amount 1400 · Reef · Layer 2 length 0.15 · Reef · Layer 2 width 0.50 · Reef · Layer 3 HAIR · Reef · Where ALL · Reef · Layer 3 amount 1200 · Reef · Layer 3 width 0.35 · Reef · Colour BODY · Reef · Ruffle width 0.21 · Reef · Ruffle waves 14.0 · Reef · Ruffle depth 0.40 · Reef · Ruffle base BODY · Reef · Ruffle edge BODY · Reef · Ruffle 2 width 0.34 · Reef · Ruffle 2 waves 16.5 · Reef · Ruffle 2 depth 0.55 · Reef · Ruffle 2 base RAMP 1 · Reef · Variety 0.30 · Reef · Taper 0.25 · Reef · Splay 0.35 · Reef · Comb 0.9 · Reef · Thickness 1.35 · Reef · Curl 0.15 · Reef · Branching 0.10 · Reef · Wave 0.00 · Reef · Sway 0.06 · Reef · Relief 0.65 · Reef · Relief size 2.15 · Reef · Grain to ridges 0.30 · Reef · Wax 0.15 · Reef · Studio light 1.00 · Reef · Glow through 0.35 · Reef · Backdrop GREY</sub>
+
 ### Reef · Coral bloom · 2026-12-08 02:20
 
 <img src="jmxe2o6wd.jpg" width="240">
