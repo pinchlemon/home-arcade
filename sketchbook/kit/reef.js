@@ -243,8 +243,8 @@ gl_Position = projectionMatrix * mvPosition;`;
   const VBODY = `#include <begin_vertex>
 vH = 0.0; vDark = aDark; vThick = aThick; vMot = position; vTan = vec3(0.0); vRuf = 0.0; float gg = smoothstep(aOrder, aOrder + 0.08, uGrow * 1.1);
 #ifdef REEF_FUR
-vShell = aShell; vBase = position; vTan = normalize(normalMatrix * normal); vH = aShell; vRuf = step(0.01, uFurHead) * smoothstep(0.16, 0.02, aOrder);   // vRuf here: how much is head
-transformed += normal * aShell * uFur * (1.0 + uFurHead * smoothstep(0.16, 0.02, aOrder));   // longer at the head (Head fur)
+vShell = aShell; vBase = position; vTan = normalize(normalMatrix * normal); vH = aShell; vRuf = step(0.01, uFurHead) * smoothstep(0.42, 0.0, aOrder);   // vRuf here: how much is head
+transformed += normal * aShell * uFur * (1.0 + uFurHead * smoothstep(0.42, 0.0, aOrder));   // longer at the head (Head fur)
 transformed += (uCurrent + vec3(sin(uTime * uSpeed + position.x * 3.0), 0.0, cos(uTime * uSpeed * 0.8 + position.z * 3.0)) * uSway) * aShell * aShell * uFur * 2.0;
 #endif
 #ifdef REEF_RUFFLE
@@ -704,23 +704,42 @@ transformedNormal = - transformedNormal;
       ];
       const m4 = new T.Matrix4(), qq = new T.Quaternion(), qs = new T.Quaternion(), sc = V(), col = new T.Color(), xa = V();
       let reach = 0.05;
+      // how wide a part is for its length (kinds: SPINE BEAD TUBE CUP PETAL HAIR STALK FRILL)
+      const wOf = (kk, L, wid) => kk === 1 ? L : kk === 5 ? L * wid * 0.5 : kk === 6 ? L * Math.max(0.5, wid * 2.5) : kk === 7 ? L * wid * 3 : L * wid * (kk === 3 ? 1.6 : kk === 4 ? 2.4 : 1);
+      const thin = (kk) => kk === 0 || kk === 5 || kk === 7;   // spines and hairs make a pelt that may cross; frills follow the body
+      // Solid parts (beads, tubes, cups, petals, stalks), all layers together: each is sized to the room around it, so
+      // neighbours only just touch instead of passing through each other; where there isn't room for half of one, none
+      const spreadK = v('reef.spread', 0.7), touch = 0.75 + 0.3 * spreadK;
+      let solidH = 1e-3; for (const Ly of layers) for (const kk of [Ly.part, Ly.accent > 0 ? v('reef.accentPart', 1) : -1]) if (kk >= 0 && !thin(kk)) solidH = Math.max(solidH, wOf(kk, Ly.len * S, Ly.wid));
+      const solid = new Map(), sKey = (a, b, c) => a + ',' + b + ',' + c, sCell = (p) => [Math.floor(p.x / solidH), Math.floor(p.y / solidH), Math.floor(p.z / solidH)];
+      const room = (p) => { const [a, b, c] = sCell(p); let best = Infinity;
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (const q of solid.get(sKey(a + i, b + j, c + k)) || []) best = Math.min(best, q.p.distanceTo(p) / touch - q.r);
+        return best; };
+      const addSolid = (p, r) => { const key = sKey(...sCell(p)); if (!solid.has(key)) solid.set(key, []); solid.get(key).push({ p, r }); };
       layers.forEach((Ly) => {
         if (Ly.part < 0 || Ly.n < 1) return;
         const N = Math.round(Ly.n * detail), len0 = Ly.len * S, lists = [[], []], kinds = [Ly.part, v('reef.accentPart', 1)];
         reach = Math.max(reach, len0);
         // Spread: parts keep a little apart (no two bases closer than part of their width), so crowded patches thin out instead of piling up
         const gap = new Map(), gk = (p, h) => Math.floor(p.x / h) + ',' + Math.floor(p.y / h) + ',' + Math.floor(p.z / h);
-        const wOf = (kk, L) => kk === 1 ? L : kk === 5 ? L * Ly.wid * 0.5 : kk === 6 ? L * Math.max(0.5, Ly.wid * 2.5) : kk === 7 ? L * Ly.wid * 3 : L * Ly.wid * (kk === 3 ? 1.6 : kk === 4 ? 2.4 : 1);
-        const gh = Math.max(1e-3, wOf(Ly.part, len0) * 0.9);
+        const gh = Math.max(1e-3, wOf(Ly.part, len0, Ly.wid) * 0.9);
         for (let tries = 0; tries < N * 8 && lists[0].length + lists[1].length < N; tries++) {
           const x = zoned(Ly.where); if (!x) continue;
           const k = rnd() < Ly.accent ? 1 : 0, kk = kinds[k], t = x.t;
-          const spread = v('reef.spread', 0.7); if (spread > 0 && kk !== 7) { const need = wOf(kk, len0) * 0.45 * spread; let close = false; const b = gk(x.p, gh).split(',').map(Number);
+          const spread = spreadK; if (spread > 0 && thin(kk) && kk !== 7) { const need = wOf(kk, len0, Ly.wid) * 0.45 * spread; let close = false; const b = gk(x.p, gh).split(',').map(Number);
             for (let a = -1; a <= 1 && !close; a++) for (let c = -1; c <= 1 && !close; c++) for (let e = -1; e <= 1 && !close; e++) for (const q of gap.get((b[0] + a) + ',' + (b[1] + c) + ',' + (b[2] + e)) || []) if (q.distanceTo(x.p) < need) { close = true; break; }
             if (close) continue; const key = gk(x.p, gh); if (!gap.has(key)) gap.set(key, []); gap.get(key).push(x.p); }
           const dir = x.n.clone().addScaledVector(x.along, kk === 7 ? 0 : comb).add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(splay * (kk === 7 ? 0.5 : 2))).normalize();
+          const dn = dir.dot(x.n); if (kk !== 7 && dn < 0.35) dir.addScaledVector(x.n, 0.35 - dn).normalize();   // never leaning back into the body
           const prof = Ly.where === 6 || Ly.where === 8 ? 1 : 1 - taper * (kind === 0 ? Math.pow(Math.abs(t * 2 - 1), 1.5) : t * 0.6);
-          const L1 = len0 * Math.max(0.15, prof) * (1 - variety * 0.5 + variety * rnd()) * (k ? 0.45 : 1);
+          let L1 = len0 * Math.max(0.15, prof) * (1 - variety * 0.5 + variety * rnd()) * (k ? 0.45 : 1);
+          let r1 = 0;
+          if (spread > 0 && !thin(kk)) { r1 = wOf(kk, L1, Ly.wid) / 2; const fit = room(x.p); if (fit < r1 * 0.45) continue; if (fit < r1) { L1 *= fit / r1; r1 = fit; } }
+          if (kk !== 7) {   // a part that would reach into another branch of the body is shortened, or left out
+            let ok = false; for (let h = 0; h < 2 && !ok; h++) { if (!inside(x.p.clone().addScaledVector(dir, L1), -1) && !inside(x.p.clone().addScaledVector(dir, L1 * 0.5), -1)) ok = true; else { L1 *= 0.5; r1 *= 0.5; } }
+            if (!ok) continue;
+          }
+          if (r1 > 0) addSolid(x.p, r1);
           lists[k].push({ p: x.p, dir, along: x.along, L: L1, t, r: rnd(), spin: rnd() * Math.PI * 2, si: x.si });
         }
         let maxL = 1e-6; for (const l of lists) for (const e of l) maxL = Math.max(maxL, e.L);
@@ -735,7 +754,7 @@ transformedNormal = - transformedNormal;
               let ang = Math.atan2(xa.clone().cross(want).dot(e.dir), xa.dot(want)); ang += Math.sin(e.t * 90) * 0.5; qs.setFromAxisAngle(up, ang);
             } else qs.setFromAxisAngle(up, e.spin);
             qq.multiply(qs);
-            const w = kk === 1 ? e.L : kk === 5 ? e.L * Ly.wid * 0.5 : kk === 6 ? e.L * Math.max(0.5, Ly.wid * 2.5) : kk === 7 ? e.L * Ly.wid * 3 : e.L * Ly.wid * (kk === 3 ? 1.6 : kk === 4 ? 2.4 : 1);
+            const w = wOf(kk, e.L, Ly.wid);
             m4.compose(e.p, qq, sc.set(w, e.L, w)); im.setMatrixAt(i, m4);
             if (k) col.copy(tipC).lerp(ramp[2], 0.15);
             else if (Ly.col === 1) col.copy(tipC).lerp(ramp[2], e.r * 0.25);
@@ -983,7 +1002,9 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
     // sometimes a ruffle or two, and finer fur
     Object.assign(vals, { 'reef.ruf': r() < 0.45 ? 1 + pick(4) : 0, 'reef.rufWidth': 0.15 + r() * 0.35, 'reef.rufWaves': 4 + r() * 14, 'reef.rufDepth': 0.2 + r() * 0.8, 'reef.rufIn': pick(5), 'reef.rufOut': pick(5),
       'reef.ruf2': r() < 0.25 ? 1 + pick(4) : 0, 'reef.ruf2Width': 0.15 + r() * 0.35, 'reef.ruf2Waves': 4 + r() * 14, 'reef.ruf2Depth': 0.2 + r() * 0.8, 'reef.ruf2In': pick(5), 'reef.ruf2Out': pick(5),
-      'reef.furFine': vals['reef.fur'] ? 1 + r() * 2.5 : 1 });
+      'reef.furFine': vals['reef.fur'] ? 1 + r() * 2.5 : 1,
+      // a head now and then: a small bulb on a worm, longer fur at one end only when there is fur
+      'reef.head': body === 0 && r() < 0.3 ? 0.3 + r() * 0.35 : 0, 'reef.furHead': vals['reef.fur'] && r() < 0.25 ? 0.4 + r() * 0.8 : 0 });
     return vals;
   };
   const KNOBS = () => [
