@@ -225,7 +225,7 @@ float hh = clamp(position.y, 0.0, 1.0); vH = hh; vDark = aDark * (1.0 - 0.6 * hh
 #ifdef REEF_SEGS
   mvPosition.xyz = segMove(mvPosition.xyz); base = segMove(base);   // carried by its segment
 #endif
-  float ph = dot(base, vec3(1.7, 2.3, 1.3));
+  float ph = dot(base, vec3(0.55, 0.75, 0.45));   // slow across the body: neighbours sway together instead of into each other
   // pulled back toward the base: ripples going by, waves travelling along the body, a hand close by (Shy)
   float back = uWave * pow(0.5 + 0.5 * sin(aOrder * uWaveK - uTime * uSpeed * 1.4), 6.0) - 0.06 * sin(uTime * uSpeed * 0.7 + ph);
   for (int i = 0; i < 4; i++) { float age = uTime - uRip[i].w; if (age > 0.0 && age < 3.0) { float d = length(base - uRip[i].xyz) - age * 2.2;
@@ -399,8 +399,13 @@ transformedNormal = - transformedNormal;
     const c = V(), Tg = V(), U = V(), Sd = V(), n = V(), out = V(), rn = V(), p = V(), cc = new T.Color();
     const lenOf = (run) => run.reduce((a, r) => a + r.s.a.distanceTo(r.s.b), 0), want = runs.reduce((a, run) => a + Math.min(700, lenOf(run) * waves * 14), 0) * angles.length * (M + 1);
     const thin = Math.min(1, (qLevel() >= 2 ? 50000 : 25000) / Math.max(1, want));   // a budget of points: big branching bodies get coarser frills
+    // how far a point is from the skin of the body's other branches: a frill narrows where it would meet one
+    const skinGap = (q, mine) => { let best = Infinity; for (let i = 0; i < segs.length; i++) { if (mine.has(i)) continue; const s = segs[i], ab = Tmp.subVectors(s.b, s.a), L2 = ab.lengthSq();
+      const u = L2 > 1e-10 ? Math.max(0, Math.min(1, Tmp2.subVectors(q, s.a).dot(ab) / L2)) : 0; best = Math.min(best, Tmp2.copy(s.a).addScaledVector(ab, u).distanceTo(q) - (s.ra + (s.rb - s.ra) * u)); } return best; };
+    const Tmp = V(), Tmp2 = V(), edge = V();
     for (const run of runs) {
       const len = lenOf(run); if (len < 1e-3) continue;
+      const mine = new Set(run.map(r => r.i));
       const N = Math.max(12, Math.min(700, Math.round(len * waves * 14 * thin)));
       for (const ang of angles) {
         const phase = rnd() * 6.28, base0 = pos.length / 3; strips.push({ base0, N }); let ballAt = -1;
@@ -414,7 +419,9 @@ transformedNormal = - transformedNormal;
           U.set(0, 1, 0); if (Math.abs(Tg.y) > 0.95) U.set(0, 0, 1); U.addScaledVector(Tg, -U.dot(Tg)).normalize(); Sd.crossVectors(Tg, U).normalize();
           n.copy(U).multiplyScalar(Math.cos(ang)).addScaledVector(Sd, Math.sin(ang)).normalize();
           out.copy(n).addScaledVector(U, where === 2 ? 0.15 : 0).normalize(); rn.crossVectors(Tg, out).normalize();   // standing straight out of the surface
-          const env = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.03) / 0.94)))), 0.45), scallop = 0.8 + 0.2 * Math.pow(Math.sin(sAt * waves * Math.PI + phase * 0.5), 2), w = W * env * scallop * (0.85 + 0.3 * Math.sin(u * 13 + phase));   // rounded lobes along its edge
+          const env = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.03) / 0.94)))), 0.45), scallop = 0.8 + 0.2 * Math.pow(Math.sin(sAt * waves * Math.PI + phase * 0.5), 2), w0 = W * env * scallop * (0.85 + 0.3 * Math.sin(u * 13 + phase));   // rounded lobes along its edge
+          edge.copy(c).addScaledVector(n, r * 0.9).addScaledVector(out, w0); const g1 = skinGap(edge, mine), g2 = skinGap(edge.copy(c).addScaledVector(n, r * 0.9).addScaledVector(out, w0 * 0.5), mine);
+          const clear = Math.max(0, Math.min(1, Math.min(g1, g2) / (W * 0.6 + 1e-6))), w = w0 * clear * clear * (3 - 2 * clear);   // fades out where it would run into another branch, so frills never cross
           if (sAt - ballAt > W * 0.5) { ballAt = sAt; balls.push({ c: c.clone().addScaledVector(n, r * 0.9).addScaledVector(out, w * 0.45), r: w * 0.42 + 1e-4, tag }); }   // stand-ins for shading what's near it
           for (let m = 0; m <= M; m++) {
             const vv = m / M, ph = sAt * waves * Math.PI * 2 + phase + Math.sin(sAt * 3.1) * 1.3 + Math.sin(sAt * 7.7 + phase) * 0.7,
@@ -997,7 +1004,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
     const vals = { 'reef.body': body, 'reef.part': part, 'reef.where': r() < 0.7 ? 0 : pick(P.WHERE.length), 'reef.col': r() < 0.7 ? 0 : pick(4), 'reef.accentPart': pick(P.PARTS.length), 'reef.accent': r() < 0.6 ? 0 : 0.1 + r() * 0.3, 'reef.palette': pick(P.PALS.length),
       'reef.colourBy': pick(3), 'reef.len': part === 1 ? 0.05 + r() * 0.15 : 0.1 + r() * 0.45, 'reef.width': 0.1 + r() * 0.4, 'reef.splay': r() * 0.6, 'reef.comb': r() < 0.5 ? 0 : (r() - 0.3) * 1.4,
       'reef.taper': r(), 'reef.variety': r() * 0.8, 'reef.curl': r() * 1.2, 'reef.branch': r(), 'reef.thick': 0.6 + r() * 1.1, 'reef.tips': r() < 0.5 ? 0 : r(), 'reef.seed': 1 + pick(999),
-      'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.2 + r() * 0.7, 'reef.wave': r() * 0.6, 'reef.sss': 0.3 + r() * 0.4, 'reef.relief': 0.2 + r() * 0.9, 'reef.reliefSize': 0.5 + r() * 1.8, 'reef.ridges': r(),
+      'reef.fur': r() < 0.5 ? 0 : 0.3 + r() * 0.9, 'reef.bend': 0.12 + r() * 0.33, 'reef.wave': r() < 0.65 ? 0 : 0.08 + r() * 0.22, 'reef.sway': 0.03 + r() * 0.07, 'reef.sss': 0.3 + r() * 0.4, 'reef.relief': 0.2 + r() * 0.9, 'reef.reliefSize': 0.5 + r() * 1.8, 'reef.ridges': r(),
       ...lay('reef.l2', r() < 0.75), ...lay('reef.l3', r() < 0.4) };
     // sometimes a ruffle or two, and finer fur
     Object.assign(vals, { 'reef.ruf': r() < 0.45 ? 1 + pick(4) : 0, 'reef.rufWidth': 0.15 + r() * 0.35, 'reef.rufWaves': 4 + r() * 14, 'reef.rufDepth': 0.2 + r() * 0.8, 'reef.rufIn': pick(5), 'reef.rufOut': pick(5),
