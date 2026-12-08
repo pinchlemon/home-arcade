@@ -10,7 +10,8 @@ export const CODE_GAMES = [
   { name: 'Phosphor: Dream', path: '../phosphor-dream/', kind: 'PICO-8 · 128×128', size: '96 KB', file: 'phosphor-dream' },
   { name: 'Purgatory Bowl', path: '../purgatory-bowl/', kind: '3D · three.js + cannon', size: '287 KB', file: 'purgatory-bowl' },
   { name: 'Circuit Crush', path: '../circuit-crush/', kind: '2D · Canvas · study game', size: '371 KB', file: 'circuit-crush' },
-  { name: 'Night Rack', path: '../night-rack/', kind: '3D · three.js · modular synth', size: '1.2 MB', file: 'night-rack' }
+  { name: 'Night Rack', path: '../night-rack/', kind: '3D · three.js · modular synth', size: '1.2 MB', file: 'night-rack' },
+  { name: 'Mastermind FPGA', path: '../mastermind-fpga/', kind: 'Lab guide · breadboard layout', size: '25 KB', file: 'mastermind-fpga' }
 ];
 // games made with New game (newGame.js): the ones on this phone, then (once loaded) the ones listed in games/index.json on GitHub
 import * as made from './newGame.js';
