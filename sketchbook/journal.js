@@ -19,7 +19,26 @@ const tx = (mode, fn) => db().then(d => new Promise((ok, no) => {
   t.oncomplete = () => ok(out && out.result !== undefined ? out.result : undefined); t.onerror = () => no(t.error);
 }));
 export const all = () => tx('readonly', s => s.getAll()).then(list => (list || []).sort((a, b) => b.t - a.t));
-export const put = (e) => tx('readwrite', s => s.put({ ...e, pushed: false })).then(() => recount(true));
+export async function put(e) {
+  const x = { ...e, pushed: false };
+  if (!x.shotBytes) x.shotBytes = await bytesOf(x);
+  await tx('readwrite', s => s.put(x));
+  return recount(true);
+}
+// the picture's bytes. Kept beside the Blob since Safari can refuse to read a stored Blob from another page
+// (NotFoundError), which is how Sync, in the app, reads them. null if it can't be read.
+export async function bytesOf(e) {
+  if (e.shotBytes) return new Uint8Array(e.shotBytes);
+  if (!e.shot) return null;
+  try { return new Uint8Array(await e.shot.arrayBuffer()); } catch (err) { return null; }
+}
+// once, in the Studio: give older snapshots their bytes (unchanged otherwise)
+export async function addBytes() {
+  for (const e of await all()) {
+    if (e.shotBytes || !e.shot) continue;
+    const b = await bytesOf(e); if (b) await tx('readwrite', s => s.put({ ...e, shotBytes: b }));
+  }
+}
 export const del = (id) => tx('readwrite', s => s.delete(id)).then(() => { const w = waiting(); if (!w.deleted.includes(id)) w.deleted.push(id); save(w); return recount(true); });
 
 // what waits for the next push
