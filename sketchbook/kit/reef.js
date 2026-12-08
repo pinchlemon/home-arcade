@@ -372,10 +372,9 @@ transformedNormal = - transformedNormal;
   let grad = null, gradN = 0;
   // the shadow pass draws the creature as moved by the same shader
   function depthMat(kind, U, segs) { return hook(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), kind, U, segs); }
-  // Quality: AUTO is PHONE on a phone or tablet, HIGH elsewhere. HIGH and ULTRA add shadows on itself, mottling,
+  // Quality: AUTO is HIGH everywhere (a phone like the iPhone 16 Pro runs it). HIGH and ULTRA add shadows on itself, mottling,
   // strand highlights and light through thin edges; ULTRA bigger shadow maps
-  const isPhone = /iPhone|iPad|Android/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  const qLevel = () => { const q = v('reef.quality', 0); return q === 0 ? (isPhone ? 1 : 2) : q; };
+  const qLevel = () => { const q = v('reef.quality', 0); return q === 0 ? 2 : q; };
   KIT.REEF_Q = qLevel;
   function material(col, vc, kind, U, segs) {
     const sh = v('stage.shade', 0), base = { color: col, vertexColors: vc, side: T.DoubleSide };
@@ -1051,7 +1050,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
     { id: 'reliefSize', label: 'Relief size', help: 'How big the bumps are', min: 0.2, max: 4, step: 0.05, value: 1 },
     { id: 'ridges', label: 'Grain to ridges', help: 'Round pores and grain, or fine ridges running across', min: 0, max: 1, step: 0.05, value: 0.5 },
     { id: 'wax', label: 'Wax', help: 'Light seeming to glow through the edges (soft, waxy)', min: 0, max: 1.2, step: 0.05, value: 0.3 },
-    { id: 'quality', label: 'Quality', help: 'AUTO (PHONE on a phone), PHONE, HIGH (shadows on itself, mottling, strands that shine, light through thin edges), ULTRA (sharper shadows)', min: 0, max: 3, step: 1, value: 0, fmt: (x) => ['AUTO', 'PHONE', 'HIGH', 'ULTRA'][x] },
+    { id: 'quality', label: 'Quality', help: 'AUTO (HIGH), PHONE (quicker), HIGH (shadows on itself, mottling, strands that shine, light through thin edges), ULTRA (sharper shadows)', min: 0, max: 3, step: 1, value: 0, fmt: (x) => ['AUTO', 'PHONE', 'HIGH', 'ULTRA'][x] },
     { id: 'studio', label: 'Studio light', help: 'Soft light from all round, like a photo studio, and film-like colour (Stage shade SOFT)', min: 0, max: 1.5, step: 0.05, value: 0 },
     { id: 'sss', label: 'Glow through', help: 'Shadows filled with the colour itself instead of grey, as if light passes through', min: 0, max: 1.5, step: 0.05, value: 0.4 },
     { id: 'backdrop', label: 'Backdrop', help: 'Studio sweep: LIGHT, DARK, WARM, NONE (the Stage sky), GREY', min: 0, max: BACKS.length - 1, step: 1, value: 0, fmt: (x) => BACKS[x][0] }
