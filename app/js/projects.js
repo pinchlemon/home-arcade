@@ -16,7 +16,8 @@ export const TOOLS = {
   'phosphor-dream': [],
   'purgatory-bowl': [],
   'circuit-crush': [],
-  'night-rack': []
+  'night-rack': [],
+  'mastermind-fpga': []
 };
 // games made with the old New game (none are on GitHub) keep their tile editor
 const MADE = ['scene', 'objects', 'logic', 'art', 'settings'];

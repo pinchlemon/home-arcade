@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mastermind breadboard layout</title>
+<style>@font-face{font-family:"Hedron Sans";src:url(../app/fonts/HedronSans-Regular.woff2) format("woff2");font-weight:400}@font-face{font-family:"Hedron Sans";src:url(../app/fonts/HedronSans-Medium.woff2) format("woff2");font-weight:500}@font-face{font-family:"Hedron Sans";src:url(../app/fonts/HedronSans-SemiBold.woff2) format("woff2");font-weight:600}</style>
+<style>
+/* VOICE: lab bench reference, precise and calm.
+   IDEA: a printed assembly drawing you tape next to the breadboard.
+   PICTURE: the two breadboards drawn hole by hole, every part in its real hole.
+   COLOUR/TYPE: breadboard ivory, ink, wire colours as the only colour; Hedron Sans.
+   LAYOUT: drawing first, then a hole-by-hole table per board. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#141413);--ink:light-dark(#1d1d1b,#ecebe6);--mut:light-dark(#66645c,#a9a79f);--line:light-dark(#dedbd2,#34332f);--card:light-dark(#fff,#1d1c1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hedron Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:600}
+h2{font-size:24px;margin:0 0 6px;font-weight:600}
+p{max-width:70ch;margin:0 0 12px}.mut{color:var(--mut)}
+.scroll{overflow-x:auto}code,.mono{font-family:ui-monospace,Menlo,monospace;font-size:.92em}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--card)}
+th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}th{font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<style>.back{display:inline-flex;align-items:center;min-height:44px;color:var(--mut);text-decoration:none;font-size:15px;margin:-8px 0 4px}.board{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:14px 0 18px}.board svg{display:block;min-width:960px;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin:8px 0 0}.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:22px;height:8px;border-radius:2px;display:inline-block}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:16px 0 0}.rules div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:15px}.rules b{display:block;margin-bottom:2px}</style>
+<section class="band">
+  <a class="back" href="../app/">‹ Hedron</a>
+  <h1>Mastermind breadboard layout</h1>
+  <p>One Digilent board with four strips. Turn it so the strips run left to right and the binding posts are on your left. The <b>top strip</b> holds every LED, the <b>bottom strip</b> holds the 8 buttons, and the dock rests on the two middle strips, so every wire is short. Each part goes in exactly the hole shown. The pin names on the wires (F5, G5, …) are the labels on the back of the dock.</p>
+  <div class="rules">
+    <div><b>One column per LED color</b>LED leg sits in the half away from the dock. A resistor bridges the middle gap in the same column. The wire from the dock goes in the half nearest the dock, so wires never cross the LEDs.</div>
+    <div><b>Rows a–e and f–j are separate</b>Each group of 5 holes in a column is connected inside the board. The middle gap breaks the connection, and that's why the resistor goes across it.</div>
+    <div><b>Put paper under the dock</b>The solder points on the back of the dock could poke into the breadboard holes and short pins together. Rest it on a folded sheet of paper or thin cardboard.</div>
+  </div>
+  <div class="board scroll" style="margin-top:18px"><svg viewBox="0 0 1000 560" role="img" aria-label="Digilent board turned sideways: LED strip on top, dock resting on the two middle strips, button strip on the bottom" style="min-width:640px">
+    <rect x="10" y="10" width="980" height="540" rx="14" fill="#1f5c3a"/>
+    <g font-family="Hedron Sans,system-ui,sans-serif" font-size="15" font-weight="600">
+      <circle cx="50" cy="90" r="16" fill="#2f78d0"/><circle cx="50" cy="210" r="16" fill="#e8c43a"/><circle cx="50" cy="330" r="16" fill="#e24b4a"/><circle cx="50" cy="450" r="16" fill="#222"/>
+      <text x="50" y="530" fill="#cfe3d6" text-anchor="middle" font-size="12">posts</text>
+      <rect x="100" y="28" width="870" height="14" rx="3" fill="#efece4"/><line x1="108" x2="962" y1="31" y2="31" stroke="#d33"/><line x1="108" x2="962" y1="39" y2="39" stroke="#36c"/>
+      <rect x="100" y="48" width="870" height="96" rx="4" fill="#f1ede2"/><rect x="100" y="93" width="870" height="6" fill="#d9d3c2"/>
+      <text x="535" y="76" text-anchor="middle" fill="#3b3830">Top strip: 12 LEDs (rows j–f)</text><text x="535" y="126" text-anchor="middle" fill="#3b3830" font-weight="400" font-size="13">wires land here, in row c, nearest the dock</text>
+      <rect x="100" y="150" width="870" height="14" rx="3" fill="#efece4"/><line x1="108" x2="962" y1="153" y2="153" stroke="#d33"/><line x1="108" x2="962" y1="161" y2="161" stroke="#36c"/>
+      <rect x="100" y="170" width="870" height="96" rx="4" fill="#f1ede2"/><rect x="100" y="215" width="870" height="6" fill="#d9d3c2"/>
+      <rect x="100" y="272" width="870" height="14" rx="3" fill="#efece4"/><line x1="108" x2="962" y1="275" y2="275" stroke="#d33"/><line x1="108" x2="962" y1="283" y2="283" stroke="#36c"/>
+      <rect x="100" y="292" width="870" height="96" rx="4" fill="#f1ede2"/><rect x="100" y="337" width="870" height="6" fill="#d9d3c2"/>
+      <text x="230" y="220" text-anchor="middle" fill="#9a9384" font-weight="400" font-size="13">unused</text><text x="230" y="342" text-anchor="middle" fill="#9a9384" font-weight="400" font-size="13">unused</text>
+      <rect x="100" y="394" width="870" height="14" rx="3" fill="#efece4"/><line x1="108" x2="962" y1="397" y2="397" stroke="#d33"/><line x1="108" x2="962" y1="405" y2="405" stroke="#36c"/>
+      <rect x="100" y="414" width="870" height="96" rx="4" fill="#f1ede2"/><rect x="100" y="459" width="870" height="6" fill="#d9d3c2"/>
+      <text x="535" y="438" text-anchor="middle" fill="#3b3830" font-weight="400" font-size="13">wires land here, in row h, nearest the dock</text><text x="535" y="492" text-anchor="middle" fill="#3b3830">Bottom strip: 8 buttons</text>
+      <rect x="100" y="516" width="870" height="14" rx="3" fill="#efece4"/><line x1="108" x2="962" y1="519" y2="519" stroke="#d33"/><line x1="108" x2="962" y1="527" y2="527" stroke="#36c"/>
+      <rect x="410" y="186" width="250" height="186" rx="10" fill="#d4d2cc" opacity=".9"/>
+      <rect x="400" y="196" width="270" height="170" rx="10" fill="#26262a"/>
+      <rect x="420" y="196" width="230" height="18" rx="3" fill="#111"/><rect x="420" y="348" width="230" height="18" rx="3" fill="#111"/>
+      <text x="535" y="250" text-anchor="middle" fill="#f1ede2">Tang dock</text>
+      <text x="535" y="274" text-anchor="middle" fill="#c9c5bb" font-weight="400" font-size="13">on folded paper</text>
+      <text x="535" y="232" text-anchor="middle" fill="#9fd8b4" font-weight="400" font-size="12">PMOD sockets face up</text>
+      <text x="535" y="340" text-anchor="middle" fill="#f0c66a" font-weight="400" font-size="12">40-pin header at the bottom</text>
+    </g>
+    <g stroke-width="3" fill="none" stroke-linecap="round"><path d="M450 196 C450 165, 300 150, 240 128" stroke="#e24b4a"/><path d="M535 196 L535 132" stroke="#2e9d4f"/><path d="M620 196 C620 165, 780 150, 840 128" stroke="#2f78d0"/>
+      <path d="M500 366 C500 400, 430 410, 380 430" stroke="#e0b400"/><path d="M570 366 C570 400, 620 410, 640 430" stroke="#e0b400"/></g>
+  </svg></div>
+  <p class="mut" style="margin-top:8px">Seen from where you sit: binding posts on the left, LEDs at the far side, buttons nearest you. Column 1 of each strip is on the left.</p>
+</section>
+
+<style>.cl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}.clg{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}.clg h3{font-size:16px;margin:4px 0 6px}
+.ckl{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;font-size:15px}.clg h3+.ckl{border-top:0}
+.ck{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#2e9d4f;cursor:pointer}.ckl:has(.ck:checked) span{color:var(--mut);text-decoration:line-through}
+td .ck{margin:0}.prog{font-weight:600;color:var(--ink)}
+.clr{margin-top:12px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}.clr:focus-visible{outline:3px solid #2f78d0}</style>
+<section class="band" style="padding-top:0" id="checklist">
+  <h2>Lab-day checklist</h2>
+  <p class="mut">Tick things off as you go. Ticks are saved on this device. <span id="prog" class="prog"></span></p>
+  <div class="cl"><div class="clg"><h3>Load the FPGA</h3><label class="ckl"><input type="checkbox" class="ck" data-k="s1"><span>Open the project: File → Open Project → the .gprj file</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s2"><span>Search mastermind_top.v for col0 (bug fix is in)</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s3"><span>Run All: finishes with no errors</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s4"><span>Plug the dock into the USB-Debugger port</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s5"><span>Programmer: Scan Device → SRAM Program → mastermind.fs → Program</span></label></div><div class="clg"><h3>Set up the bench</h3><label class="ckl"><input type="checkbox" class="ck" data-k="s6"><span>Board turned: strips left to right, binding posts on the left</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s7"><span>Photo of the pin labels on the back of the dock</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s8"><span>Paper on the middle strips, dock on top, taped down</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s9"><span>Ground wire to the blue rail above the top strip</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s10"><span>Ground wire to the blue rail below the bottom strip</span></label></div><div class="clg"><h3>Wire and test</h3><label class="ckl"><input type="checkbox" class="ck" data-k="s11"><span>All 8 buttons wired (rows in the bottom-strip table)</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s12"><span>Slot 1 wired. Test mode: reset, Undo, each color shows right</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s13"><span>Found which onboard button (S1 or S2) is reset</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s14"><span>Slots 2–4 wired. Test mode: all four slots match</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s15"><span>Feedback row wired. Test mode: green, green, white, white</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s16"><span>Full game played: guess, Enter, feedback correct</span></label><label class="ckl"><input type="checkbox" class="ck" data-k="s17"><span>Turn LEDs wired (optional). Test mode: all 4 on</span></label></div></div>
+  <button type="button" class="clr" id="clr">Clear all ticks</button>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>Top strip: LEDs</h2>
+  <p class="mut">12 RGB LEDs: 4 guess slots, 4 feedback, and 4 turn LEDs that use only their green leg. RGB leg order assumed: red, cathode (longest), green, blue.</p>
+  <div class="board scroll"><svg id="b1" viewBox="0 0 1064 430" role="img" aria-label="Top strip with 12 RGB LEDs, 28 resistors and wires to the dock"></svg></div>
+  <div class="legend">
+    <span><i class="sw" style="background:#d9a23a"></i>150 Ω resistor</span>
+    <span><i class="sw" style="background:#2f9e8f"></i>68 Ω resistor</span>
+    <span><i class="sw" style="background:#8a63c9"></i>330 Ω resistor</span>
+    <span><i class="sw" style="background:#222"></i>ground jumper</span>
+    <span><i class="sw" style="background:#a35bd6"></i>red–blue tie jumper</span>
+    <span><i class="sw" style="background:#e24b4a"></i><i class="sw" style="background:#2e9d4f"></i><i class="sw" style="background:#2f78d0"></i>wires from the dock (male-to-male, from the PMOD sockets)</span>
+  </div>
+  <div class="scroll" style="margin-top:16px"><table class="stack"><thead><tr><th>Done</th><th>Part</th><th>LED legs (row i)</th><th>Resistors (row f → row e)</th><th>Wires from dock → row c</th><th>Jumpers</th></tr></thead><tbody id="t1"></tbody></table></div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>Bottom strip: buttons</h2>
+  <p class="mut">The dock is above this strip, so the drawing is upside-down compared with the LED strip: wires come in from the top. 8 small 4-leg buttons, each straddling the middle gap. The dock wire goes on one corner and ground on the diagonally opposite corner, so the button works whichever way it's turned.</p>
+  <div class="board scroll"><svg id="b2" viewBox="0 0 1064 440" role="img" aria-label="Bottom strip with 8 buttons wired to the dock"></svg></div>
+  <div class="legend">
+    <span><i class="sw" style="background:#e0b400"></i>wires from the dock (female-to-male, from the 40-pin header)</span>
+    <span><i class="sw" style="background:#222"></i>ground jumper</span>
+  </div>
+  <div class="scroll" style="margin-top:16px"><table class="stack"><thead><tr><th>Done</th><th>Button</th><th>Legs</th><th>Wire from dock → row h</th><th>Ground jumper</th></tr></thead><tbody id="t2"></tbody></table></div>
+</section>
+
+<style>.cnt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.cnt div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.cnt b{font-size:28px;display:block;line-height:1.1}</style>
+<section class="band" style="padding-top:0">
+  <h2>Parts count</h2>
+  <div class="cnt">
+    <div><b>12</b>RGB LEDs (common cathode)</div>
+    <div><b>28</b>resistors: 4 × 150 Ω, 20 × 68 Ω, 4 × 330 Ω</div>
+    <div><b>8</b>4-leg push buttons</div>
+    <div><b>26</b>male-to-male wires to the PMOD sockets (24 signals + 2 ground)</div>
+    <div><b>8</b>female-to-male wires to the 40-pin header</div>
+    <div><b>24</b>short jumpers on the boards (12 LED ground, 4 tie, 8 button ground)</div>
+  </div>
+  <p class="mut" style="margin-top:14px">Ground: the LED strip uses the blue rail above it, and the button strip uses the blue rail below it. Run one ground wire from a PMOD GND hole to each (around the end of the strip, not over the LEDs). If a blue line has a gap in the middle, the rail is split: add a short jumper across the gap.</p>
+</section>
+
+<script>
+{
+const P=16,X0=36,OY=24,x=c=>X0+(c-1)*P;
+const R={a:92,b:108,c:124,d:140,e:156,f:204,g:220,h:236,i:252,j:268};
+const REAL={a:'j',b:'i',c:'h',d:'g',e:'f',f:'e',g:'d',h:'c',i:'b',j:'a'};const RL=k=>REAL[k];
+const RAIL={tp:44,tm:60,bm:300,bp:316};
+const RC={150:'#d9a23a',68:'#2f9e8f',330:'#8a63c9'};
+const WC={R:'#e24b4a',G:'#2e9d4f',B:'#2f78d0',RB:'#a35bd6',btn:'#e0b400'};
+
+function base(){
+  let s=`<rect x="14" y="${OY}" width="1036" height="316" rx="10" fill="#f1ede2" stroke="#cfc8b6"/>`;
+  s+=`<rect x="20" y="172" width="1024" height="16" fill="#e2dccb"/>`;
+  [['tp','#d33'],['tm','#36c'],['bm','#36c'],['bp','#d33']].forEach(([k,col])=>{
+    const y=RAIL[k], lab=(k==='tp'||k==='bp')?'+':'−';
+    s+=`<line x1="${x(1)-8}" x2="${x(63)+8}" y1="${y+(k[0]==='t'?(k==='tp'?-8:8):(k==='bm'?-8:8))}" y2="${y+(k[0]==='t'?(k==='tp'?-8:8):(k==='bm'?-8:8))}" stroke="${col}" stroke-width="1.5"/>`;
+    s+=`<text x="22" y="${y+4}" font-size="12" fill="${col}" font-weight="600">${lab}</text>`;
+    for(let c=1;c<=63;c++) s+=`<rect x="${x(c)-2.5}" y="${y-2.5}" width="5" height="5" fill="#8d877a"/>`;
+  });
+  Object.entries(R).forEach(([r,y])=>{
+    s+=`<text x="24" y="${y+4}" font-size="11" fill="#7c776b" font-family="ui-monospace,Menlo,monospace">${RL(r)}</text>`;
+    for(let c=1;c<=63;c++) s+=`<rect x="${x(c)-2.5}" y="${y-2.5}" width="5" height="5" fill="#8d877a"/>`;
+  });
+  for(let c=1;c<=63;c++) if(c===1||c%5===0){
+    s+=`<text x="${x(c)}" y="80" font-size="10" text-anchor="middle" fill="#7c776b" font-family="ui-monospace,Menlo,monospace">${c}</text>`;
+    s+=`<text x="${x(c)}" y="283" font-size="10" text-anchor="middle" fill="#7c776b" font-family="ui-monospace,Menlo,monospace">${c}</text>`;
+  }
+  return s;
+}
+const halo=(x1,y1,x2,y2,col,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width="${w+3}" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+const dot=(c,r,col='#1d1d1b')=>`<circle cx="${x(c)}" cy="${R[r]}" r="3.6" fill="${col}"/>`;
+const wire=(c,pin,col)=>halo(x(c),R.h,x(c),372,col,3)+`<circle cx="${x(c)}" cy="${R.h}" r="4" fill="${col}" stroke="#fff"/><text transform="translate(${x(c)+4},378) rotate(90)" font-size="12" font-family="ui-monospace,Menlo,monospace" font-weight="500" fill="currentColor">${pin}</text>`;
+const gndJ=c=>halo(x(c),R.a,x(c),RAIL.tm,'#222',2.5)+dot(c,'a','#222');
+const res=(c,v)=>`<line x1="${x(c)}" y1="${R.e}" x2="${x(c)}" y2="${R.f}" stroke="#9a9a9a" stroke-width="1.6"/><rect x="${x(c)-4.5}" y="169" width="9" height="22" rx="3" fill="${RC[v]}" stroke="#0003"/>`+dot(c,'e','#777')+dot(c,'f','#777');
+const feed=(c,txt)=>halo(x(c),RAIL.tm,x(c),6,'#222',3)+`<text x="${x(c)-8}" y="14" font-size="12" text-anchor="end" fill="currentColor">${txt}</text>`;
+
+// ---------------- board 1
+const L=[
+ {n:'Slot 1',c:3, t:'rgb',col:'#e24b4a',p:{R:'F5',G:'G5',B:'G7'}},
+ {n:'Slot 2',c:8, t:'rgb',col:'#e8c43a',p:{R:'G8',G:'H7',B:'H8'}},
+ {n:'Slot 3',c:13,t:'rgb',col:'#2f78d0',p:{R:'J5',G:'H5',B:'C10'}},
+ {n:'Slot 4',c:18,t:'rgb',col:'#c64ab0',p:{R:'C11',G:'B10',B:'B11'}},
+ {n:'Feedback 1',c:24,t:'fb',col:'#2e9d4f',p:{G:'D10',RB:'D11'}},
+ {n:'Feedback 2',c:29,t:'fb',col:'#2e9d4f',p:{G:'G10',RB:'G11'}},
+ {n:'Feedback 3',c:34,t:'fb',col:'#ffffff',p:{G:'A10',RB:'A11'}},
+ {n:'Feedback 4',c:39,t:'fb',col:'#ffffff',p:{G:'E10',RB:'E11'}},
+ {n:'Turn 8s',c:44,t:'turn',col:'#2e9d4f',p:{G:'K5'}},
+ {n:'Turn 4s',c:49,t:'turn',col:'#2e9d4f',p:{G:'L5'}},
+ {n:'Turn 2s',c:54,t:'turn',col:'#2e9d4f',p:{G:'L11'}},
+ {n:'Turn 1s',c:59,t:'turn',col:'#2e9d4f',p:{G:'K11'}}
+];
+let s1=base(), rows1='';
+L.forEach(d=>{
+  const cR=d.c,cK=d.c+1,cG=d.c+2,cB=d.c+3;
+  const vals=d.t==='rgb'?{R:150,G:68,B:68}:d.t==='fb'?{R:330,G:68,B:68}:{G:68};
+  Object.entries(vals).forEach(([k,v])=>{s1+=res({R:cR,G:cG,B:cB}[k],v)});
+  s1+=gndJ(cK);
+  let wires=[], jump=[`${RL('a')}${cK} → top − rail`];
+  if(d.t==='rgb'){[['R',cR],['G',cG],['B',cB]].forEach(([k,c])=>{s1+=wire(c,d.p[k],WC[k]);wires.push(`${d.p[k]} → ${RL('h')}${c} (${k})`)})}
+  if(d.t==='fb'){
+    s1+=`<path d="M${x(cR)} ${R.j} C ${x(cR)} 290, ${x(cB)} 290, ${x(cB)} ${R.j}" fill="none" stroke="#fff" stroke-width="5"/><path d="M${x(cR)} ${R.j} C ${x(cR)} 290, ${x(cB)} 290, ${x(cB)} ${R.j}" fill="none" stroke="${WC.RB}" stroke-width="2.5"/>`+dot(cR,'j',WC.RB)+dot(cB,'j',WC.RB);
+    s1+=wire(cR,d.p.RB,WC.RB)+wire(cG,d.p.G,WC.G);
+    wires.push(`${d.p.RB} → ${RL('h')}${cR} (red+blue)`,`${d.p.G} → ${RL('h')}${cG} (G)`); jump.push(`${RL('j')}${cR} → ${RL('j')}${cB} (ties red and blue)`);
+  }
+  if(d.t==='turn'){s1+=wire(cG,d.p.G,WC.G);wires.push(`${d.p.G} → ${RL('h')}${cG} (G)`)}
+  // LED body + legs
+  const cx=x(cR)+1.5*P, on=d.t==='turn'?[cK,cG]:[cR,cK,cG,cB];
+  s1+=`<circle cx="${cx}" cy="${R.b}" r="17" fill="${d.col}" fill-opacity=".55" stroke="#0005"/>`;
+  [cR,cK,cG,cB].forEach((c,i)=>{s1+=dot(c,'b',on.includes(c)||d.t!=='turn'?'#1d1d1b':'#bbb');s1+=`<text x="${x(c)}" y="${R.c+4}" font-size="9" text-anchor="middle" fill="#5b574d" font-family="ui-monospace,Menlo,monospace">${'RKGB'[i]}</text>`});
+  const legs=`R ${RL('b')}${cR}, K ${RL('b')}${cK}, G ${RL('b')}${cG}, B ${RL('b')}${cB}`+(d.t==='turn'?' (R and B legs unused)':'');
+  const rs=Object.entries(vals).map(([k,v])=>`${v} Ω: ${RL('e')}${({R:cR,G:cG,B:cB})[k]}–${RL('f')}${({R:cR,G:cG,B:cB})[k]} (${k})`).join('<br>');
+  rows1+=`<tr><td><input type="checkbox" class="ck" data-k="t-${d.n}" aria-label="${d.n} done"></td><td><b>${d.n}</b></td><td class="mono">${legs}</td><td class="mono">${rs}</td><td class="mono">${wires.join('<br>')}</td><td class="mono">${jump.join('<br>')}</td></tr>`;
+});
+[['Guess row',3,21],['Feedback',24,42],['Turn number (binary)',44,62]].forEach(([t,a,b])=>{s1+=`<text x="${(x(a)+x(b))/2}" y="${RAIL.tp-12}" font-size="12" text-anchor="middle" fill="#6a6457" font-weight="600">${t}</text>`});
+s1+=feed(63,'Ground: wire from any PMOD GND hole');
+rows1+=`<tr><td><input type="checkbox" class="ck" data-k="t-ground" aria-label="Ground done"></td><td><b>Ground</b></td><td></td><td></td><td class="mono">PMOD GND → top − rail (col 63), run around the end of the strip</td><td></td></tr>`;
+document.getElementById('b1').innerHTML=s1;
+document.getElementById('t1').innerHTML=rows1;
+
+// ---------------- board 2
+const BT=[['Red','#e24b4a','F6',17],['Green','#2e9d4f','F7',21],['Blue','#2f78d0','L9',25],['Yellow','#e8c43a','K9',29],['Cyan','#2bb8c4','J10',33],['Magenta','#c64ab0','J11',37],['Enter','#555','J8',45],['Undo','#999','K8',49]];
+let s2=base(), rows2='';
+const wireUp=(c,pin,col)=>halo(x(c),R.c,x(c),-6,col,3)+`<circle cx="${x(c)}" cy="${R.c}" r="4" fill="${col}" stroke="#fff"/><text transform="translate(${x(c)-4},-10) rotate(-90)" font-size="12" font-family="ui-monospace,Menlo,monospace" font-weight="500" fill="currentColor">${pin}</text>`;
+const gndDown=c=>halo(x(c),R.j,x(c),RAIL.bm,'#222',2.5)+dot(c,'j','#222');
+BT.forEach(([n,col,pin,c])=>{
+  s2+=gndDown(c+2);
+  s2+=`<rect x="${x(c)-8}" y="${R.e-8}" width="${2*P+16}" height="${R.f-R.e+16}" rx="3" fill="#3a3a3a"/><circle cx="${x(c+1)}" cy="180" r="11" fill="${col}" stroke="#fff"/>`;
+  [[c,'e'],[c+2,'e'],[c,'f'],[c+2,'f']].forEach(([cc,r])=>{s2+=dot(cc,r,'#c9c3b4')});
+  s2+=wireUp(c,pin,WC.btn);
+  s2+=`<text x="${x(c+1)}" y="360" font-size="12" text-anchor="middle" fill="currentColor" font-weight="600">${n}</text>`;
+  rows2+=`<tr><td><input type="checkbox" class="ck" data-k="b-${n}" aria-label="${n} button done"></td><td><b>${n}</b></td><td class="mono">f${c}, f${c+2}, e${c}, e${c+2}</td><td class="mono">${pin} → h${c}</td><td class="mono">a${c+2} → bottom − rail</td></tr>`;
+});
+s2+=halo(x(63),RAIL.bm,x(63),380,'#222',3)+`<text x="${x(63)-8}" y="378" font-size="12" text-anchor="end" fill="currentColor">Ground: wire from any PMOD GND hole</text>`;
+rows2+=`<tr><td><input type="checkbox" class="ck" data-k="b-ground" aria-label="Ground done"></td><td><b>Ground</b></td><td></td><td class="mono">PMOD GND → bottom − rail (col 63)</td><td></td></tr>`;
+document.getElementById('b2').innerHTML=`<g transform="translate(0,46)">${s2}</g>`;
+document.getElementById('t2').innerHTML=rows2;
+// ---- checklist: saved per device
+const KEY='mastermind-checklist-v1';
+let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){saved={}}
+const boxes=()=>[...document.querySelectorAll('.ck')];
+const prog=()=>{const b=boxes(),d=b.filter(x=>x.checked).length;document.getElementById('prog').textContent=`${d} of ${b.length} done.`};
+boxes().forEach(b=>{b.checked=!!saved[b.dataset.k];b.addEventListener('change',()=>{saved[b.dataset.k]=b.checked;try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}prog()})});
+prog();
+const clr=document.getElementById('clr');let armed=false;
+clr.addEventListener('click',()=>{if(!armed){armed=true;clr.textContent='Tap again to clear every tick';setTimeout(()=>{armed=false;clr.textContent='Clear all ticks'},3000);return}
+  saved={};try{localStorage.removeItem(KEY)}catch(e){}boxes().forEach(b=>b.checked=false);armed=false;clr.textContent='Clear all ticks';prog()});
+}
+</script>
+</body></html>
