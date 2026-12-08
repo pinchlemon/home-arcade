@@ -1,6 +1,9 @@
 // The Style Journal: snapshots kept on this phone in IndexedDB (database hedron-sketchbook, store journal).
 // An entry: { id, t, study, studyName, look, cards: [ids], recipe: { knob: value }, labels: [text], note, shot: Blob (JPEG),
-//   pushed: false }. Pushing them to GitHub from Sync (sketchbook/journal/) comes next.
+//   pushed: false }. Sync (app/js/screens/sync.js) pushes them to sketchbook/journal/: each picture as <id>.jpg, and
+//   journal.json and README.md listing them all. Any change (a new snapshot, a note) makes an entry unpushed again;
+//   deleting one takes it off GitHub on the next push. What waits is counted in localStorage ha.journal, so the app
+//   can show it without opening the database.
 const DB = 'hedron-sketchbook';
 let dbp = null;
 function db() {
@@ -16,8 +19,23 @@ const tx = (mode, fn) => db().then(d => new Promise((ok, no) => {
   t.oncomplete = () => ok(out && out.result !== undefined ? out.result : undefined); t.onerror = () => no(t.error);
 }));
 export const all = () => tx('readonly', s => s.getAll()).then(list => (list || []).sort((a, b) => b.t - a.t));
-export const put = (e) => tx('readwrite', s => s.put(e));
-export const del = (id) => tx('readwrite', s => s.delete(id));
+export const put = (e) => tx('readwrite', s => s.put({ ...e, pushed: false })).then(() => recount(true));
+export const del = (id) => tx('readwrite', s => s.delete(id)).then(() => { const w = waiting(); if (!w.deleted.includes(id)) w.deleted.push(id); save(w); return recount(true); });
+
+// what waits for the next push
+const KEY = 'ha.journal';
+export function waiting() { try { const w = JSON.parse(localStorage.getItem(KEY) || '{}'); return { pending: w.pending || 0, deleted: w.deleted || [], edited: w.edited || 0 }; } catch (e) { return { pending: 0, deleted: [], edited: 0 }; } }
+const save = (w) => { try { localStorage.setItem(KEY, JSON.stringify(w)); } catch (e) {} };
+export const count = () => { const w = waiting(); return w.pending + w.deleted.length; };
+export function recount(changed) {
+  return all().then(list => { const w = waiting(); w.pending = list.filter(e => !e.pushed).length; if (changed) w.edited = Date.now(); save(w); return w; });
+}
+// after a push: these entries are on GitHub as they are now, and the deletions are done
+export async function markPushed(ids, deleted) {
+  await tx('readwrite', s => { for (const id of ids) { const r = s.get(id); r.onsuccess = () => { if (r.result) s.put({ ...r.result, pushed: true }); }; } });
+  const w = waiting(); w.deleted = w.deleted.filter(id => !deleted.includes(id)); save(w);
+  return recount(false);
+}
 
 // what you keep coming back to: knobs counted across every entry, most used first
 export function tally(list, label) {

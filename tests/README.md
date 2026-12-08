@@ -10,6 +10,7 @@ Pictures and diffs go to `tests/out/` (not committed).
 | `python3 tests/shots.py` | Screenshots of the app's five tabs (`--both` adds landscape). `shots.py void-wizard/ --press "a, 1, x"` for a game. |
 | `python3 tests/refs.py` | Lab › Refs: adds links and files, edits a note, pushes to a fake GitHub and checks what would land in the repo. |
 | `python3 tests/frames.py` | Void Wizard frame for frame against `main`: stopped clock, same seed, same controller input. Exit 1 if a frame differs. |
+| `python3 tests/journal.py` | Studio journal: Reef's Keep button, two snapshots and a note, pushed by Sync to a fake GitHub; a deleted one comes off. |
 | `python3 tests/studies.py` | Studio studies: every look pictured, then A and B pressed; lists JS errors. `studies.py flow life` for some, `--land` adds landscape. |
 | `python3 tests/launch.py` | The launch cutscene: plays through and hands over to the app, once a session; tap and pad skip it; the Motion setting's PIXELS / NO LAUNCH / REDUCED. Pictures in `tests/out/launch/`. |
 

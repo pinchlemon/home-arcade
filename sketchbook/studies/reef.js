@@ -74,9 +74,7 @@ SKETCH.study({
       kept.push({ name: name(), spec: KIT.REEF.snapshot(), at: Date.now() }); try { localStorage.setItem('ha.reef.kept', JSON.stringify(kept)); } catch (e) {}
       kit.say('Kept · ' + kept.length);
     };
-    const keepBtn = document.createElement('button'); keepBtn.className = 'k reef-keep'; keepBtn.textContent = 'KEEP';
-    Object.assign(keepBtn.style, { position: 'fixed', right: '12px', top: '72px', zIndex: 6, padding: '8px 14px' });
-    keepBtn.addEventListener('click', (e) => { e.stopPropagation(); keepIt(); }); document.body.appendChild(keepBtn);
+    kit.button('Keep', 'pin', keepIt);   // round, next to Mutate and New
     const pulseAt = () => { const p = hand.local || (R.segs[0] && R.segs[0].a); if (p) R.pulse(p); };
     kit.say(name());
     return {
