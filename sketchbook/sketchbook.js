@@ -63,7 +63,10 @@ async function boot() {
   lookAt = Math.min(S.looks[study.id] || 0, study.looks.length - 1);
   run = study.build({ THREE: T, scene, camera, canvas, follow: (o) => { follow = o; game.you.root = o; }, shake: (a) => { shakeAmt = Math.max(shakeAmt, a); },
     held: (n) => !!padNow[PAD[n]] || (KEYHOLD[n] || []).some(k => keys.has(k)), pressed: (n) => pressed(n), padValue: (n) => padVal[PAD[n]] || 0, panelOpen: () => panelOpen, turnCamera: (dx, dy) => { camYaw -= dx * 0.008; camTilt += dy * 0.005; },
-    say: (t) => say(t), label: (which, t) => { const el = $('.acts [data-a=' + which + '] .nm'); if (el) el.textContent = t; } });
+    say: (t) => say(t), label: (which, t) => { const el = $('.acts [data-a=' + which + '] .nm'); if (el) el.textContent = t; },
+    // a study's own round button, left of Hop and Act
+    button: (name, ic, fn) => { const b = document.createElement('button'); b.className = 'k'; b.innerHTML = ICON(ic) + '<span class="nm">' + name + '</span>';
+      b.addEventListener('click', (e) => { e.stopPropagation(); click(); fn(); }); $('.acts').prepend(b); return b; } });
   if (study.hint) $('.hint').innerHTML = study.hint;
   // a recipe opened from the journal in another study comes through here
   try { const p = JSON.parse(sessionStorage.getItem('ha.sketch.load') || 'null'); if (p && p.study === study.id) { sessionStorage.removeItem('ha.sketch.load'); S.cards = p.cards || []; lookAt = p.look || 0; S.tweaks[tkey()] = p.tweaks || {}; } } catch (e) {}

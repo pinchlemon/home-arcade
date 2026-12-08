@@ -28,7 +28,8 @@ The idea: a look comes out of how a thing plays and out of making lots of small 
   - `wizard.js`: `KIT.wizard(scene)`, the rigged `void-wizard/models/void_wizard.glb` (Idle, Run, Throw) as a walking character, with Robe, Speed, Snappiness, Swing limit, Hop, Bounce and Lean knobs. It turns on a spring (Turning), and its hanging pieces (every `dangle_` bone and the hood tip) chase their animated tips through the world on springs (Tassels, Hood), at most Swing limit from the pose. The camera's look point follows on a spring too (Camera).
 - `studies/<id>.js`, listed in `studies.json`: one file per study.
 - `cards.json`: the constraint cards.
-- `journal.js`: the journal, in IndexedDB on the phone (database `hedron-sketchbook`). Settings kept in `localStorage` `ha.sketch`.
+- `journal.js`: the journal, in IndexedDB on the phone (database `hedron-sketchbook`). Settings kept in `localStorage` `ha.sketch`. Sync (Settings) pushes it to `sketchbook/journal/`: each picture as `<id>.jpg`, `journal.json` (every entry: study, look, cards, recipe, tweaks, note) and `README.md`. A new snapshot or note makes an entry unpushed; deleting one takes it off on the next push. `localStorage` `ha.journal` counts what waits.
+- A study can add its own round button next to Act and Hop with `kit.button(name, icon, fn)` (the Reef's Keep).
 
 ## Studies
 

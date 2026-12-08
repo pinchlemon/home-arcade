@@ -3,6 +3,7 @@
 // game.json that is on GitHub at that moment, so anything changed elsewhere (by Claude, or on the computer)
 // is kept. Sprites drawn on the phone go up as files (their .aseprite and .png; new ones are added to studio.json).
 // References (refs.js) go up as their uploaded files plus refs.json and README.md, replayed on the list on GitHub.
+// The Studio's journal (sketchbook/journal.js) goes up to sketchbook/journal/: pictures, journal.json and README.md.
 // Everything goes up in one commit (git data API).
 import { icon } from '../pixel.js';
 import * as S from '../store.js';
@@ -13,9 +14,12 @@ import * as custom from '../custom.js';
 import * as made from '../newGame.js';
 import * as store from '../artStore.js';
 import * as refs from '../refs.js';
+import * as journal from '../../../sketchbook/journal.js';
 
 const BLUE = '#4d7cff';
 let busy = false, remoteLog = null, remoteAt = 0;
+const JDIR = 'sketchbook/journal';
+let jCounted = false;   // snapshots kept before Sync knew about them get counted once, then the list redraws
 
 export const when = (t) => {
   const s = (Date.now() - t) / 1000;
@@ -43,6 +47,9 @@ export function changeList() {
     const n = refs.pendingCount(b); if (!n) continue;
     out.push({ refs: b, game: { file: '_refs:' + b }, name: refs.pendingName(b), settings: 0, art: [], meta: n + (n === 1 ? ' change' : ' changes') + ' · edited ' + games.ago(refs.pendingEdited(b)), act: 'Changed' });
   }
+  // the Studio's journal: snapshots, notes and deletions
+  const jn = journal.count();
+  if (jn) out.push({ journal: true, game: { file: '_journal' }, name: 'Studio journal', settings: 0, art: [], meta: jn + (jn === 1 ? ' change' : ' changes') + ' · edited ' + games.ago(journal.waiting().edited), act: 'Changed' });
   // the app's own customizations (icons, button text, order) go up as app/custom.json
   const cn = custom.count();
   if (cn) out.push({ custom: true, game: { file: '_custom' }, name: 'App customizations', settings: 0, art: [], meta: cn + (cn === 1 ? ' change' : ' changes') + ' · ' + custom.changes().map(c => c.label.toLowerCase()).join(', '), act: 'Changed' });
@@ -53,7 +60,7 @@ export function changeList() {
 // what is there as seen; a new change brings the dot back. (The changes themselves stay listed until pushed or discarded.)
 // What a game's changes amount to right now (only settings that really differ from GitHub). The dot compares this with what you last
 // looked at, so changing something and changing it back leaves it as it was and brings nothing back.
-const signature = (file) => file === '_custom' ? JSON.stringify(custom.snapshot()) : file.startsWith('_refs:') ? String(refs.pendingCount(file.slice(6))) + '@' + refs.pendingEdited(file.slice(6)) : sig2(file);
+const signature = (file) => file === '_journal' ? journal.count() + '@' + journal.waiting().edited : file === '_custom' ? JSON.stringify(custom.snapshot()) : file.startsWith('_refs:') ? String(refs.pendingCount(file.slice(6))) + '@' + refs.pendingEdited(file.slice(6)) : sig2(file);
 const sig2 = (file) => { const o = games.getEdits(file).overrides; return JSON.stringify([games.realChanges(file).sort().map(p => [p, o[p]]), store.dirtyFor(file).map(r => [r.itemId, r.edited])]); };
 export const unseenCount = () => { const seen = S.getSync().seen || {}; return changeList().filter(c => seen[c.game.file] !== signature(c.game.file)).length; };
 export function markSeen(g) { const sy = S.getSync(); sy.seen = { ...(sy.seen || {}), [g.file]: signature(g.file) }; S.setSync(sy); }
@@ -88,6 +95,7 @@ export async function pushAll(app, quiet) {
     const base = await gh(app, `git/commits/${head}`), tree = [], pushed = [], art = [], schemaChanged = [];
     let snap = null, baseFiles = null;
     const newGames = [], madeDone = [], goneGames = [], refsDone = [];
+    let jDone = null;
     for (const it of items) {
       if (it.gone) { goneGames.push(it.game.file); continue; }
       if (it.refs) {
@@ -107,6 +115,29 @@ export async function pushAll(app, quiet) {
         tree.push({ path: dir + '/refs.json', mode: '100644', type: 'blob', content: plan.json });
         tree.push({ path: dir + '/README.md', mode: '100644', type: 'blob', content: plan.readme });
         refsDone.push([it.refs, plan.doc]);
+        continue;
+      }
+      if (it.journal) {
+        let doc = { about: 'Snapshots kept in the Studio on the phone: a picture, the recipe (every knob that differs) and a note.', entries: [] };
+        try { doc = JSON.parse(b64decode((await gh(app, `contents/${JDIR}/journal.json?ref=${encodeURIComponent(branch)}`)).content)); } catch (e) { if (e.status !== 404) throw e; }
+        const w = journal.waiting(), list = await journal.all(), up = list.filter(e => !e.pushed);
+        for (const e of up) {
+          if (e.shot) {
+            const b = await gh(app, 'git/blobs', { content: store.toBase64(new Uint8Array(await e.shot.arrayBuffer())), encoding: 'base64' });
+            tree.push({ path: `${JDIR}/${e.id}.jpg`, mode: '100644', type: 'blob', sha: b.sha });
+          }
+          const { shot, pushed, ...rest } = e;
+          doc.entries = doc.entries.filter(x => x.id !== e.id); doc.entries.push({ ...rest, shot: shot ? e.id + '.jpg' : null });
+        }
+        if (w.deleted.length) {
+          if (!baseFiles) baseFiles = new Set(((await gh(app, `git/trees/${base.tree.sha}?recursive=1`)).tree || []).map(e => e.path));
+          for (const id of w.deleted) { const p = `${JDIR}/${id}.jpg`; if (baseFiles.has(p)) tree.push({ path: p, mode: '100644', type: 'blob', sha: null }); }
+          doc.entries = doc.entries.filter(x => !w.deleted.includes(x.id));
+        }
+        doc.entries.sort((a, b) => b.t - a.t);
+        tree.push({ path: `${JDIR}/journal.json`, mode: '100644', type: 'blob', content: JSON.stringify(doc, null, 1) + '\n' });
+        tree.push({ path: `${JDIR}/README.md`, mode: '100644', type: 'blob', content: journalReadme(doc) });
+        jDone = { ids: up.map(e => e.id), deleted: [...w.deleted] };
         continue;
       }
       if (it.custom) { snap = custom.snapshot(); tree.push({ path: 'app/custom.json', mode: '100644', type: 'blob', content: custom.fileText(snap) }); continue; }
@@ -162,12 +193,13 @@ export async function pushAll(app, quiet) {
     }
     const t = await gh(app, 'git/trees', { base_tree: base.tree.sha, tree });
     const what = (i) => [i.fresh ? 'new game' : '', i.settings ? 'settings' : '', i.art.length ? i.art.map(r => r.name).slice(0, 3).join(', ') + (i.art.length > 3 ? '…' : '') : ''].filter(Boolean).join(' and ');
-    const message = items.length === 1 && items[0].refs ? `Hedron: update ${items[0].name}` : items.length === 1 && items[0].gone ? `Hedron: delete ${items[0].name}` : items.length === 1 && items[0].custom ? 'Hedron: update app customizations' : items.length === 1 ? `Studio: update ${items[0].name} (${what(items[0])})` : `Studio: update ${items.length} games (${items.slice(0, 3).map(i => i.name).join(', ')}${items.length > 3 ? '…' : ''})`;
+    const message = items.length === 1 && items[0].refs ? `Hedron: update ${items[0].name}` : items.length === 1 && items[0].gone ? `Hedron: delete ${items[0].name}` : items.length === 1 && items[0].custom ? 'Hedron: update app customizations' : items.length === 1 && items[0].journal ? 'Hedron: update Studio journal' : items.length === 1 ? `Studio: update ${items[0].name} (${what(items[0])})` : `Studio: update ${items.length} games (${items.slice(0, 3).map(i => i.name).join(', ')}${items.length > 3 ? '…' : ''})`;
     const c = await gh(app, 'git/commits', { message: message + '\n\nPushed from Hedron on the phone.', tree: t.sha, parents: [head] });
     await gh(app, `git/refs/heads/${encodeURIComponent(branch)}`, { sha: c.sha }, 'PATCH');
     for (const f of pushed) { const e = games.getEdits(f); e.dirty = false; games.setEdits(f, e); games.forgetGame(f); }
     if (art.length) await store.markPushed(art);
     if (snap) custom.markPushed(snap);
+    if (jDone) await journal.markPushed(jDone.ids, jDone.deleted);
     for (const [b, doc] of refsDone) refs.markPushed(b, doc);
     // games made on the phone: the phone's game.json becomes what was pushed, and its edits are now part of it
     for (const m of madeDone) { await store.putFile(m.file + '/game.json', new TextEncoder().encode(m.text), 'application/json'); games.resetEdits(m.file); games.forgetGame(m.file); }
@@ -181,6 +213,14 @@ export async function pushAll(app, quiet) {
   } catch (e) {
     app.toast('Push failed: ' + e.message);
   } finally { busy = false; app.render(); }
+}
+
+// The journal as a page on GitHub: newest first, each with its picture, note and recipe
+function journalReadme(doc) {
+  const day = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+  const one = (e) => `### ${e.studyName || e.study} · ${e.lookName || 'look ' + (e.look + 1)} · ${day(e.t)}\n\n` + (e.shot ? `<img src="${e.shot}" width="240">\n\n` : '')
+    + (e.note ? e.note.replace(/\n+/g, ' ') + '\n\n' : '') + ((e.labels || []).length ? '<sub>' + e.labels.join(' · ') + '</sub>\n' : '');
+  return `# Studio journal\n\nSnapshots kept in the Studio on the phone, pushed by Sync. Recipes are in journal.json.\n\n${doc.entries.map(one).join('\n')}`;
 }
 
 // Recent commits that touched the games, from GitHub (and this phone's own pushes, when offline)
@@ -197,6 +237,7 @@ async function loadLog(app) {
 
 // The Sync group in Settings: heading, two buttons, and the rows (changes or history)
 export function syncGroup(app, plateBtn, A, n) {
+  if (!jCounted) { jCounted = true; journal.recount(false).then(() => { if (journal.count()) app.render(); }).catch(() => {}); }
   const st = app.settings, sy = S.getSync(), changes = changeList(), k = changes.length, view = app.ui.syncView || 'changes';
   const last = sy.lastAt ? 'Pushed ' + when(sy.lastAt).toLowerCase() : 'Not pushed yet';
   const title = busy ? 'Talking to GitHub…' : k ? k + (k === 1 ? ' item to push' : ' items to push') : 'All pushed';
@@ -208,6 +249,7 @@ export function syncGroup(app, plateBtn, A, n) {
     items = changes.map(c => c.gone
       ? { art: icon('trash', '#e4e2dc'), name: c.name, meta: c.meta, tag: 'Keep', tagColor: BLUE, act: A(() => { if (!confirm(`Keep ${c.name}? It stays on GitHub and comes back to the Arcade.`)) return; games.undeleteMade(c.gone); app.render(); }) }
       : c.refs ? { art: icon('pin', '#e4e2dc'), name: c.name, meta: c.meta, tag: 'Refs', tagColor: 'var(--muted)' }
+      : c.journal ? { art: icon('display', '#e4e2dc'), name: c.name, meta: c.meta, tag: 'Journal', tagColor: 'var(--muted)' }
       : { art: icon(c.custom ? 'edit' : 'code', '#e4e2dc'), name: c.name, meta: c.meta, tag: 'Review', tagColor: BLUE, act: A(() => c.custom ? openCustomReview(app) : openReview(app, c.game)) });
     // customizations with nothing to push still get a row, for export and import
     if (!changes.some(c => c.custom) && Object.keys(custom.snapshot()).length) items.push({ art: icon('edit', '#e4e2dc'), name: 'App customizations', meta: 'Pushed · export or import', tag: 'Open', tagColor: 'var(--muted)', act: A(() => openCustomReview(app)) });
