@@ -22,9 +22,9 @@
   const game = LAB.game, T = game.THREE;
   let SPEC = null;   // the creature being built or moved: its own knobs (a tank's), else the shelf
   const v = (id, d) => (SPEC && SPEC[id] !== undefined ? SPEC[id] : LAB.get(id)) ?? d;
-  const BODIES = ['WORM', 'CORAL', 'FAN', 'BLOBS', 'STAR'];
-  const PARTS = ['SPINE', 'BEAD', 'TUBE', 'CUP', 'PETAL', 'HAIR', 'STALK', 'FRILL'];
-  const WHERE = ['ALL', 'ROOT', 'MIDDLE', 'TIPS', 'RIDGE', 'EDGES', 'ENDS', 'PATCHES', 'HEAD'];
+  const BODIES = ['WORM', 'CORAL', 'FAN', 'BLOBS', 'STAR', 'SPIRAL', 'CHAIN', 'ARCH', 'CLUB', 'LOBES', 'SHEET'];
+  const PARTS = ['SPINE', 'BEAD', 'TUBE', 'CUP', 'PETAL', 'HAIR', 'STALK', 'FRILL', 'DISCS', 'FINGER', 'SCALE', 'ROD'];
+  const WHERE = ['ALL', 'ROOT', 'MIDDLE', 'TIPS', 'RIDGE', 'EDGES', 'ENDS', 'PATCHES', 'HEAD', 'BANDS'];
   const RUF = ['OFF', 'RIDGE', 'EDGES', 'BELLY', 'ALL ROUND'];
   const RCOL = ['BODY', 'RAMP 1', 'RAMP 2', 'RAMP 3', 'TIP'];
   const LCOL = ['RAMP', 'TIP', 'LIGHT', 'BODY'];
@@ -130,6 +130,47 @@
         if (i === j) continue; const A = segs[i], B = segs[j], dd = A.a.clone().sub(B.a), dist = dd.length() || 1e-3, want = (A.ra + B.ra) * (0.95 - 0.35 * (1 - spread));
         if (dist < want) { A.a.addScaledVector(dd.normalize(), (want - dist) * 0.5); }
       }
+    } else if (kind === 5) {   // SPIRAL: a tube coiling up and in, like a horn or a shell
+      const turns = 1.5 + br * 2.5, n = Math.round(turns * 16), C = 0.75 * S, rise = 0.45 * S * (0.5 + curl), R = 0.26 * S * TH, ph = rnd() * 6.28, pts = [];
+      for (let i = 0; i <= n; i++) { const u = i / n, a = ph + u * turns * Math.PI * 2, cr = C * (1 - 0.7 * u); pts.push(V(cr * Math.cos(a), u * turns * rise, cr * Math.sin(a))); }
+      for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n; segs.push({ a: pts[i], b: pts[i + 1], ra: R * (1 - 0.75 * u0) + R * 0.08, rb: R * (1 - 0.75 * u1) + R * 0.08, ta: u0, tb: u1 }); }
+      segs[0].head = true;
+    } else if (kind === 6) {   // CHAIN: balls in a row on a gently winding line, joined by necks
+      const n = 4 + Math.round(br * 5), R = 0.36 * S * TH, d = V(1, (rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4).normalize(), balls = [];
+      let p = V(0, 0, 0), r = R * (0.8 + rnd() * 0.4);
+      for (let i = 0; i < n; i++) {
+        balls.push({ c: p, r }); const r2 = R * (0.55 + rnd() * 0.6) * (1 - 0.35 * i / n);
+        d.applyAxisAngle(V(0, 1, 0), (rnd() - 0.5) * curl * 1.2).applyAxisAngle(V(0, 0, 1), (rnd() - 0.5) * curl * 0.6).normalize();
+        p = p.clone().addScaledVector(d, (r + r2) * (0.75 + 0.2 * spread)); r = r2;
+      }
+      balls.forEach((b, i) => { const t = i / (n - 1); segs.push({ a: b.c, b: b.c, ra: b.r, rb: b.r, ta: t, tb: t, ball: i === 0 || i === n - 1 });
+        if (i) { const q = balls[i - 1]; segs.push({ a: q.c, b: b.c, ra: Math.min(q.r, b.r) * 0.45, rb: Math.min(q.r, b.r) * 0.45, ta: (i - 1) / (n - 1), tb: t }); } });
+    } else if (kind === 7) {   // ARCH: a thick tube bowed over, both feet down; a second one across it when it branches
+      const A = 1.05 * S, R = 0.24 * S * TH, arch = (yaw, sc) => { const n = 24, pts = [];
+        for (let i = 0; i <= n; i++) { const u = i / n, a = Math.PI * u; pts.push(V(A * sc * Math.cos(a), A * sc * Math.sin(a) * (0.8 + curl * 0.3), Math.sin(u * 6.28 + yaw * 3) * curl * 0.15 * S).applyAxisAngle(V(0, 1, 0), yaw)); }
+        for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n, w = (u) => R * (0.75 + 0.35 * Math.sin(Math.PI * u)); segs.push({ a: pts[i], b: pts[i + 1], ra: w(u0), rb: w(u1), ta: Math.abs(u0 - 0.5) * 2, tb: Math.abs(u1 - 0.5) * 2 }); } };
+      arch(rnd() * 0.4, 1); if (br > 0.55) arch(Math.PI / 2 + (rnd() - 0.5) * 0.5, 0.85);
+    } else if (kind === 8) {   // CLUB: a thin stalk with a big round head
+      const e = path(V(0, 0, 0), V((rnd() - 0.5) * 0.3, 1, (rnd() - 0.5) * 0.3).normalize(), 8, 1.3 * S, 0.11 * S * TH, 0.13 * S * TH, 0, 0.6, 0.08 + curl * 0.2, false);
+      const H = 0.5 * S * TH * (0.8 + br * 0.5), c = e.end.clone().addScaledVector(e.dir, H * 0.7);
+      segs.push({ a: e.end, b: c, ra: 0.13 * S * TH, rb: H * 0.6, ta: 0.6, tb: 0.8 }, { a: c, b: c, ra: H, rb: H, ta: 1, tb: 1, ball: true });
+    } else if (kind === 9) {   // LOBES: a round middle budding lobes on short necks, spread evenly round it
+      const R = 0.42 * S * TH, k = 3 + Math.round(br * 4), mid = V(0, 0, 0); segs.push({ a: mid, b: mid, ra: R, rb: R, ta: 0, tb: 0 });
+      for (let i = 0; i < k; i++) {
+        const y = 1 - (i + 0.5) / k * 1.3, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + rnd() * 0.4 * (1 - spread), d = V(rr * Math.cos(a), Math.max(-0.3, y), rr * Math.sin(a)).normalize();
+        const L = S * (0.5 + rnd() * 0.25 + curl * 0.2), end = d.clone().multiplyScalar(L), lr = R * (0.55 + rnd() * 0.35);
+        segs.push({ a: mid, b: end, ra: R * 0.55, rb: lr * 0.7, ta: 0, tb: 0.8 }, { a: end, b: end, ra: lr, rb: lr, ta: 1, tb: 1, ball: true });
+      }
+    } else if (kind === 10) {   // SHEET: a wavy plate, rippling more at its edges (a mesh of thin tubes the skin fuses into one)
+      const nx = 17, nz = 11, W = 1.1 * S, D = 0.7 * S, R = 0.1 * S * TH, ph = rnd() * 6.28, grid = [];
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const x = (i / (nx - 1) * 2 - 1), z = (j / (nz - 1) * 2 - 1), e = Math.max(Math.abs(x), Math.abs(z));
+        grid.push({ p: V(x * W, Math.sin(x * 2 + ph) * 0.22 * curl * S + Math.sin(x * 7 + z * 3 + ph) * 0.14 * S * e * e * (0.5 + curl), z * D), e });
+      }
+      const at = (i, j) => grid[j * nx + i];
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = at(i, j), w = (q) => R * (1.25 - 0.35 * q.e);
+        if (i + 1 < nx) { const b = at(i + 1, j); segs.push({ a: a.p, b: b.p, ra: w(a), rb: w(b), ta: a.e, tb: b.e }); }
+        if (j + 1 < nz) { const b = at(i, j + 1); segs.push({ a: a.p, b: b.p, ra: w(a), rb: w(b), ta: a.e, tb: b.e }); } }
     } else {   // STAR: arms out from a middle, curling up at the ends
       const arms = 4 + Math.floor(rnd() * 3 + br * 2), R = 0.3 * S * TH, tilt = rnd() * 0.5, mid = V(0, 0, 0);
       segs.push({ a: mid, b: mid, ra: R * 1.5, rb: R * 1.5, ta: 0, tb: 0 });
@@ -156,6 +197,16 @@
     else if (kind === 4) g = new T.SphereGeometry(0.5, 10, 8).scale(1, 1, 0.16).translate(0, 0.5, 0);
     else if (kind === 5) g = new T.CylinderGeometry(0.12, 0.5, 1, 5, 6, true).translate(0, 0.5, 0);
     else if (kind === 6) g = merge([new T.CylinderGeometry(0.07, 0.1, 0.78, 5, 3, true).translate(0, 0.39, 0), new T.SphereGeometry(0.24, 8, 6).translate(0, 0.8, 0)]);
+    else if (kind === 8) {   // DISCS: a stem with discs stacked up it, smaller towards the top
+      const list = [new T.CylinderGeometry(0.07, 0.09, 1, 5, 1, true).translate(0, 0.5, 0)];
+      for (let i = 0; i < 4; i++) list.push(new T.CylinderGeometry(0.5 - i * 0.08, 0.5 - i * 0.08, 0.07, 14, 1, false).translate(0, 0.32 + i * 0.2, 0));
+      g = merge(list.map(q => q.index ? q : q));
+    } else if (kind === 9) {   // FINGER: a blunt, round-ended tube, bending a little as it goes
+      g = merge([new T.CylinderGeometry(0.36, 0.42, 0.78, 9, 6, true).translate(0, 0.39, 0), new T.SphereGeometry(0.36, 9, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.78, 0)]);
+      const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) + 0.22 * y * y); }
+      g.computeVertexNormals();
+    } else if (kind === 10) g = new T.SphereGeometry(0.5, 12, 8).scale(1, 1, 0.14).translate(0, 0.5, 0);   // SCALE: a thin rounded plate, laid along the body
+    else if (kind === 11) g = merge([new T.CylinderGeometry(0.5, 0.5, 0.94, 6, 3, true).translate(0, 0.47, 0), new T.CylinderGeometry(1, 1, 0.06, 10, 1, false).translate(0, 0.97, 0)]);   // ROD: a straight rod with a flat cap
     else {   // FRILL: a ruffled ribbon, its length along x (laid along the body)
       g = new T.PlaneGeometry(1, 1, 12, 4).translate(0, 0.5, 0); const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, Math.sin(x * Math.PI * 4) * 0.22 * y * y); p.setX(i, x * (0.7 + 0.5 * y)); }
@@ -316,6 +367,66 @@ void main() {
       u.tDepth.value = game.sceneDepth; u.res.value.set(target.width, target.height); u.near.value = c.near; u.far.value = c.far;
       u.proj.value = target.height / (2 * Math.tan((c.fov * Math.PI) / 360)) / (c.zoom || 1); u.rad.value = aoPass.rad; u.str.value = aoPass.on;
       const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(target); r.render(sc, cam); r.autoClear = ac;   // over the picture, not clearing it
+    } });
+  }
+  // Finishing (HIGH and up), one pass over the finished picture and its depth, after the crease shade:
+  //  colour bounce: nearby surfaces standing in front of a pixel light it with their own colour, as light bounces
+  //    between parts (a few taps round it, weighted like the crease shade);
+  //  soft flesh: light spreads a little inside the flesh, red furthest: each channel is blurred over the same
+  //    surface (taps at a similar depth only), red widest, blue not at all;
+  //  lens blur: what's nearer or further than the creature is blurred by how far it is from that distance.
+  let finPass = null;
+  function finStage() {
+    if (finPass || !LAB.screen) return;
+    const mat = new T.ShaderMaterial({
+      uniforms: { tCol: { value: null }, tDepth: { value: null }, res: { value: new T.Vector2() }, near: { value: 0.1 }, far: { value: 200 }, proj: { value: 1 }, rad: { value: 0.3 }, focus: { value: 8 },
+        bounce: { value: 1 }, soft: { value: 1 }, blur: { value: 0.6 } },
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D tCol, tDepth; uniform vec2 res; uniform float near, far, proj, rad, focus, bounce, soft, blur;
+float lin(vec2 uv) { float d = texture2D(tDepth, uv).x; if (d > 0.99999) return far; float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / res; vec3 c = texture2D(tCol, uv).rgb; float z = lin(uv); bool body = z < far * 0.999;
+  float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
+  if (body) {
+    float pr = min(rad * proj / z, res.y * 0.12);
+    // colour bounce
+    vec3 gi = vec3(0.0);
+    for (int i = 0; i < 12; i++) { float fi = float(i) + 0.5, a = fi * 2.3999632 + jit; vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / 12.0) * pr * 1.4;
+      vec2 q = uv + o / res; float dz = z - lin(q); float w = smoothstep(0.05 * rad, 0.4 * rad, dz) * (1.0 - smoothstep(1.5 * rad, 3.0 * rad, dz)); gi += texture2D(tCol, q).rgb * w; }
+    vec3 hue = c / (max(c.r, max(c.g, c.b)) + 0.05);
+    c += gi / 12.0 * bounce * 0.45 * mix(vec3(1.0), hue, 0.6);
+    // soft flesh
+    vec3 acc = vec3(0.0), wsum = vec3(0.0); float sr = pr * 0.22 * soft;
+    for (int i = 0; i < 12; i++) { float fi = float(i) + 0.5, a = fi * 2.3999632 + jit * 0.5; vec2 dir = vec2(cos(a), sin(a)) * sqrt(fi / 12.0);
+      for (int k = 0; k < 2; k++) { float sc = k == 0 ? 1.0 : 0.45; vec2 q = uv + dir * sr * sc / res; float same = 1.0 - smoothstep(0.02 * rad, 0.12 * rad, abs(lin(q) - z));
+        vec3 wk = same * (k == 0 ? vec3(1.0, 0.25, 0.0) : vec3(0.6, 1.0, 0.15)); acc += texture2D(tCol, q).rgb * wk; wsum += wk; } }
+    vec3 spread = acc / max(wsum, vec3(1e-4)); c = mix(c, spread, clamp(soft, 0.0, 1.5) * vec3(0.55, 0.35, 0.08) * step(vec3(1e-3), wsum));
+  }
+  // lens blur
+  float coc = blur * min(abs(z - focus) / max(z, 1e-3), 1.0) * res.y * 0.035;
+  if (!body) coc = 0.0;   // the backdrop is soft already, and the specks blur themselves
+  if (coc > 0.6) {
+    vec3 b = c; float n = 1.0;
+    for (int i = 0; i < 16; i++) { float fi = float(i) + 0.5, a = fi * 2.3999632 + jit; vec2 q = uv + vec2(cos(a), sin(a)) * sqrt(fi / 16.0) * coc / res;
+      float zq = lin(q), w = zq < z ? smoothstep(0.0, 1.0, blur * min(abs(zq - focus) / max(zq, 1e-3), 1.0) * res.y * 0.035 / coc) : 1.0;   // a sharp thing in front doesn't smear over what's behind it
+      b += texture2D(tCol, q).rgb * w; n += w; }
+    c = b / n;
+  }
+  gl_FragColor = vec4(c, 1.0);
+}`, depthTest: false, depthWrite: false });
+    const copy = new T.MeshBasicMaterial({ map: null, depthTest: false, depthWrite: false });
+    const sc = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), mat), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); q.frustumCulled = false; sc.add(q);
+    const sc2 = new T.Scene(), q2 = new T.Mesh(new T.PlaneGeometry(2, 2), copy); q2.frustumCulled = false; sc2.add(q2);
+    finPass = { mat, on: 0, rad: 0.3, focus: 8, bounce: 1, soft: 1, blur: 0.6, rt: null }; KIT.REEF_FIN = finPass;
+    LAB.screen.addPre({ active: () => finPass.on > 0, render(r, target) {
+      if (!game.sceneDepth) return; const c = game.camera, u = mat.uniforms;
+      if (!finPass.rt) finPass.rt = new T.WebGLRenderTarget(target.width, target.height, { minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+      if (finPass.rt.width !== target.width || finPass.rt.height !== target.height) finPass.rt.setSize(target.width, target.height);
+      copy.map = target.texture; r.setRenderTarget(finPass.rt); r.render(sc2, cam);
+      u.tCol.value = finPass.rt.texture; u.tDepth.value = game.sceneDepth; u.res.value.set(target.width, target.height); u.near.value = c.near; u.far.value = c.far;
+      u.proj.value = target.height / (2 * Math.tan((c.fov * Math.PI) / 360)) / (c.zoom || 1); u.rad.value = finPass.rad; u.focus.value = finPass.focus;
+      u.bounce.value = finPass.bounce; u.soft.value = finPass.soft; u.blur.value = finPass.blur;
+      const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(target); r.render(sc, cam); r.autoClear = ac;
     } });
   }
   // Relief: a height field of pores, grain and ridges, in the creature's own rest space so it stays put as it moves,
@@ -661,7 +772,7 @@ transformedNormal = - transformedNormal;
       const inside = (p, skip) => { for (let j = 0; j < segs.length; j++) { if (j === skip) continue; const s = segs[j], ab = s.b.clone().sub(s.a), L2 = ab.lengthSq();
         const u = L2 > 1e-10 ? Math.max(0, Math.min(1, p.clone().sub(s.a).dot(ab) / L2)) : 0; const r = s.ra + (s.rb - s.ra) * u; if (p.distanceToSquared(s.a.clone().addScaledVector(ab, u)) < r * r * 0.92) return true; } return false; };
       // free ends (pom-poms go there) and patches
-      const ends = []; segs.forEach((s, si) => { if (s.tip) ends.push({ c: s.b, r: s.rb, out: s.b.clone().sub(s.a).normalize(), t: s.tb, si }); if (s.head) ends.push({ c: s.a, r: s.ra, out: s.a.clone().sub(s.b).normalize(), t: s.ta, si }); });
+      const ends = []; segs.forEach((s, si) => { if (s.tip) ends.push({ c: s.b, r: s.rb, out: s.b.clone().sub(s.a).normalize(), t: s.tb, si }); if (s.head) ends.push({ c: s.a, r: s.ra, out: s.a.clone().sub(s.b).normalize(), t: s.ta, si }); if (s.ball) ends.push({ c: s.a, r: s.ra, out: s.a.lengthSq() > 1e-8 ? s.a.clone().normalize() : V(0, 1, 0), t: s.ta, si }); });   // a ball at the end of a chain, a lobe, a club's head
       const spot = () => { for (let k = 0; k < 20; k++) { const x = surface(); if (x) return x; } return null; };
       function surface() {   // a random spot on the surface: { p, n, along, t, si }
         const r0 = rnd(); let si = cum.findIndex(c => c >= r0); if (si < 0) si = segs.length - 1; const s = segs[si];
@@ -687,6 +798,7 @@ transformedNormal = - transformedNormal;
           const core = Math.max(...segs.map(q => Math.max(q.ra, q.rb))) * 0.75;   // a ball as fat as the body
           return { p: s0.a.clone().addScaledVector(out0, core * 0.6).addScaledVector(n, core), n, along: out0, t: s0.ta, si: 0 };
         }
+        if (where === 6 && !ends.length) return surface();
         if (where === 6) {   // ENDS: a ball of parts at a free end
           const e = ends[Math.floor(rnd() * ends.length)], n = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().addScaledVector(e.out, 0.9).normalize();
           return { p: e.c.clone().addScaledVector(n, e.r * 0.9), n, along: e.out, t: e.t, si: e.si };
@@ -699,6 +811,7 @@ transformedNormal = - transformedNormal;
         if (where === 4 && x.n.dot(upPerp(x.along)) < 0.82) return null;
         if (where === 5 && Math.abs(x.n.dot(upPerp(x.along).cross(x.along))) < 0.86) return null;
         if (where === 7 && !patches.some(c => c.distanceToSquared(x.p) < (0.4 * S) ** 2)) return null;
+        if (where === 9 && (t * 5 + 0.25) % 1 > 0.5) return null;   // BANDS: rings round the body
         return x;
       }
       const splay = v('reef.splay', 0.3), comb = v('reef.comb', 0), variety = v('reef.variety', 0.4), taper = v('reef.taper', 0.5), cBy = v('reef.colourBy', 0), jit = v('reef.jitter', 0.15), detail = v('reef.detail', 1);
@@ -712,8 +825,8 @@ transformedNormal = - transformedNormal;
       const m4 = new T.Matrix4(), qq = new T.Quaternion(), qs = new T.Quaternion(), sc = V(), col = new T.Color(), xa = V();
       let reach = 0.05;
       // how wide a part is for its length (kinds: SPINE BEAD TUBE CUP PETAL HAIR STALK FRILL)
-      const wOf = (kk, L, wid) => kk === 1 ? L : kk === 5 ? L * wid * 0.5 : kk === 6 ? L * Math.max(0.5, wid * 2.5) : kk === 7 ? L * wid * 3 : L * wid * (kk === 3 ? 1.6 : kk === 4 ? 2.4 : 1);
-      const thin = (kk) => kk === 0 || kk === 5 || kk === 7;   // spines and hairs make a pelt that may cross; frills follow the body
+      const wOf = (kk, L, wid) => kk === 1 ? L : kk === 5 ? L * wid * 0.5 : kk === 6 ? L * Math.max(0.5, wid * 2.5) : kk === 7 ? L * wid * 3 : L * wid * (kk === 3 ? 1.6 : kk === 4 ? 2.4 : kk === 8 ? 2.2 : kk === 9 ? 1.3 : kk === 10 ? 2 : kk === 11 ? 0.3 : 1);
+      const thin = (kk) => kk === 0 || kk === 5 || kk === 7 || kk === 10 || kk === 11;   // scales overlap like roof tiles; rods make a pelt   // spines and hairs make a pelt that may cross; frills follow the body
       // Solid parts (beads, tubes, cups, petals, stalks), all layers together: each is sized to the room around it, so
       // neighbours only just touch instead of passing through each other; where there isn't room for half of one, none
       const spreadK = v('reef.spread', 0.7), touch = 0.75 + 0.3 * spreadK;
@@ -736,8 +849,9 @@ transformedNormal = - transformedNormal;
           const spread = spreadK; if (spread > 0 && thin(kk) && kk !== 7) { const need = wOf(kk, len0, Ly.wid) * 0.45 * spread; let close = false; const b = gk(x.p, gh).split(',').map(Number);
             for (let a = -1; a <= 1 && !close; a++) for (let c = -1; c <= 1 && !close; c++) for (let e = -1; e <= 1 && !close; e++) for (const q of gap.get((b[0] + a) + ',' + (b[1] + c) + ',' + (b[2] + e)) || []) if (q.distanceTo(x.p) < need) { close = true; break; }
             if (close) continue; const key = gk(x.p, gh); if (!gap.has(key)) gap.set(key, []); gap.get(key).push(x.p); }
-          const dir = x.n.clone().addScaledVector(x.along, kk === 7 ? 0 : comb).add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(splay * (kk === 7 ? 0.5 : 2))).normalize();
-          const dn = dir.dot(x.n); if (kk !== 7 && dn < 0.35) dir.addScaledVector(x.n, 0.35 - dn).normalize();   // never leaning back into the body
+          const dir = kk === 10 ? x.along.clone().multiplyScalar(-1).addScaledVector(x.n, 0.45 + splay * 0.4).add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(splay * 0.3)).normalize()   // a scale lies back along the body, its tip lifted
+            : x.n.clone().addScaledVector(x.along, kk === 7 ? 0 : comb).add(V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(splay * (kk === 7 ? 0.5 : 2))).normalize();
+          const dn = dir.dot(x.n); if (kk !== 7 && kk !== 10 && dn < 0.35) dir.addScaledVector(x.n, 0.35 - dn).normalize();   // never leaning back into the body
           const prof = Ly.where === 6 || Ly.where === 8 ? 1 : 1 - taper * (kind === 0 ? Math.pow(Math.abs(t * 2 - 1), 1.5) : t * 0.6);
           let L1 = len0 * Math.max(0.15, prof) * (1 - variety * 0.5 + variety * rnd()) * (k ? 0.45 : 1);
           let r1 = 0;
@@ -747,7 +861,7 @@ transformedNormal = - transformedNormal;
             if (!ok) continue;
           }
           if (r1 > 0) addSolid(x.p, r1);
-          lists[k].push({ p: x.p, dir, along: x.along, L: L1, t, r: rnd(), spin: rnd() * Math.PI * 2, si: x.si });
+          lists[k].push({ p: x.p, dir, along: x.along, n: x.n, L: L1, t, r: rnd(), spin: rnd() * Math.PI * 2, si: x.si });
         }
         let maxL = 1e-6; for (const l of lists) for (const e of l) maxL = Math.max(maxL, e.L);
         lists.forEach((list, k) => {
@@ -759,6 +873,9 @@ transformedNormal = - transformedNormal;
             if (kk === 7) {   // a frill's length runs along the body, rippling with where it is
               xa.set(1, 0, 0).applyQuaternion(qq); const want = e.along.clone().addScaledVector(e.dir, -e.along.dot(e.dir)).normalize();
               let ang = Math.atan2(xa.clone().cross(want).dot(e.dir), xa.dot(want)); ang += Math.sin(e.t * 90) * 0.5; qs.setFromAxisAngle(up, ang);
+            } else if (kk === 10) {   // a scale's flat face turned to face out from the body
+              xa.set(0, 0, 1).applyQuaternion(qq); const want = e.n.clone().addScaledVector(e.dir, -e.n.dot(e.dir)).normalize();
+              qs.setFromAxisAngle(up, Math.atan2(xa.clone().cross(want).dot(e.dir), xa.dot(want)));
             } else qs.setFromAxisAngle(up, e.spin);
             qq.multiply(qs);
             const w = wOf(kk, e.L, Ly.wid);
@@ -943,7 +1060,10 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
       const cam = game.camera, L = KIT.lights; if (!cam || !L) return;
       const q = qLevel(); U.uQ.value = q >= 2 ? 1 : 0;
       game.msaa = q >= 2 ? (q >= 3 ? 8 : 4) : 0;   // smooth edges, and the depth picture for shade in creases
-      aoStage(); if (aoPass) { const want = q >= 2 ? v('reef.ao', 1) : 0; aoPass.rad = Math.max(0.05, R.radius * 0.14 * R.group.getWorldScale(V()).x); if (aoPass.on !== want) { aoPass.on = want; LAB.screen.sync(); } }
+      aoStage(); finStage();
+      if (finPass) { const on = q >= 2 && opts.backdrop !== false ? 1 : 0; Object.assign(finPass, { rad: Math.max(0.05, R.radius * 0.14 * R.group.getWorldScale(V()).x), bounce: v('reef.bounce', 1), soft: v('reef.soft', 0.7), blur: v('reef.blur', 0.6), focus: cam.position.distanceTo(R.group.getWorldPosition(V())) });
+        const want = on && (finPass.bounce > 0 || finPass.soft > 0 || finPass.blur > 0) ? 1 : 0; if (finPass.on !== want) { finPass.on = want; LAB.screen.sync(); } }
+      if (aoPass) { const want = q >= 2 ? v('reef.ao', 1) : 0; aoPass.rad = Math.max(0.05, R.radius * 0.14 * R.group.getWorldScale(V()).x); if (aoPass.on !== want) { aoPass.on = want; LAB.screen.sync(); } }
       if (q < 2) { if (opts.backdrop !== false) { R.group.getWorldPosition(ctr); lamps(cam); specks(cam); } return; }
       m3.setFromMatrix4(cam.matrixWorldInverse);
       U.uKeyDir.value.copy(KEYDIR).applyMatrix3(m3).normalize(); U.uRimDir.value.copy(L.rim.position).normalize().applyMatrix3(m3).normalize();
@@ -992,9 +1112,9 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
   };
   KIT.REEF = { BODIES, PARTS, PALS, WHERE, LCOL, STRUCT, snapshot: () => Object.fromEntries(KNOBS().map(k => ['reef.' + k.id, LAB.get('reef.' + k.id)])) };
 
-  const part = (pre, label, value, off) => ({ id: pre + 'part', label, help: (off ? 'OFF, or ' : '') + 'SPINE, BEAD, TUBE (polyps), CUP, PETAL, HAIR, STALK (a ball on a stem), FRILL (a ruffle along the body)',
+  const part = (pre, label, value, off) => ({ id: pre + 'part', label, help: (off ? 'OFF, or ' : '') + 'SPINE, BEAD, TUBE (polyps), CUP, PETAL, HAIR, STALK (a ball on a stem), FRILL (a ruffle along the body), DISCS (stacked on a stem), FINGER, SCALE (lying along the body), ROD',
     min: 0, max: PARTS.length - (off ? 0 : 1), step: 1, value, fmt: (x) => (off ? ['OFF', ...PARTS][x] : PARTS[x]) });
-  const where = (pre, value) => ({ id: pre + 'where', label: 'Where', help: 'ALL over, ROOT, MIDDLE, TIPS, a RIDGE along the top, the EDGES (both sides), ENDS (pom-poms at the free ends), PATCHES, HEAD (a pom-pom at its first end)', min: 0, max: WHERE.length - 1, step: 1, value, fmt: (x) => WHERE[x] });
+  const where = (pre, value) => ({ id: pre + 'where', label: 'Where', help: 'ALL over, ROOT, MIDDLE, TIPS, a RIDGE along the top, the EDGES (both sides), ENDS (pom-poms at the free ends), PATCHES, HEAD (a pom-pom at its first end), BANDS (rings round it)', min: 0, max: WHERE.length - 1, step: 1, value, fmt: (x) => WHERE[x] });
   const lcol = (pre, value) => ({ id: pre + 'col', label: 'Colour', help: 'RAMP (the palette ramp), TIP colour, LIGHT end of the ramp, BODY colour', min: 0, max: LCOL.length - 1, step: 1, value, fmt: (x) => LCOL[x] });
   // a random species: the knobs Mutate rolls (a body, parts, layers, palette, fur, motion)
   KIT.REEF.random = () => {
@@ -1002,7 +1122,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
     // weighted by her journal: CORAL is the favourite; BLOBS came out as random balls and bulges; a coat of FRILLs is too busy;
     // the HEAD zone (a ball of parts at one end) looked stuck on. Fewer ingredients at once.
     const weighted = (w) => { let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((x -= w[i]) < 0) return i; return 0; };
-    const body = weighted([0.15, 0.45, 0.15, 0.1, 0.15]), part = pick(P.PARTS.length - 1), zone = () => pick(P.WHERE.length - 1);
+    const body = weighted([0.1, 0.3, 0.1, 0.05, 0.1, 0.08, 0.07, 0.05, 0.07, 0.08, 0.06]), coat = P.PARTS.map((_, i) => i).filter(i => i !== 7), part = coat[pick(coat.length)], zone = () => pick(P.WHERE.length - 1);
     const lay = (pre, on) => on ? { [pre + 'part']: 1 + pick(P.PARTS.length), [pre + 'where']: zone(), [pre + 'density']: 200 + pick(15) * 100, [pre + 'len']: 0.1 + r() * 0.4, [pre + 'width']: 0.1 + r() * 0.5, [pre + 'col']: pick(4) } : { [pre + 'part']: 0 };
     const vals = { 'reef.body': body, 'reef.part': part, 'reef.where': r() < 0.7 ? 0 : zone(), 'reef.col': r() < 0.7 ? 0 : pick(4), 'reef.accentPart': pick(P.PARTS.length), 'reef.accent': r() < 0.6 ? 0 : 0.1 + r() * 0.3, 'reef.palette': pick(P.PALS.length),
       'reef.colourBy': pick(3), 'reef.len': part === 1 ? 0.05 + r() * 0.15 : 0.1 + r() * 0.45, 'reef.width': 0.1 + r() * 0.4, 'reef.splay': r() * 0.6, 'reef.comb': r() < 0.5 ? 0 : (r() - 0.3) * 1.4,
@@ -1020,7 +1140,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
   };
   const KNOBS = () => [
     { id: 'seed', label: 'Species', help: 'Which one: every number is a different creature with the same knobs', min: 1, max: 999, step: 1, value: 1 },
-    { id: 'body', label: 'Body', help: 'WORM, CORAL (branching), FAN (branching flat), BLOBS, STAR', min: 0, max: BODIES.length - 1, step: 1, value: 0, fmt: (x) => BODIES[x] },
+    { id: 'body', label: 'Body', help: 'WORM, CORAL (branching), FAN (branching flat), BLOBS, STAR, SPIRAL, CHAIN (balls in a row), ARCH, CLUB (a head on a stalk), LOBES, SHEET (a wavy plate)', min: 0, max: BODIES.length - 1, step: 1, value: 0, fmt: (x) => BODIES[x] },
     { id: 'palette', label: 'Palette', help: 'Body colour, a ramp of three for the parts, and a tip colour', min: 0, max: PALS.length - 1, step: 1, value: 0, fmt: (x) => PALS[x][0] },
     part('', 'Coat', 0, false), where('', 0),
     { id: 'density', label: 'Coat amount', help: 'How many parts in the coat', min: 0, max: 8000, step: 100, value: 2500 },
@@ -1077,6 +1197,9 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
     { id: 'skin', label: 'Skin', help: 'One smooth skin over the whole body, branches melting into each other; higher, a softer web where they meet. 0: tubes and balls', min: 0, max: 2, step: 0.05, value: 0.6 },
     { id: 'trans', label: 'Light through', help: 'Warm light shining through thin flesh, frills and tips, most when lit from behind (HIGH and up)', min: 0, max: 2.5, step: 0.05, value: 1 },
     { id: 'motes', label: 'Specks', help: 'Specks drifting round it, soft and big when out of focus', min: 0, max: 2, step: 0.05, value: 0.6 },
+    { id: 'bounce', label: 'Colour bounce', help: 'Light bouncing between parts, tinted by their colour (HIGH and up)', min: 0, max: 2, step: 0.05, value: 1 },
+    { id: 'soft', label: 'Soft flesh', help: 'Light spreading a little inside the flesh, red furthest (HIGH and up)', min: 0, max: 1.5, step: 0.05, value: 0.7 },
+    { id: 'blur', label: 'Lens blur', help: 'Blur on what is nearer or further than the creature (HIGH and up)', min: 0, max: 2, step: 0.05, value: 0.6 },
     { id: 'ao', label: 'Crease shade', help: 'Darker in creases and between parts, from the depth of the picture (HIGH and up)', min: 0, max: 2, step: 0.05, value: 1 },
     { id: 'relief', label: 'Relief', help: 'Tiny bumps on the surface that catch the light: pores and grain', min: 0, max: 2, step: 0.05, value: 0.5 },
     { id: 'reliefSize', label: 'Relief size', help: 'How big the bumps are', min: 0.2, max: 4, step: 0.05, value: 1 },
