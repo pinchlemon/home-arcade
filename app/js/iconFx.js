@@ -12,8 +12,15 @@ export function init(o) {
   cv.className = 'iconfx'; cv.setAttribute('aria-hidden', 'true');
   document.body.appendChild(cv);
   g = cv.getContext('2d');
-  const size = () => { const d = Math.min(3, devicePixelRatio || 1); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d); };
-  size(); addEventListener('resize', size);
+  fit(); addEventListener('resize', fit);
+}
+// Match the canvas to its real on-screen size. iOS fires resize mid-rotation with stale sizes, so this is checked every frame too
+// (a canvas left at the landscape height got stretched in portrait and drew icons too high).
+function fit() {
+  const d = Math.min(3, devicePixelRatio || 1), w = Math.round((cv.clientWidth || innerWidth) * d), h = Math.round((cv.clientHeight || innerHeight) * d);
+  if (cv.width !== w) cv.width = w;
+  if (cv.height !== h) cv.height = h;
+  return d;
 }
 
 const iconOf = (el) => [...el.querySelectorAll('.well svg')].find(s => s.viewBox && s.viewBox.baseVal && s.viewBox.baseVal.width && s.getBoundingClientRect().width > 0);
@@ -99,7 +106,7 @@ function find(h) {
 function show(h) { if (h.svg) h.svg.style.visibility = ''; h.svg = null; }
 
 function frame(now) {
-  const d = cv.width / innerWidth;
+  const d = fit();
   g.clearRect(0, 0, cv.width, cv.height);
   hits = hits.filter(h => {
     const t = (now - h.t0) / 1000 * (h.kind === 'ring' ? RING_SPEED : h.kind === 'chase' ? CHASE_SPEED : SPEED);
