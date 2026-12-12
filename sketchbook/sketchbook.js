@@ -64,7 +64,7 @@ async function boot() {
   lookAt = Math.min(S.looks[study.id] || 0, study.looks.length - 1);
   run = study.build({ THREE: T, scene, camera, canvas, follow: (o) => { follow = o; game.you.root = o; }, shake: (a) => { shakeAmt = Math.max(shakeAmt, a); },
     held: (n) => !!padNow[PAD[n]] || (KEYHOLD[n] || []).some(k => keys.has(k)), pressed: (n) => pressed(n), padValue: (n) => padVal[PAD[n]] || 0, panelOpen: () => panelOpen, turnCamera: (dx, dy) => { camYaw -= dx * 0.008; camTilt += dy * 0.005; },
-    say: (t) => say(t), label: (which, t) => { const el = $('.acts [data-a=' + which + '] .nm'); if (el) el.textContent = t; },
+    say: (t) => say(t), shotBig: (k, cb) => shotBig(k, cb), label: (which, t) => { const el = $('.acts [data-a=' + which + '] .nm'); if (el) el.textContent = t; },
     // a study's own round button, left of Hop and Act
     button: (name, ic, fn) => { const b = document.createElement('button'); b.className = 'k'; b.innerHTML = ICON(ic) + '<span class="nm">' + name + '</span>';
       b.addEventListener('click', (e) => { e.stopPropagation(); click(); fn(); }); $('.acts').prepend(b); return b; } });
@@ -107,7 +107,9 @@ function dice() {
 }
 
 // ---------------------------------------------------------------- the journal: snapshot, recipe, note
-let wantShot = false;
+let wantShot = false, bigShot = null;
+// a picture at k times the screen's resolution, every effect included: the next frame is drawn bigger, read back, then the size goes back
+function shotBig(k, cb) { renderer.setPixelRatio(renderer.getPixelRatio() * k); renderer.setSize(innerWidth, innerHeight, false); bigShot = { cb, ready: false }; }
 function snapshot() { wantShot = true; }
 function grab() {   // straight after drawing, while the picture is still there
   const src = renderer.domElement, k = Math.min(1, 480 / src.width), c = document.createElement('canvas');
@@ -261,6 +263,8 @@ function frame(now) {
     renderer.setRenderTarget(null);
   } else { game.sceneDepth = null; renderer.setRenderTarget(null); renderer.render(scene, camera); }
   if (wantShot) { wantShot = false; grab(); }
+  if (bigShot && bigShot.ready) { const cb = bigShot.cb; bigShot = null; renderer.domElement.toBlob((b) => { resize(); cb(b); }, 'image/png'); }   // drawn at the bigger size: read, then back to normal
+  else if (bigShot) bigShot.ready = true;
   requestAnimationFrame(frame);
 }
 

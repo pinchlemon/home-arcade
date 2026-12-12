@@ -37,6 +37,30 @@ SKETCH.study({
       recipe: { 'stage.shade': 2, 'reef.body': 4, 'reef.palette': 9, 'reef.part': 1, 'reef.where': 1, 'reef.density': 2600, 'reef.len': 0.07, 'reef.col': 2, 'reef.fur': 0.5,
         'reef.l2part': 3, 'reef.l2where': 3, 'reef.l2density': 1800, 'reef.l2len': 0.5, 'reef.l2width': 0.2, 'reef.l2col': 0, 'reef.taper': 0,
         'reef.bend': 0.6, 'reef.wave': 0.5, 'reef.waveCount': 1, 'reef.sss': 0.25, 'reef.wax': 0.12, 'reef.backdrop': 4, 'reef.seed': 9, 'stage.lights': 1, 'reef.studio': 1, 'view.dist': 9, 'view.pitch': 12, 'view.fov': 30 } },
+    { name: 'Finger anemone', how: 'Six buds crowded with fat waxy fingers.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 3, 'reef.count': 6, 'reef.part': 9, 'reef.len': 0.3, 'reef.width': 0.5, 'reef.density': 1100, 'reef.palette': 9, 'reef.fin': 2, 'reef.seed': 21 } },
+    { name: 'Straws', how: 'A smooth pebble bristling with pale tubes.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 13, 'reef.part': 2, 'reef.len': 0.45, 'reef.width': 0.22, 'reef.density': 1500, 'reef.col': 6, 'reef.palette': 2, 'reef.seed': 22 } },
+    { name: 'Helix', how: 'A shell-like coil covered in glossy beads.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 5, 'reef.count': 3, 'reef.part': 1, 'reef.len': 0.08, 'reef.density': 3500, 'reef.palette': 4, 'reef.fin': 5, 'reef.seed': 23 } },
+    { name: 'Pompom', how: 'Lobes in deep velvet fur, rowing with it.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 9, 'reef.count': 5, 'reef.part': 5, 'reef.len': 0.35, 'reef.density': 4000, 'reef.fur': 1, 'reef.palette': 6, 'reef.fin': 3, 'reef.bodyFin': 3, 'reef.seed': 24 } },
+    { name: 'Dendrite', how: 'A forked coral of balls on stalks over a beaded skin.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 1, 'reef.count': 3, 'reef.part': 6, 'reef.len': 0.25, 'reef.density': 1200, 'reef.l2part': 2, 'reef.l2where': 0, 'reef.l2len': 0.06, 'reef.l2density': 2500, 'reef.l2col': 3, 'reef.palette': 0, 'reef.seed': 25 } },
+    { name: 'Medusa', how: 'A head with drooping arms of soap-film cups; it jets.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 4, 'reef.count': 7, 'reef.part': 3, 'reef.len': 0.2, 'reef.width': 0.5, 'reef.density': 900, 'reef.palette': 5, 'reef.fin': 6, 'reef.seed': 26 } },
+    { name: 'Urchin', how: 'Three globes of long dark spines.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 3, 'reef.count': 3, 'reef.part': 0, 'reef.len': 0.55, 'reef.width': 0.08, 'reef.density': 3000, 'reef.colourBy': 1, 'reef.palette': 1, 'reef.seed': 27 } },
+    { name: 'Caterpillar', how: 'A chain of balls in rods, squeezing itself along.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 6, 'reef.count': 7, 'reef.part': 11, 'reef.len': 0.3, 'reef.density': 3000, 'reef.palette': 3, 'reef.seed': 28 } },
+    { name: 'Arch', how: 'A bowed tube of stacked discs that claps its legs.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 7, 'reef.part': 8, 'reef.len': 0.25, 'reef.width': 0.35, 'reef.density': 900, 'reef.palette': 7, 'reef.seed': 29 } },
+    { name: 'Flounces', how: 'A wavy sheet with frills along its edges, rippling.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 10, 'reef.part': 7, 'reef.where': 5, 'reef.len': 0.25, 'reef.density': 350, 'reef.ruf': 4, 'reef.rufWidth': 0.2, 'reef.palette': 4, 'reef.fin': 2, 'reef.seed': 30 } },
+    { name: 'Scales', how: 'A head on a stalk in glossy overlapping scales; it swims like a tadpole.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 8, 'reef.part': 10, 'reef.len': 0.18, 'reef.width': 0.5, 'reef.density': 2500, 'reef.palette': 8, 'reef.fin': 5, 'reef.seed': 31 } },
+    { name: 'Trumpet', how: 'A body with a neck, a ribbed bell fringed with rods, and heaps of cups.',
+      recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.backdrop': 4, 'reef.l2part': 0, 'reef.l3part': 0, 'view.dist': 7, 'view.pitch': 15, 'view.fov': 30, 'reef.body': 12, 'reef.part': 12, 'reef.len': 0.2, 'reef.width': 0.4, 'reef.density': 600, 'reef.palette': 0, 'reef.fin': 2, 'reef.seed': 32 } },
     { name: 'Ink anemone', how: 'A star of short arms covered in fat round-tipped tubes, drawn as an illustration: toon light in three bands, four ink colours with edges, on warm paper.',
       recipe: { 'stage.shade': 0, 'stage.bands': 3, 'reef.body': 4, 'reef.part': 2, 'reef.palette': 3, 'reef.len': 0.4, 'reef.width': 0.35, 'reef.density': 900, 'reef.splay': 0.2,
         'reef.backdrop': 2, 'reef.seed': 7, 'ink.n': 4, 'ink.edge': 1, 'ink.paper': 0.4, 'view.dist': 9, 'view.pitch': 12, 'view.fov': 30 } }
@@ -66,9 +90,10 @@ SKETCH.study({
     const name = () => nameOf(KIT.REEF.snapshot());
     const set = (id, val) => (SKETCH.tweak ? SKETCH.tweak(id, val) : LAB.tweak(id, val));
     const fresh = () => { set('reef.seed', 1 + Math.floor(Math.random() * 999)); R.update(0, null); R.regrow(); kit.say(name()); };
+    // Lock (a Reef knob): Mutate leaves the body (its shape knobs) or the parts (everything else) as they are
     const mutate = () => {
-      const vals = KIT.REEF.random();
-      for (const id in vals) set(id, vals[id]);
+      const vals = KIT.REEF.random(), isBody = (id) => KIT.REEF.BODYK.includes(id.slice(5)), lock = v('reef.lock') || 0;
+      for (const id in vals) { if (lock === 1 && isBody(id)) continue; if (lock === 2 && !isBody(id)) continue; set(id, vals[id]); }
       R.update(0, null); R.regrow(); kit.say(name());
     };
     // Keep: this creature (every Reef knob) into the collection the Tank places from, with a small picture, its
@@ -161,8 +186,14 @@ SKETCH.study({
     }
     kit.button('Family', 'link', famOpen);
     KIT.reefNow = { picOf, load, famOpen, famClose, R };   // for tests
+    // Picture: the creature at twice the screen's resolution, shared (the phone's share sheet) or downloaded
+    const picture = () => { if (!kit.shotBig) return; kit.say('Picture…'); kit.shotBig(2, (blob) => { if (!blob) return kit.say('No picture');
+      const file = new File([blob], name().replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); kit.say('Picture saved'); } }); };
+    kit.button('Picture', 'eye', picture);
     kit.button('Keep', 'pin', keepIt);   // round, next to Mutate and New
-    const pulseAt = () => { const p = hand.local || (R.segs[0] && R.segs[0].a); if (p) R.pulse(p); };
+    const pulseAt = () => { const p = hand.local || (R.segs[0] && R.segs[0].a); if (p) { R.pulse(p); R.focusOn(p); } };
     kit.say(name());
     return {
       pointer(type, x, y) {
@@ -170,7 +201,7 @@ SKETCH.study({
         if (type === 'pointerdown') {
           const r = screenRay(x, y); R.group.updateMatrixWorld(); const h = R.cast(r);
           hand.lx = x; hand.ly = y; hand.src = 'touch'; spin.idle = 0;
-          if (h) { hand.mode = 'brush'; hand.local = h; hand.idle = 0; R.pulse(h); } else { hand.mode = 'spin'; spin.vel = 0; }
+          if (h) { hand.mode = 'brush'; hand.local = h; hand.idle = 0; R.pulse(h); R.focusOn && R.focusOn(h); } else { hand.mode = 'spin'; spin.vel = 0; }
         } else if (type === 'pointermove') {
           const dx = x - hand.lx, dy = y - hand.ly; hand.lx = x; hand.ly = y;
           if (hand.mode === 'brush') { const p = place(screenRay(x, y)); if (p) { hand.local = p; hand.idle = 0; } }
