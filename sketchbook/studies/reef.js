@@ -1,7 +1,8 @@
 // Study: Reef. Made-up sea creatures grown from a few numbers (kit/reef.js): a body covered in thousands of tiny
 // parts, swaying. Touch the creature to brush it (parts lean away and shrink back) and send a ripple through it;
 // drag off it to spin it. New grows another of the same kind; Mutate rolls a whole new species.
-// Controller: stick moves the hand, A pulses, B new, X mutate. Keys: WASD hand, Space pulse, N new, M mutate.
+// Controller: stick moves the hand, A pulses, B new, X mutate, L3 keep. Keys: WASD hand, Space pulse, N new, M mutate, V keep, F family.
+// Family: kept creatures and the kids of crosses (a kid takes one parent's body and the other's traits).
 SKETCH.study({
   id: 'reef',
   shelves: ['reef'],
@@ -10,7 +11,7 @@ SKETCH.study({
   actName: 'New',
   hopName: 'Mutate',
   idea: 'Sea creatures grown from a few numbers: a body, thousands of tiny parts. Brush them, pulse them, roll new species.',
-  hint: '<b>Touch / mouse</b> brush the creature · drag beside it to spin it · <b>New</b> another of its kind · <b>Mutate</b> a new species<br><b>Controller</b> stick moves the hand · A pulse · B new · X mutate · L3 keep · <b>Look</b> L1/R1 · <b>Snap</b> Select · <b>Panel</b> Start',
+  hint: '<b>Touch / mouse</b> brush the creature · drag beside it to spin it · <b>New</b> another of its kind · <b>Mutate</b> a new species<br><b>Family</b> pick two, Cross for three kids · <b>Controller</b> stick moves the hand · A pulse · B new · X mutate · L3 keep · <b>Look</b> L1/R1 · <b>Snap</b> Select · <b>Panel</b> Start',
   looks: [
     { name: 'Velvet worm', how: 'A fat worm in fine velvet with a fluffy head, a dark ruffle along its back and two cream frills down each upper edge. One key light with shadows, soft studio light round it, film-like colour.',
       recipe: { 'stage.shade': 2, 'stage.lights': 1, 'reef.studio': 1, 'reef.body': 0, 'reef.palette': 10, 'reef.thick': 1.35, 'reef.curl': 0.2, 'reef.seed': 4, 'reef.head': 0.85,
@@ -59,8 +60,10 @@ SKETCH.study({
     const place = (r) => { R.group.updateMatrixWorld(); const h = R.cast(r); if (h) return h; cam.getWorldDirection(camDir); plane.setFromNormalAndCoplanarPoint(camDir, R.group.position);
       return r.intersectPlane(plane, tmp) ? toLocal(tmp) : null; };
 
-    const GENUS = ['Echinata', 'Globulosa', 'Tubulosa', 'Calyx', 'Phyllia', 'Crinita'], KIND = ['vermis', 'ramosa', 'flabella', 'gemmata', 'stellata'];
-    const name = () => GENUS[v('reef.part')] + ' ' + KIND[v('reef.body')] + ' no. ' + v('reef.seed');
+    const GENUS = ['Echinata', 'Globulosa', 'Tubulosa', 'Calyx', 'Phyllia', 'Crinita', 'Stipitata', 'Undulata', 'Discifera', 'Digitata', 'Squamosa', 'Virgata'];
+    const KIND = ['vermis', 'ramosa', 'flabella', 'gemmata', 'stellata', 'spiralis', 'catenata', 'arcuata', 'clavata', 'lobata', 'lamina', 'rosea'];
+    const nameOf = (sp) => (GENUS[sp['reef.part']] || 'Nova') + ' ' + (KIND[sp['reef.body']] || 'incerta') + ' no. ' + sp['reef.seed'];
+    const name = () => nameOf(KIT.REEF.snapshot());
     const set = (id, val) => (SKETCH.tweak ? SKETCH.tweak(id, val) : LAB.tweak(id, val));
     const fresh = () => { set('reef.seed', 1 + Math.floor(Math.random() * 999)); R.update(0, null); R.regrow(); kit.say(name()); };
     const mutate = () => {
@@ -68,12 +71,96 @@ SKETCH.study({
       for (const id in vals) set(id, vals[id]);
       R.update(0, null); R.regrow(); kit.say(name());
     };
-    // Keep: this creature (every Reef knob) into the collection the Tank places from
+    // Keep: this creature (every Reef knob) into the collection the Tank places from, with a small picture, its
+    // parents and generation (kept ones are generation 0; kids of a cross one more than their older parent)
+    const load = () => { let k = []; try { k = JSON.parse(localStorage.getItem('ha.reef.kept') || '[]'); } catch (e) {}
+      k.forEach((c, i) => { if (!c.id) c.id = 'k' + (c.at || 0) + '-' + i; if (c.gen == null) c.gen = 0; if (!c.parents) c.parents = []; }); return k; };
+    const save = (k) => { try { localStorage.setItem('ha.reef.kept', JSON.stringify(k)); return true; } catch (e) { kit.say('Not saved: phone storage full'); return false; } };
+    const game = LAB.game;
+    // a picture of whatever the camera sees right now: drawn straight to the screen and read back in the same moment
+    const shot = (hideMain) => { try {
+      const r = game.renderer, was = R.group.visible; if (hideMain) R.group.visible = false; r.setRenderTarget(null); r.render(scene, cam); R.group.visible = was;
+      const src = r.domElement, c = document.createElement('canvas'), w = 200, h = 150; c.width = w; c.height = h;
+      const sw = Math.min(src.width, src.height * w / h), sh = sw * h / w; c.getContext('2d').drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, w, h);
+      return c.toDataURL('image/jpeg', 0.72); } catch (e) { return null; } };
     const keepIt = () => {
-      let kept = []; try { kept = JSON.parse(localStorage.getItem('ha.reef.kept') || '[]'); } catch (e) {}
-      kept.push({ name: name(), spec: KIT.REEF.snapshot(), at: Date.now() }); try { localStorage.setItem('ha.reef.kept', JSON.stringify(kept)); } catch (e) {}
-      kit.say('Kept · ' + kept.length);
+      const kept = load(); kept.push({ id: 'k' + Date.now(), name: name(), spec: KIT.REEF.snapshot(), at: Date.now(), pic: shot(false), gen: 0, parents: [] });
+      if (save(kept)) kit.say('Kept · ' + kept.length);
     };
+    // a kid grown out of sight for its picture: in the creature's place, the creature hidden, then gone again
+    const picOf = (spec) => {
+      const K = KIT.reef(scene, { spec, backdrop: false }); K.group.position.copy(R.group.position); K.group.rotation.copy(R.group.rotation);
+      const fov = (cam.fov * Math.PI) / 180, half = Math.tan(fov / 2) * v('view.dist'); K.group.scale.setScalar(Math.min(half * 0.8, half * cam.aspect) / (K.radius || 1));
+      for (let i = 0; i < 4; i++) K.update(3, null);
+      const pic = shot(true); scene.remove(K.group); K.group.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose && o.material.dispose(); }); R.update(0, null); return pic;
+    };
+    const show = (c) => { for (const id in c.spec) set(id, c.spec[id]); R.update(0, null); R.regrow(); kit.say(c.name);
+      if (!c.pic) setTimeout(() => { const k = load(), e = k.find(x => x.id === c.id); if (e && !e.pic) { e.pic = shot(false); save(k); } }, 3200); };   // kept before pictures: one taken once it has grown
+
+    // ---- Family: every kept creature and the kids of crosses, a row per generation, lines from parents to kids.
+    // Tap (or A) picks up to two; Cross makes three kids of the two picked; Show grows the picked one here; Drop
+    // removes it. Drag the board to move round it. Controller: D-pad moves, A pick, X cross, Y show, B close.
+    let fam = null;
+    const css = (el, o) => Object.assign(el.style, o);
+    function famOpen() {
+      if (fam) return famClose();
+      const root = document.createElement('div'); root.className = 'plate reef-fam';
+      css(root, { position: 'fixed', inset: '0', zIndex: 40, background: 'rgba(10,10,14,0.96)', touchAction: 'none', overflow: 'hidden' });
+      const board = document.createElement('div'); css(board, { position: 'absolute', left: '0', top: '0', transformOrigin: '0 0' }); root.append(board);
+      const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); css(lines, { position: 'absolute', left: '0', top: '0', overflow: 'visible', pointerEvents: 'none' }); board.append(lines);
+      const bar = document.createElement('div'); css(bar, { position: 'absolute', left: '0', right: '0', bottom: '0', display: 'flex', gap: '6px', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', padding: '10px 10px calc(10px + env(safe-area-inset-bottom))', background: 'rgba(10,10,14,0.9)' }); root.append(bar);
+      document.body.append(root); root.addEventListener('scroll', () => { root.scrollLeft = 0; root.scrollTop = 0; });   // moved only by dragging
+      fam = { root, board, lines, bar, picked: [], focus: 0, pan: { x: 16, y: 24 }, drag: null, cards: [] };
+      { const k = load(), rows = {}; for (const c of k) rows[c.gen] = (rows[c.gen] || 0) + 1; const wide = Math.max(1, ...Object.values(rows)) * (CW + GX) - GX; fam.pan.x = Math.max(16, (innerWidth - wide) / 2); }   // the widest row centred, or from the left when it is wider than the screen
+      root.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; fam.drag = { x: e.clientX, y: e.clientY, moved: 0, card: e.target.closest('[data-id]') }; });
+      root.addEventListener('pointermove', (e) => { const d = fam && fam.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy); fam.pan.x += dx; fam.pan.y += dy; panTo(); });
+      const up = () => { const d = fam && fam.drag; if (!d) return; fam.drag = null; if (d.moved < 8 && d.card) pick(d.card.dataset.id); };
+      root.addEventListener('pointerup', up); root.addEventListener('pointercancel', () => { if (fam) fam.drag = null; });
+      draw();
+    }
+    function famClose() { if (!fam) return; fam.root.remove(); fam = null; }
+    const panTo = () => { fam.board.style.transform = `translate(${fam.pan.x}px, ${fam.pan.y}px)`; };
+    const CW = 132, CH = 128, GX = 14, GY = 44;
+    function draw() {
+      const k = load(), byGen = new Map();
+      for (const c of k) { if (!byGen.has(c.gen)) byGen.set(c.gen, []); byGen.get(c.gen).push(c); }
+      const gens = [...byGen.keys()].sort((a, b) => a - b), pos = new Map();
+      fam.board.querySelectorAll('[data-id]').forEach(e => e.remove()); fam.cards = [];
+      gens.forEach((g, row) => byGen.get(g).forEach((c, i) => {
+        const x = i * (CW + GX), y = row * (CH + GY); pos.set(c.id, { x, y });
+        const card = document.createElement('div'); card.dataset.id = c.id; const on = fam.picked.includes(c.id);
+        css(card, { position: 'absolute', left: x + 'px', top: y + 'px', width: CW + 'px', height: CH + 'px', borderRadius: '8px', background: '#16161c', overflow: 'hidden', boxShadow: on ? 'inset 0 0 0 2px var(--acc)' : 'inset 0 0 0 1px rgba(255,255,255,0.08)' });
+        card.innerHTML = (c.pic ? `<img src="${c.pic}" style="width:100%;height:99px;object-fit:cover;display:block;pointer-events:none">` : '<div style="height:99px"></div>') +
+          `<div style="font-size:10px;padding:5px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85">${c.gen ? 'G' + c.gen + ' · ' : ''}${c.name}</div>`;
+        fam.board.append(card); fam.cards.push({ id: c.id, el: card, row, i });
+      }));
+      // lines: from each parent's bottom middle to the kid's top middle
+      let d = ''; for (const c of k) { const p = pos.get(c.id); for (const pid of c.parents || []) { const q = pos.get(pid); if (!q || !p) continue;
+        const x1 = q.x + CW / 2, y1 = q.y + CH, x2 = p.x + CW / 2, y2 = p.y, my = (y1 + y2) / 2; d += `M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2} `; } }
+      fam.lines.innerHTML = `<path d="${d}" fill="none" stroke="rgba(160,170,255,0.55)" stroke-width="1.5"/>`;
+      fam.focus = Math.min(fam.focus, Math.max(0, fam.cards.length - 1)); ring();
+      fam.bar.innerHTML = '';
+      const info = document.createElement('div'); css(info, { fontSize: '10px', opacity: '.7', padding: '0 6px' }); info.textContent = `${k.length} kept · ${fam.picked.length} picked`; fam.bar.append(info);
+      if (!k.length) { const n = document.createElement('div'); css(n, { position: 'absolute', left: '0', top: '0', fontSize: '11px', opacity: '.6' }); n.textContent = 'No kept creatures'; n.dataset.id = ''; fam.board.append(n); }
+      const b = (label, fn, ok) => { const e = document.createElement('button'); e.className = 'k'; e.textContent = label; e.disabled = !ok; e.addEventListener('click', (ev) => { ev.stopPropagation(); fn(); }); fam.bar.append(e); };
+      b('Show', famShow, fam.picked.length >= 1); b('Cross', famCross, fam.picked.length === 2); b('Drop', famDrop, fam.picked.length >= 1); b('Close', famClose, true);
+      panTo();
+    }
+    function ring() { fam.cards.forEach((c, i) => { c.el.style.outline = i === fam.focus && fam.pad ? '2px solid rgba(255,255,255,0.7)' : 'none'; c.el.style.outlineOffset = '2px'; }); }
+    function pick(id) { if (!id) return; const p = fam.picked, i = p.indexOf(id); if (i >= 0) p.splice(i, 1); else { p.push(id); if (p.length > 2) p.shift(); } draw(); }
+    function famShow() { const k = load(), c = k.find(x => x.id === fam.picked[fam.picked.length - 1]); if (!c) return; famClose(); show(c); }
+    function famDrop() { const gone = new Set(fam.picked), k = load().filter(c => !gone.has(c.id)); for (const c of k) c.parents = (c.parents || []).filter(p => !gone.has(p)); save(k); fam.picked = []; draw(); }
+    function famCross() {
+      const k = load(), A = k.find(c => c.id === fam.picked[0]), B = k.find(c => c.id === fam.picked[1]); if (!A || !B) return;
+      kit.say('Crossing…');
+      setTimeout(() => {   // after the message shows: growing three kids for their pictures takes a moment
+        const gen = Math.max(A.gen, B.gen) + 1, t = Date.now();
+        const kids = [[A, B, 0], [B, A, 0], [A, B, 1]].map(([x, y, wild], i) => { const spec = KIT.REEF.breed(x.spec, y.spec, wild); return { id: 'k' + t + '-' + i, name: nameOf(spec), spec, at: t + i, gen, parents: [A.id, B.id], pic: picOf(spec) }; });
+        const all = load(); all.push(...kids); if (save(all)) kit.say('3 kids'); if (fam) { fam.picked = []; draw(); }
+      }, 30);
+    }
+    kit.button('Family', 'link', famOpen);
+    KIT.reefNow = { picOf, load, famOpen, famClose, R };   // for tests
     kit.button('Keep', 'pin', keepIt);   // round, next to Mutate and New
     const pulseAt = () => { const p = hand.local || (R.segs[0] && R.segs[0].a); if (p) R.pulse(p); };
     kit.say(name());
@@ -107,6 +194,18 @@ SKETCH.study({
         // spinning: drag, then coasting; left alone a while it turns slowly by itself to show itself off
         if (hand.mode !== 'spin') { spin.vel *= Math.exp(-1.6 * dt); if (spin.idle > 4) spin.vel += (0.25 - spin.vel) * Math.min(1, dt * 0.5); R.group.rotation.y += spin.vel * dt;
           R.group.rotation.x *= Math.exp(-0.4 * dt); }
+        if (fam) {   // the family board has the buttons
+          const n = fam.cards.length, cur = fam.cards[fam.focus]; let moved = false;
+          const go = (row, i) => { const c = fam.cards.findIndex(q => q.row === row && q.i === i) >= 0 ? fam.cards.findIndex(q => q.row === row && q.i === i) : fam.cards.findIndex(q => q.row === row); if (c >= 0) { fam.focus = c; moved = true; } };
+          if (n && cur) { if (kit.pressed('right') && fam.focus < n - 1) { fam.focus++; moved = true; } if (kit.pressed('left') && fam.focus > 0) { fam.focus--; moved = true; }
+            if (kit.pressed('down')) go(cur.row + 1, cur.i); if (kit.pressed('up')) go(cur.row - 1, cur.i); }
+          if (moved) { fam.pad = true; const c = fam.cards[fam.focus]; fam.pan.x = innerWidth / 2 - (c.i * (CW + GX) + CW / 2); fam.pan.y = innerHeight / 2.6 - (c.row * (CH + GY) + CH / 2); panTo(); ring(); }
+          if (kit.pressed('a') && cur) { fam.pad = true; pick(cur.id); }
+          if (kit.pressed('x') && fam.picked.length === 2) famCross();
+          if (kit.pressed('y') && fam.picked.length) famShow();
+          if (kit.pressed('b')) famClose();
+          return;
+        }
         if (kit.pressed('x')) mutate();
         if (kit.pressed('l3')) keepIt();
         // fitted to the screen: as big as the camera shows across the narrower way, whatever its shape
@@ -115,9 +214,10 @@ SKETCH.study({
         R.update(dt, active ? hand.local : null);
         dot.visible = !!active; if (active) { R.group.updateMatrixWorld(); dot.position.copy(toWorld(hand.local)); }
       },
+      modal: () => !!fam,
       act(src) { if (src === 'touch') fresh(); else pulseAt(); },
       hop(src) { if (src === 'touch') mutate(); else fresh(); },
-      key(k) { if (k === 'KeyN') { fresh(); return true; } if (k === 'KeyM') { mutate(); return true; } if (k === 'KeyV') { keepIt(); return true; } return false; }
+      key(k) { if (k === 'KeyF') { famOpen(); return true; } if (fam) { if (k === 'Escape') { famClose(); return true; } return false; } if (k === 'KeyN') { fresh(); return true; } if (k === 'KeyM') { mutate(); return true; } if (k === 'KeyV') { keepIt(); return true; } return false; }
     };
   }
 });

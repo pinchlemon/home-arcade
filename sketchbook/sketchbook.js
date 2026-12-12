@@ -143,6 +143,7 @@ addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   keys.add(e.code);
   const k = e.code;
+  if (run && run.modal && run.modal() && !panelOpen) { if (k === 'Tab' || k === 'Escape') e.preventDefault(); if (!e.repeat) run.key && run.key(k); return; }   // the study's own sheet takes the keys
   if (k === 'Tab' || k === 'Escape') { e.preventDefault(); togglePanel(); return; }
   if (panelOpen) { panelKey(k); return; }
   if (e.repeat) return;
@@ -210,7 +211,7 @@ const target = new T.Vector3(), lookV = new T.Vector3();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   pollPad();
-  if (panelOpen) panelPad(); else if (run) {
+  if (panelOpen) panelPad(); else if (run && run.modal && run.modal()) { /* the study has its own sheet open: it reads the buttons itself */ } else if (run) {
     if (pressed('a')) run.act && run.act('pad');
     if (pressed('b')) run.hop && run.hop('pad');
     if (pressed('lb')) setLook(lookAt - 1);
