@@ -22,13 +22,17 @@
   const game = LAB.game, T = game.THREE;
   let SPEC = null;   // the creature being built or moved: its own knobs (a tank's), else the shelf
   const v = (id, d) => (SPEC && SPEC[id] !== undefined ? SPEC[id] : LAB.get(id)) ?? d;
-  const BODIES = ['WORM', 'CORAL', 'FAN', 'BLOBS', 'STAR', 'SPIRAL', 'CHAIN', 'ARCH', 'CLUB', 'LOBES', 'SHEET', 'ROSETTE'];
-  const PARTS = ['SPINE', 'BEAD', 'TUBE', 'CUP', 'PETAL', 'HAIR', 'STALK', 'FRILL', 'DISCS', 'FINGER', 'SCALE', 'ROD'];
+  const BODIES = ['WORM', 'CORAL', 'FAN', 'BLOBS', 'STAR', 'SPIRAL', 'CHAIN', 'ARCH', 'CLUB', 'LOBES', 'SHEET', 'ROSETTE', 'TRUNK', 'PEBBLE'];
+  const PARTS = ['SPINE', 'BEAD', 'TUBE', 'CUP', 'PETAL', 'HAIR', 'STALK', 'FRILL', 'DISCS', 'FINGER', 'SCALE', 'ROD', 'HEAP'];
   const WHERE = ['ALL', 'ROOT', 'MIDDLE', 'TIPS', 'RIDGE', 'EDGES', 'ENDS', 'PATCHES', 'HEAD', 'BANDS'];
   const RUF = ['OFF', 'RIDGE', 'EDGES', 'BELLY', 'ALL ROUND'];
   const RCOL = ['BODY', 'RAMP 1', 'RAMP 2', 'RAMP 3', 'TIP'];
+  const LAYOUTS = ['OWN', 'CROWNS', 'PATCHES', 'BANDS', 'SIDES', 'ENDS', 'PARTS'];
   const LCOL = ['RAMP', 'TIP', 'LIGHT', 'BODY', 'CONTRAST', 'DARK', 'PALE'];
   // finishes, one per layer and one for the body: how the surface takes the light
+  const GAITS = ['AUTO', 'STILL', 'JET', 'SCREW', 'ROW', 'RIPPLE', 'SQUEEZE', 'TADPOLE', 'CLAP', 'UNDULATE', 'BRANCHES'];
+  // each body's own way of swimming (AUTO): worm, coral, fan, blobs, star, spiral, chain, arch, club, lobes, sheet, rosette, trunk, pebble
+  const GAIT_OF = [9, 10, 5, 4, 2, 3, 6, 8, 7, 4, 5, 2, 2, 4];
   const FIN = ['PLAIN', 'MATTE', 'WAX', 'VELVET', 'IRON', 'GLOSS', 'SOAP'];
   // [name, body, ramp start, ramp middle, ramp end, tip]
   const PALS = [
@@ -47,7 +51,7 @@
   const COLOUR_BY = ['ALONG', 'LENGTH', 'SPECKLE'];
   const BACKS = [['LIGHT', 0xe4e6e9, 0x9ea2a8], ['DARK', 0x3b3e46, 0x0e0f12], ['WARM', 0xf0e2cf, 0xa58f78], ['NONE', 0, 0], ['GREY', 0xa3a6ab, 0x5f6267]];
   const LAYER = ['part', 'where', 'density', 'len', 'width', 'col', 'fin'];
-  const STRUCT = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'accent', 'accentPart', 'accentFin', 'bodyFin', 'palette', 'colourBy', 'jitter', 'splay', 'comb', 'variety', 'taper', 'detail', 'fur', 'furLayers', 'furFine', 'head', 'skin', 'spread', 'ruf', 'rufWidth', 'rufWaves', 'rufDepth', 'rufIn', 'rufOut', 'rufLift', 'ruf2', 'ruf2Width', 'ruf2Waves', 'ruf2Depth', 'ruf2In', 'ruf2Out', 'ruf2Lift', 'ruf3', 'ruf3Width', 'ruf3Waves', 'ruf3Depth', 'ruf3In', 'ruf3Out', 'ruf3Lift',
+  const STRUCT = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'accent', 'accentPart', 'accentFin', 'bodyFin', 'count', 'layout', 'palette', 'colourBy', 'jitter', 'splay', 'comb', 'variety', 'taper', 'detail', 'fur', 'furLayers', 'furFine', 'head', 'skin', 'spread', 'ruf', 'rufWidth', 'rufWaves', 'rufDepth', 'rufIn', 'rufOut', 'rufLift', 'ruf2', 'ruf2Width', 'ruf2Waves', 'ruf2Depth', 'ruf2In', 'ruf2Out', 'ruf2Lift', 'ruf3', 'ruf3Width', 'ruf3Waves', 'ruf3Depth', 'ruf3In', 'ruf3Out', 'ruf3Lift',
     ...LAYER, ...LAYER.map(k => 'l2' + k), ...LAYER.map(k => 'l3' + k)];
 
   const rngOf = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -58,7 +62,7 @@
   // carries on from its end)
   function body(rnd) {
     const kind = v('reef.body', 0), S = v('reef.size', 1), TH = v('reef.thick', 1), curl = v('reef.curl', 0.5), br = v('reef.branch', 0.5);
-    const segs = [], spread = v('reef.spread', 0.7);
+    const segs = [], spread = v('reef.spread', 0.7), cnt = v('reef.count', 0), N = (auto, lo, hi) => (cnt > 0 ? Math.max(lo, Math.min(hi, cnt)) : auto);   // Count: how many arms, balls, turns… (0: its own)
     const turn = (d, amt) => { const r = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); return d.clone().applyAxisAngle(r, amt).normalize(); };
     // Spread: every point laid down so far pushes new growth away (more the closer and the fatter), so branches
     // fan out instead of crossing or curling back into each other; points of the same path and round the joint it
@@ -117,11 +121,12 @@
         }
       };
       const r0 = (flat ? 0.16 : 0.22) * S * TH, root = V(0, 0, 0);
-      grow(root, V((rnd() - 0.5) * 0.2, 1, (rnd() - 0.5) * 0.2).normalize(), r0, 0, 0);
-      if (!flat && br > 0.6) grow(root, V((rnd() - 0.5) * 1.2, 1, (rnd() - 0.5) * 1.2).normalize(), r0 * 0.8, 1, 0);
+      if (cnt > 0 && !flat) { const n = N(2, 1, 7); for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + rnd() * 0.3, tl = n === 1 ? 0.1 : 0.55; grow(root, V(Math.sin(tl) * Math.cos(a), Math.cos(tl), Math.sin(tl) * Math.sin(a)).normalize(), r0 * (n === 1 ? 1 : 0.85), n === 1 ? 0 : 1, 0); } }   // that many trunks from the root
+      else { grow(root, V((rnd() - 0.5) * 0.2, 1, (rnd() - 0.5) * 0.2).normalize(), r0, 0, 0);
+      if (!flat && br > 0.6) grow(root, V((rnd() - 0.5) * 1.2, 1, (rnd() - 0.5) * 1.2).normalize(), r0 * 0.8, 1, 0); }
       const mx = Math.max(...all); for (const s of segs) { s.ta /= mx; s.tb /= mx; }
     } else if (kind === 3) {   // BLOBS: a cluster of round lumps
-      const n = 3 + Math.floor(rnd() * 3 + br * 3);
+      const n = N(3 + Math.floor(rnd() * 3 + br * 3), 1, 9);
       for (let i = 0; i < n; i++) {
         const r = S * TH * (0.32 + rnd() * 0.32) * (i ? 1 : 1.25);
         const c = i ? V(rnd() - 0.5, (rnd() - 0.5) * 0.8, rnd() - 0.5).normalize().multiplyScalar(S * (0.35 + rnd() * 0.45 + curl * 0.3)) : V(0, 0, 0);
@@ -133,12 +138,12 @@
         if (dist < want) { A.a.addScaledVector(dd.normalize(), (want - dist) * 0.5); }
       }
     } else if (kind === 5) {   // SPIRAL: a tube coiling up and in, like a horn or a shell
-      const turns = 1.5 + br * 2.5, n = Math.round(turns * 16), C = 0.75 * S, rise = 0.45 * S * (0.5 + curl), R = 0.26 * S * TH, ph = rnd() * 6.28, pts = [];
+      const turns = cnt > 0 ? N(2, 1, 5) : 1.5 + br * 2.5, n = Math.round(turns * 16), C = 0.75 * S, rise = 0.45 * S * (0.5 + curl), R = 0.26 * S * TH, ph = rnd() * 6.28, pts = [];
       for (let i = 0; i <= n; i++) { const u = i / n, a = ph + u * turns * Math.PI * 2, cr = C * (1 - 0.7 * u); pts.push(V(cr * Math.cos(a), u * turns * rise, cr * Math.sin(a))); }
       for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n; segs.push({ a: pts[i], b: pts[i + 1], ra: R * (1 - 0.75 * u0) + R * 0.08, rb: R * (1 - 0.75 * u1) + R * 0.08, ta: u0, tb: u1 }); }
       segs[0].head = true;
     } else if (kind === 6) {   // CHAIN: balls in a row on a gently winding line, joined by necks
-      const n = 4 + Math.round(br * 5), R = 0.36 * S * TH, d = V(1, (rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4).normalize(), balls = [];
+      const n = N(4 + Math.round(br * 5), 2, 9), R = 0.36 * S * TH, d = V(1, (rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4).normalize(), balls = [];
       let p = V(0, 0, 0), r = R * (0.8 + rnd() * 0.4);
       for (let i = 0; i < n; i++) {
         balls.push({ c: p, r }); const r2 = R * (0.55 + rnd() * 0.6) * (1 - 0.35 * i / n);
@@ -157,7 +162,7 @@
       const H = 0.5 * S * TH * (0.8 + br * 0.5), c = e.end.clone().addScaledVector(e.dir, H * 0.7);
       segs.push({ a: e.end, b: c, ra: 0.13 * S * TH, rb: H * 0.6, ta: 0.6, tb: 0.8 }, { a: c, b: c, ra: H, rb: H, ta: 1, tb: 1, ball: true });
     } else if (kind === 9) {   // LOBES: a round middle budding lobes on short necks, spread evenly round it
-      const R = 0.42 * S * TH, k = 3 + Math.round(br * 4), mid = V(0, 0, 0); segs.push({ a: mid, b: mid, ra: R, rb: R, ta: 0, tb: 0 });
+      const R = 0.42 * S * TH, k = N(3 + Math.round(br * 4), 1, 9), mid = V(0, 0, 0); segs.push({ a: mid, b: mid, ra: R, rb: R, ta: 0, tb: 0 });
       for (let i = 0; i < k; i++) {
         const y = 1 - (i + 0.5) / k * 1.3, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + rnd() * 0.4 * (1 - spread), d = V(rr * Math.cos(a), Math.max(-0.3, y), rr * Math.sin(a)).normalize();
         const L = S * (0.5 + rnd() * 0.25 + curl * 0.2), end = d.clone().multiplyScalar(L), lr = R * (0.55 + rnd() * 0.35);
@@ -182,18 +187,32 @@
         const side = V(0, 1, 0).cross(e.dir); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize();
         for (const sgn of [-1, 1]) fork(e.end, e.dir.clone().addScaledVector(side, sgn * (0.45 + spread * 0.2)).add(V(0, 0.3, 0)).normalize(), len * 0.6, r * 0.88, t + 0.3, depth - 1); };
       for (let tr = 0; tr < tiers; tr++) {
-        const n = 7 + Math.round(rnd() * 4) - tr, rise = 0.12 + tr * 0.55 + curl * 0.2, off = tr * 0.45 + rnd() * 0.3;
+        const n = N(7 + Math.round(rnd() * 4), 4, 14) - tr, rise = 0.12 + tr * 0.55 + curl * 0.2, off = tr * 0.45 + rnd() * 0.3;
         for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2, d = V(Math.cos(a), rise, Math.sin(a)).normalize();
           fork(hub.clone().addScaledVector(d, R0 * 1.5), d, S * (0.6 - tr * 0.1) * (0.9 + rnd() * 0.2), R0 * (1 - tr * 0.12), 0.2 + tr * 0.1, br > 0.2 ? 1 + (br > 0.65 ? 1 : 0) : 0); }
       }
+    } else if (kind === 12) {   // TRUNK: a round body, a neck rising from it, and a hollow ribbed bell on the neck (made in build)
+      const R = 0.42 * S * TH, mid = V(0, 0, 0); segs.push({ a: mid, b: mid, ra: R, rb: R, ta: 0, tb: 0 });
+      const e = path(V(0, R * 0.7, 0), V((rnd() - 0.5) * 0.3, 1, (rnd() - 0.5) * 0.3).normalize(), 6, S * (0.8 + curl * 0.4), R * 0.42, R * 0.3, 0.1, 0.75, 0.08 + curl * 0.2, false);
+      segs[segs.length - 1].bell = { R: S * TH * (0.42 + br * 0.25), H: S * (0.45 + br * 0.2), ribs: 8 + Math.round(rnd() * 6) };
+    } else if (kind === 13) {   // PEBBLE: one smooth flattened mass with a few swellings on it
+      const R = 0.55 * S * TH, k = N(2 + Math.floor(rnd() * 2), 1, 6);
+      for (let i = 0; i < 3; i++) { const c = V((i - 1) * R * 0.55, (rnd() - 0.5) * R * 0.2, (rnd() - 0.5) * R * 0.3); segs.push({ a: c, b: c, ra: R * (i === 1 ? 1 : 0.8), rb: R * (i === 1 ? 1 : 0.8), ta: Math.abs(i - 1) * 0.3, tb: Math.abs(i - 1) * 0.3 }); }
+      for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2 + rnd(), d = V(Math.cos(a), 0.4 + rnd() * 0.5, Math.sin(a)).normalize(), c = d.multiplyScalar(R * (0.8 + curl * 0.3)), r = R * (0.35 + rnd() * 0.2);
+        c.y *= 0.7; segs.push({ a: c, b: c, ra: r, rb: r, ta: 0.35, tb: 0.35, ball: true }); }
     } else {   // STAR: arms out from a middle, curling up at the ends
-      const arms = 4 + Math.floor(rnd() * 3 + br * 2), R = 0.3 * S * TH, tilt = rnd() * 0.5, mid = V(0, 0, 0);
+      const arms = N(4 + Math.floor(rnd() * 3 + br * 2), 3, 10), R = 0.3 * S * TH, tilt = rnd() * 0.5, mid = V(0, 0, 0);
       segs.push({ a: mid, b: mid, ra: R * 1.5, rb: R * 1.5, ta: 0, tb: 0 });
       for (let k = 0; k < arms; k++) {
         const a = (k / arms) * Math.PI * 2 + rnd() * 0.3, d = V(Math.cos(a), tilt * (rnd() - 0.3), Math.sin(a)).normalize();
         path(mid, d, 8, S * (1.3 + rnd() * 0.4), R, R * 0.25, 0, 1, 0.1 + curl * 0.3, false);
       }
     }
+    // groups, for the PARTS layout: each ball its own (blobs, chain, lobes), otherwise each arm or branch by where it points round the middle
+    { const balls = segs.filter(q => q.a === q.b), sectors = Math.max(3, cnt || (kind === 4 ? 6 : 5)), mid = V(); for (const q of segs) mid.add(q.a); mid.multiplyScalar(1 / Math.max(1, segs.length));
+      for (const q of segs) { const m = q.a.clone().add(q.b).multiplyScalar(0.5);
+        if ((kind === 3 || kind === 6 || kind === 9) && balls.length > 1) { let bi = 0, bd = 1e9; balls.forEach((b, i) => { const d = b.a.distanceToSquared(m); if (d < bd) { bd = d; bi = i; } }); q.grp = bi; }
+        else { const r = m.clone().sub(mid); q.grp = r.x * r.x + r.z * r.z < 1e-6 ? 0 : Math.floor(((Math.atan2(r.z, r.x) + Math.PI) / (2 * Math.PI)) * sectors) % sectors; } } }
     // free ends (by identity of the shared points, before centring copies them)
     const starts = new Set(segs.map(s => s.a)); for (const s of segs) s.tip = s.a !== s.b && !starts.has(s.b);
     // centred on the origin
@@ -221,6 +240,8 @@
       const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const y = q.getY(i); q.setX(i, q.getX(i) + 0.22 * y * y); }
       g.computeVertexNormals();
     } else if (kind === 10) g = new T.SphereGeometry(0.5, 12, 8).scale(1, 1, 0.14).translate(0, 0.5, 0);   // SCALE: a thin rounded plate, laid along the body
+    else if (kind === 12) { const cup = () => merge([new T.CylinderGeometry(0.62, 0.2, 0.8, 10, 3, true).translate(0, 0.4, 0), new T.CylinderGeometry(0.62, 0.62, 0.2, 10, 1, true).translate(0, 0.9, 0)]);   // HEAP: cups piled in each other, smaller up the pile
+      g = merge([cup().scale(1, 0.45, 1), cup().scale(0.8, 0.4, 0.8).translate(0.06, 0.32, 0), cup().scale(0.62, 0.36, 0.62).translate(-0.04, 0.6, 0.05)]); }
     else if (kind === 11) g = merge([new T.CylinderGeometry(0.5, 0.5, 0.94, 6, 3, true).translate(0, 0.47, 0), new T.CylinderGeometry(1, 1, 0.06, 10, 1, false).translate(0, 0.97, 0)]);   // ROD: a straight rod with a flat cap
     else {   // FRILL: a ruffled ribbon, its length along x (laid along the body)
       g = new T.PlaneGeometry(1, 1, 12, 4).translate(0, 0.5, 0); const p = g.attributes.position;
@@ -254,10 +275,10 @@
     uBend: { value: 0 }, uBendK: { value: 3 }, uBendSpeed: { value: 1 }, uRooted: { value: 0 }, uWave: { value: 0 }, uWaveK: { value: 8 },
     uFin: { value: new T.Vector4() }, uTip: { value: new T.Color(0) }, uTipAmt: { value: 0 }, uWax: { value: 0.3 }, uSSS: { value: 0.3 },
     uFur: { value: 0 }, uFurD: { value: 40 }, uFurTip: { value: new T.Color(1, 1, 1) }, uStudio: { value: 0 }, uFurHead: { value: 0 }, uQ: { value: 0 }, uKeyDir: { value: V(0.4, 0.8, 0.5) }, uRimDir: { value: V(-0.2, 0.4, -0.9) },
-    uSegs: { value: null }, uSegW: { value: 1 }, uRelief: { value: 0 }, uRelSize: { value: 1 }, uRidge: { value: 0.5 }, uTrans: { value: 1 }, uKeyCol: { value: new T.Color(1, 0.92, 0.84) }, uRimCol: { value: new T.Color(1, 0.78, 0.8) }
+    uSegs: { value: null }, uSegW: { value: 1 }, uCoat: { value: 0 }, uGait: { value: 1 }, uGaitPh: { value: 0 }, uGaitAmp: { value: 0 }, uGaitS: { value: 1 }, uGaitRow: { value: 0 }, uGaitAx: { value: V(0, 1, 0) }, uGaitC: { value: V() }, uGaitSide: { value: V(1, 0, 0) }, uGaitUp: { value: V(0, 1, 0) }, uRelief: { value: 0 }, uRelSize: { value: 1 }, uRidge: { value: 0.5 }, uTrans: { value: 1 }, uKeyCol: { value: new T.Color(1, 0.92, 0.84) }, uRimCol: { value: new T.Color(1, 0.78, 0.8) }
   });
-  const VHEAD = `uniform float uFurHead; uniform float uTime, uSway, uSpeed, uHandR, uPush, uShy, uGrow, uRipAmp, uBend, uBendK, uBendSpeed, uRooted, uWave, uWaveK, uFur; uniform vec3 uCurrent, uHand; uniform vec4 uRip[4];
-attribute float aOrder, aDark, aThick; varying float vH, vDark, vThick; varying vec3 vMot, vTan; varying float vRuf;
+  const VHEAD = `uniform float uFurHead; uniform float uTime, uSway, uSpeed, uHandR, uPush, uShy, uGrow, uRipAmp, uBend, uBendK, uBendSpeed, uRooted, uWave, uWaveK, uFur; uniform vec3 uCurrent, uHand; uniform vec4 uRip[4]; uniform float uCoat, uGait, uGaitPh, uGaitAmp, uGaitS, uGaitRow; uniform vec3 uGaitAx, uGaitC, uGaitSide, uGaitUp;
+attribute float aOrder, aDark, aThick; attribute vec3 aBend; varying float vH, vDark, vThick; varying vec3 vMot, vTan; varying float vRuf;
 #ifdef REEF_BODY
 attribute vec3 aAnchor;
 #endif
@@ -275,10 +296,25 @@ vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w 
 vec3 segMoveOf(float s, vec3 p) { return segOf(s, 0.0).xyz + qrot(segOf(s, 1.0), p - segOf(s, 2.0).xyz); }
 vec3 segMove(vec3 p) { vec3 a = segMoveOf(aSeg, p); return aSegB.y > 0.0 ? mix(a, segMoveOf(aSegB.x, p), aSegB.y) : a; }   // near a joint, part carried by the next segment too: no tearing where it bends
 #endif
+// swimming: how the body moves on each stroke, by its gait (t: how far along the body, p: the point on its axis)
+vec3 gaitMove(float t, vec3 p) {
+  if (uGaitAmp <= 0.0) return vec3(0.0);
+  float f = fract(uGaitPh), g = uGait, S = uGaitS; vec3 q = p - uGaitC, perp = q - uGaitAx * dot(q, uGaitAx), d = vec3(0.0);
+  float con = smoothstep(0.0, 0.2, f) * (1.0 - smoothstep(0.2, 1.0, f));   // a quick squeeze, a slow release
+  if (g < 2.5) d = -perp * 0.3 * con * (0.35 + t);   // JET: closing on itself, the arms most
+  else if (g < 4.5) d = vec3(0.0);   // SCREW turns as a whole; ROW is done by its coat
+  else if (g < 5.5) d = uGaitUp * sin(6.2831853 * (t * 1.6 - uGaitPh)) * 0.14 * S * t;   // RIPPLE: waves running back along its edges
+  else if (g < 6.5) { float ff = fract(uGaitPh - t * 0.9); d = -perp * 0.28 * smoothstep(0.0, 0.15, ff) * (1.0 - smoothstep(0.15, 0.6, ff)); }   // SQUEEZE: ring after ring from the head
+  else if (g < 7.5) d = uGaitSide * sin(6.2831853 * (uGaitPh - t * 1.2)) * 0.22 * S * (1.0 - t) * (1.0 - t);   // TADPOLE: its stalk lashing
+  else if (g < 8.5) d = -vec3(sign(q.x), 0.0, 0.0) * 0.3 * S * con * t * t;   // CLAP: the legs together
+  else if (g < 9.5) d = uGaitSide * sin(6.2831853 * (t * 1.4 - uGaitPh)) * 0.16 * S * (0.3 + t);   // UNDULATE: a wave down its length
+  else d = uGaitSide * (con * 2.0 - 0.5) * 0.22 * S * t * t;   // BRANCHES: rowing with its branches
+  return d * uGaitAmp;
+}
 // the whole body bending: a wave travelling along it (a worm) or swaying more toward the tips (rooted things)
 vec3 bodyMove(float t, vec3 p) {
   float T = uTime * uBendSpeed, ph = dot(p, vec3(0.5, 0.3, 0.7)) * uRooted, env = mix(1.0, t * t * 1.6, uRooted);
-  return vec3(sin(t * uBendK - T + ph), 0.7 * sin(t * uBendK * 0.8 - T * 1.2 + 1.7 + ph), sin(t * uBendK * 0.9 - T * 0.9 + 3.1 + ph)) * uBend * env;
+  return vec3(sin(t * uBendK - T + ph), 0.7 * sin(t * uBendK * 0.8 - T * 1.2 + 1.7 + ph), sin(t * uBendK * 0.9 - T * 0.9 + 3.1 + ph)) * uBend * env + gaitMove(t, p);
 }
 `;
   const VPART = `vec4 mvPosition = vec4( transformed, 1.0 );
@@ -301,7 +337,10 @@ float hh = clamp(position.y, 0.0, 1.0); vH = hh; vDark = aDark * (1.0 - 0.6 * hh
   mvPosition.xyz = base + (mvPosition.xyz - base) * (1.0 - clamp(back, -0.2, 0.85));
   // leaning away from the hand, a sway of its own and the current; then carried by the body
   vec3 sw = vec3(sin(uTime * uSpeed + ph), 0.35 * sin(uTime * uSpeed * 1.3 + ph * 1.7), cos(uTime * uSpeed * 0.9 + ph * 0.8));
-  mvPosition.xyz += (sw * uSway + uCurrent * (0.6 + 0.4 * sin(uTime * uSpeed * 0.5 + base.y * 1.3)) + (dh / max(dl, 1e-3)) * near * uPush * 1.5) * w;
+  mvPosition.xyz += (sw * uSway + uCurrent * (0.6 + 0.4 * sin(uTime * uSpeed * 0.5 + base.y * 1.3)) + (dh / max(dl, 1e-3)) * near * uPush * 1.5) * w * (1.0 - 0.7 * uCoat);
+  mvPosition.xyz += aBend * hh * hh;   // the springs: its tip where the coat's physics put it, bending from the root
+  if (uGaitRow > 0.0) { vec3 pd = normalize(mat3(instanceMatrix) * vec3(0.0, 1.0, 0.0)), bd = -uGaitAx + pd * dot(uGaitAx, pd); float ff = fract(uGaitPh * 2.0 - dot(base - uGaitC, uGaitAx) * 1.5);
+    mvPosition.xyz += normalize(bd + 1e-4) * (ff < 0.3 ? ff / 0.3 : 1.0 - (ff - 0.3) / 0.7) * w * 0.5 * uGaitRow; }   // rowing: each part beats fast back and slowly forward, in waves over the body
   mvPosition.xyz += bodyMove(aOrder, base);
 #endif
 mvPosition = modelViewMatrix * mvPosition;
@@ -586,7 +625,7 @@ transformedNormal = - transformedNormal;
     const rs = segs.map(s => (s.ra + s.rb) / 2).sort((x, y) => x - y), rMed = rs[rs.length >> 1], rMin = Math.max(rs[0], rMed * 0.25), k = Math.max(1e-4, blend * rMed);
     const lo = V(Infinity, Infinity, Infinity), hi = V(-Infinity, -Infinity, -Infinity);
     for (const s of segs) { const r = Math.max(s.ra, s.rb) + k; lo.min(V(s.a.x - r, s.a.y - r, s.a.z - r)).min(V(s.b.x - r, s.b.y - r, s.b.z - r)); hi.max(V(s.a.x + r, s.a.y + r, s.a.z + r)).max(V(s.b.x + r, s.b.y + r, s.b.z + r)); }
-    const ext = hi.clone().sub(lo), maxN = qLevel() >= 2 ? 150 : 96, h = Math.max(rMin * 0.55, Math.max(ext.x, ext.y, ext.z) / maxN);
+    const ext = hi.clone().sub(lo), maxN = qLevel() >= 2 ? 150 : 96, h = Math.max(Math.min(rMin * 0.55, Math.max(ext.x, ext.y, ext.z) / 56), Math.max(ext.x, ext.y, ext.z) / maxN)   // fine enough for the thinnest part, and never fewer than 56 cells across;
     lo.subScalar(h * 2); const nx = Math.ceil(ext.x / h) + 5, ny = Math.ceil(ext.y / h) + 5, nz = Math.ceil(ext.z / h) + 5, NN = nx * ny * nz;
     const F = new Float32Array(NN).fill(1e9), B1 = new Int32Array(NN).fill(-1), B2 = new Int32Array(NN).fill(-1), D1 = new Float32Array(NN).fill(1e9), D2 = new Float32Array(NN).fill(1e9);
     const id = (i, j, l) => i + nx * (j + ny * l);
@@ -634,7 +673,10 @@ transformedNormal = - transformedNormal;
       const c = cellOf[v], s1 = Math.max(0, B1[c]), s = segs[s1], abx = s.b.x - s.a.x, aby = s.b.y - s.a.y, abz = s.b.z - s.a.z, L2 = abx * abx + aby * aby + abz * abz;
       const u = L2 > 1e-12 ? Math.max(0, Math.min(1, ((x - s.a.x) * abx + (y - s.a.y) * aby + (z - s.a.z) * abz) / L2)) : 0;
       anc[v * 3] = s.a.x + abx * u; anc[v * 3 + 1] = s.a.y + aby * u; anc[v * 3 + 2] = s.a.z + abz * u; ord[v] = s.ta + (s.tb - s.ta) * u; sg[v] = s1;
-      if (B2[c] >= 0) { const w = Math.max(0, Math.min(0.5, 0.5 - (D2[c] - D1[c]) / (2 * k + 2 * h))); sb[v * 2] = B2[c]; sb[v * 2 + 1] = w; }
+      if (B2[c] >= 0) { const w = Math.max(0, Math.min(0.5, 0.5 - (D2[c] - D1[c]) / (2 * k + 2 * h))); sb[v * 2] = B2[c]; sb[v * 2 + 1] = w;
+        if (w > 0) { const s2 = segs[B2[c]], bx = s2.b.x - s2.a.x, by = s2.b.y - s2.a.y, bz = s2.b.z - s2.a.z, M2 = bx * bx + by * by + bz * bz, u2 = M2 > 1e-12 ? Math.max(0, Math.min(1, ((x - s2.a.x) * bx + (y - s2.a.y) * by + (z - s2.a.z) * bz) / M2)) : 0;
+          anc[v * 3] += (s2.a.x + bx * u2 - anc[v * 3]) * w; anc[v * 3 + 1] += (s2.a.y + by * u2 - anc[v * 3 + 1]) * w; anc[v * 3 + 2] += (s2.a.z + bz * u2 - anc[v * 3 + 2]) * w;
+          ord[v] += (s2.ta + (s2.tb - s2.ta) * u2 - ord[v]) * w; } }   // where two segments meet, its anchor and order blended between them: no seam when it moves
       let t = h * 0.5; const tMax = rMed * 6; while (t < tMax && fAt(x - nor[v * 3] * t, y - nor[v * 3 + 1] * t, z - nor[v * 3 + 2] * t) < 0) t += h * 0.5;   // how much flesh behind it, straight in
       th[v] = t / (2 * rMed);
     }
@@ -647,6 +689,35 @@ transformedNormal = - transformedNormal;
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
     g.setAttribute('aAnchor', new T.BufferAttribute(anc, 3)); g.setAttribute('aOrder', new T.BufferAttribute(ord, 1)); g.setAttribute('aSeg', new T.BufferAttribute(sg, 1)); g.setAttribute('aSegB', new T.BufferAttribute(sb, 2)); g.setAttribute('aThick', new T.BufferAttribute(th, 1));
     g.setIndex(nv > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1)); return g;
+  }
+  // the trunk's bell: a hollow flaring cup on the neck's end, its wall ribbed and thick (an outer and an inner face
+  // joined round the rim), a fringe of rods round its rim, lighter inside
+  function bellGeo(s, si) {
+    const b = s.bell, base = s.b.clone(), ax = s.b.clone().sub(s.a).normalize(), side = V().crossVectors(ax, Math.abs(ax.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).normalize(), side2 = V().crossVectors(ax, side);
+    const NA = 48, NH = 14, th = b.R * 0.06, pos = [], col = [], anc = [], ord = [], idx = [], sg = [], thk = [];
+    const at = (h, a, inner) => { const u = h / NH, r = s.rb + (b.R - s.rb) * Math.pow(u, 1.6), rib = 1 + 0.07 * Math.cos(a * b.ribs) * u, rr = r * rib - (inner ? th : 0);
+      return base.clone().addScaledVector(ax, u * b.H).addScaledVector(side, Math.cos(a) * rr).addScaledVector(side2, Math.sin(a) * rr); };
+    const add = (p, c, u) => { pos.push(p.x, p.y, p.z); col.push(c, c, c); const a = base.clone().addScaledVector(ax, u * b.H); anc.push(a.x, a.y, a.z); ord.push(0.75 + 0.25 * u); sg.push(si); thk.push(0.15); };
+    for (const inner of [false, true]) { const o = pos.length / 3;
+      for (let h = 0; h <= NH; h++) for (let i = 0; i <= NA; i++) add(at(h, (i / NA) * Math.PI * 2, inner), inner ? 1.15 : 0.95 - 0.1 * Math.cos(i / NA * Math.PI * 2 * b.ribs) ** 2, h / NH);
+      for (let h = 0; h < NH; h++) for (let i = 0; i < NA; i++) { const a = o + h * (NA + 1) + i, c = a + NA + 1; if (inner) idx.push(a, a + 1, c, c, a + 1, c + 1); else idx.push(a, c, a + 1, c, c + 1, a + 1); } }
+    const ring = NH * (NA + 1), inn = (NH + 1) * (NA + 1);   // the rim, rolled over between the two faces
+    for (let i = 0; i < NA; i++) { const a = ring + i, c = inn + ring + i; idx.push(a, a + 1, c, c, a + 1, c + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    g.setAttribute('aAnchor', new T.Float32BufferAttribute(anc, 3)); g.setAttribute('aOrder', new T.Float32BufferAttribute(ord, 1)); g.setAttribute('aSeg', new T.Float32BufferAttribute(sg, 1)); g.setAttribute('aThick', new T.Float32BufferAttribute(thk, 1));
+    g.setIndex(idx); g.computeVertexNormals();
+    // a fringe of rods round the rim, leaning out
+    const rods = [], n = 26;
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, p = at(NH, a, false), out = p.clone().sub(base.clone().addScaledVector(ax, b.H)).normalize(), d = out.multiplyScalar(0.8).addScaledVector(ax, 0.6).normalize();
+      const L = b.R * 0.55, c = new T.CylinderGeometry(b.R * 0.035, b.R * 0.05, L, 5, 1, false).translate(0, L / 2, 0); c.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d))); c.translate(p.x, p.y, p.z);
+      const m = c.attributes.position.count; c.setAttribute('color', new T.Float32BufferAttribute(new Array(m * 3).fill(1.25), 3)); const an = []; for (let k = 0; k < m; k++) an.push(p.x, p.y, p.z);
+      c.setAttribute('aAnchor', new T.Float32BufferAttribute(an, 3)); c.setAttribute('aOrder', new T.Float32BufferAttribute(new Array(m).fill(1), 1)); c.setAttribute('aSeg', new T.Float32BufferAttribute(new Array(m).fill(si), 1)); c.setAttribute('aThick', new T.Float32BufferAttribute(new Array(m).fill(0.1), 1));
+      rods.push(c); }
+    // joined keeping every attribute (merge() keeps only position and normal)
+    const list = [g, ...rods], names = ['position', 'normal', 'color', 'aAnchor', 'aOrder', 'aSeg', 'aThick'], out = new T.BufferGeometry(), idx2 = []; let ov = 0;
+    for (const nm of names) { const sz = g.attributes[nm].itemSize, arr = new Float32Array(list.reduce((t, q) => t + q.attributes.position.count, 0) * sz); let o = 0; for (const q of list) { arr.set(q.attributes[nm].array, o); o += q.attributes[nm].array.length; } out.setAttribute(nm, new T.BufferAttribute(arr, sz)); }
+    for (const q of list) { const n = q.attributes.position.count; if (q.index) for (const i of q.index.array) idx2.push(i + ov); else for (let i = 0; i < n; i++) idx2.push(i + ov); ov += n; }
+    out.setIndex(idx2); list.forEach(q => q.dispose()); return out;
   }
   // a frill given thickness: the sheet twice, pushed apart along its normal, joined round its edge by a rounded lip
   function thicken(g, th) {
@@ -727,12 +798,19 @@ transformedNormal = - transformedNormal;
 
     R.build = () => { const was = SPEC; SPEC = R.spec; try { build(); } finally { SPEC = was; } };
     function build() {
-      clear(); backdrop();
+      clear(); backdrop(); R.focusP = null;
       if (qLevel() >= 2) { const rr = game.renderer; if (!rr.shadowMap.enabled) { rr.shadowMap.enabled = true; rr.shadowMap.type = T.PCFSoftShadowMap; } }   // soft shadows
       const rnd = rngOf(v('reef.seed', 1) * 7919 + 13), segs = body(rnd); R.segs = segs;
       const pal = PALS[v('reef.palette', 0)], kind = v('reef.body', 0);
       // how the body moves, by its kind
-      U.uRooted.value = kind === 1 || kind === 2 || kind === 4 ? 1 : 0; U.uBendK.value = [6, 2, 2, 2.5, 4][kind];
+      U.uRooted.value = kind === 1 || kind === 2 || kind === 4 ? 1 : 0; U.uBendK.value = [6, 2, 2, 2.5, 4][kind] || 3; R.coat = [];
+      { // which way it swims: head first for a worm, a chain, a club; along a sheet; otherwise up
+        const last = segs[segs.length - 1], balls = segs.filter(q => q.a === q.b), ax = V(0, 1, 0), up = V(0, 1, 0);
+        if (kind === 0 && last) ax.copy(segs[0].a).sub(last.b); else if (kind === 6 && balls.length > 1) ax.copy(balls[0].a).sub(balls[balls.length - 1].a);
+        else if (kind === 8 && balls.length) ax.copy(balls[balls.length - 1].a).sub(segs[0].a); else if (kind === 10) { ax.set(1, 0, 0); } else if (kind === 2) up.set(0, 0, 1);
+        if (ax.lengthSq() < 1e-8) ax.set(0, 1, 0); ax.normalize(); const side = V().crossVectors(ax, Math.abs(ax.y) > 0.9 ? V(0, 0, 1) : V(0, 1, 0)).normalize();
+        U.uGaitAx.value.copy(ax); U.uGaitSide.value.copy(side); U.uGaitUp.value.copy(up); U.uGaitC.value.set(0, 0, 0); U.uGaitS.value = v('reef.size', 1); R.gaitKind = kind;
+      }
       // ---- the body: a tube per segment and a ball at each end, with what it grows from (anchor) and when (order)
       const pieces = [], rr = segs.map(q => (q.ra + q.rb) / 2).sort((a, b) => a - b)[segs.length >> 1] || 1;
       const add = (g, anchor, orderOf, si) => {
@@ -770,6 +848,7 @@ transformedNormal = - transformedNormal;
       pieces.forEach(g => g.dispose());
       if (ao) bakeAO(bg, occG, -1, false);
       keep(new T.Mesh(bg, mat(new T.Color(pal[1]), false, 'B', v('reef.bodyFin', 0))));
+      { const bi = segs.findIndex(q => q.bell); if (bi >= 0) keep(new T.Mesh(bellGeo(segs[bi], bi), mat(new T.Color(pal[2]).lerp(new T.Color(pal[1]), 0.4), true, 'B', v('reef.bodyFin', 0)))); }
       // ---- fur: the body again, several times, each a little further out, each keeping fewer strands
       const fur = v('reef.fur', 0);
       if (fur > 0) {
@@ -836,15 +915,29 @@ transformedNormal = - transformedNormal;
       const splay = v('reef.splay', 0.3), comb = v('reef.comb', 0), variety = v('reef.variety', 0.4), taper = v('reef.taper', 0.5), cBy = v('reef.colourBy', 0), jit = v('reef.jitter', 0.15), detail = v('reef.detail', 1);
       const ramp = [new T.Color(pal[2]), new T.Color(pal[3]), new T.Color(pal[4])], tipC = new T.Color(pal[5]), bodyC = new T.Color(pal[1]);
       const rampAt = (k, out) => { k = Math.max(0, Math.min(1, k)); return k < 0.5 ? out.copy(ramp[0]).lerp(ramp[1], k * 2) : out.copy(ramp[1]).lerp(ramp[2], k * 2 - 1); };
+      const LAYOUT = v('reef.layout', 0), layout = LAYOUT, patchOf = [];
       const layers = [
         { part: v('reef.part', 0), where: v('reef.where', 0), n: v('reef.density', 2500), len: v('reef.len', 0.35), wid: v('reef.width', 0.25), col: v('reef.col', 0), accent: v('reef.accent', 0), fin: [v('reef.fin', 0), v('reef.accentFin', 0)] },
         { part: v('reef.l2part', 0) - 1, where: v('reef.l2where', 6), n: v('reef.l2density', 600), len: v('reef.l2len', 0.3), wid: v('reef.l2width', 0.2), col: v('reef.l2col', 1), accent: 0, fin: [v('reef.l2fin', 0)] },
         { part: v('reef.l3part', 0) - 1, where: v('reef.l3where', 4), n: v('reef.l3density', 600), len: v('reef.l3len', 0.3), wid: v('reef.l3width', 0.6), col: v('reef.l3col', 2), accent: 0, fin: [v('reef.l3fin', 0)] }
       ];
+      // Layout: the body shared out between the layers in use (0: each layer's own Where)
+      const live = layers.filter(Ly => Ly.part >= 0); live.forEach((Ly, i) => { Ly.li = i; }); const nl = live.length, tallest = live.reduce((a, Ly) => (Ly.len > a.len ? Ly : a), live[0] || {});
+      const patches2 = []; if (layout === 2) for (let i = 0; i < 4 + 3 * nl; i++) { const q = surface(); patches2.push({ c: q.p, li: 1 + (i % Math.max(1, nl - 1)) }); }
+      function laid(Ly) {
+        const x = surface(); if (!x) return null; const li = Ly.li ?? 0;
+        if (layout === 1) { const top = x.n.y > 0.45; return nl === 1 ? (top ? x : null) : ((Ly === tallest) === top ? x : null); }   // CROWNS: the tallest on top of each ball and turn
+        if (layout === 2) { const near = patches2.find(q => q.c.distanceToSquared(x.p) < (0.38 * S) ** 2); return (near ? near.li : 0) === li || nl === 1 ? x : null; }   // PATCHES
+        if (layout === 3) return Math.floor(x.t * nl * 3) % nl === li ? x : null;   // BANDS
+        if (layout === 4) { const y = x.n.y, k = nl === 1 ? 0 : nl === 2 ? (y > 0 ? 0 : 1) : (y > 0.35 ? 0 : y < -0.35 ? 2 : 1); return k === li ? x : null; }   // SIDES: on top, round the middle, underneath
+        if (layout === 5) return Math.min(nl - 1, Math.floor(x.t * nl)) === li ? x : null;   // ENDS: one end to the other
+        if (layout === 6) return ((segs[x.si] && segs[x.si].grp) || 0) % nl === li ? x : null;   // PARTS: each ball, arm or lobe its own
+        return x;
+      }
       const m4 = new T.Matrix4(), qq = new T.Quaternion(), qs = new T.Quaternion(), sc = V(), col = new T.Color(), xa = V();
       let reach = 0.05;
       // how wide a part is for its length (kinds: SPINE BEAD TUBE CUP PETAL HAIR STALK FRILL)
-      const wOf = (kk, L, wid) => kk === 1 ? L : kk === 5 ? L * wid * 0.5 : kk === 6 ? L * Math.max(0.5, wid * 2.5) : kk === 7 ? L * wid * 3 : L * wid * (kk === 3 ? 1.6 : kk === 4 ? 2.4 : kk === 8 ? 2.2 : kk === 9 ? 1.3 : kk === 10 ? 2 : kk === 11 ? 0.3 : 1);
+      const wOf = (kk, L, wid) => kk === 1 ? L : kk === 5 ? L * wid * 0.5 : kk === 6 ? L * Math.max(0.5, wid * 2.5) : kk === 7 ? L * wid * 3 : L * wid * (kk === 3 ? 1.6 : kk === 4 ? 2.4 : kk === 8 ? 2.2 : kk === 9 ? 1.3 : kk === 10 ? 2 : kk === 11 ? 0.3 : kk === 12 ? 1.7 : 1);
       const thin = (kk) => kk === 0 || kk === 5 || kk === 7 || kk === 10 || kk === 11;   // scales overlap like roof tiles; rods make a pelt   // spines and hairs make a pelt that may cross; frills follow the body
       // Solid parts (beads, tubes, cups, petals, stalks), all layers together: each is sized to the room around it, so
       // neighbours only just touch instead of passing through each other; where there isn't room for half of one, none
@@ -863,7 +956,7 @@ transformedNormal = - transformedNormal;
         const gap = new Map(), gk = (p, h) => Math.floor(p.x / h) + ',' + Math.floor(p.y / h) + ',' + Math.floor(p.z / h);
         const gh = Math.max(1e-3, wOf(Ly.part, len0, Ly.wid) * 0.9);
         for (let tries = 0; tries < N * 8 && lists[0].length + lists[1].length < N; tries++) {
-          const x = zoned(Ly.where); if (!x) continue;
+          const x = layout ? laid(Ly) : zoned(Ly.where); if (!x) continue;
           const k = rnd() < Ly.accent ? 1 : 0, kk = kinds[k], t = x.t;
           const spread = spreadK; if (spread > 0 && thin(kk) && kk !== 7) { const need = wOf(kk, len0, Ly.wid) * 0.45 * spread; let close = false; const b = gk(x.p, gh).split(',').map(Number);
             for (let a = -1; a <= 1 && !close; a++) for (let c = -1; c <= 1 && !close; c++) for (let e = -1; e <= 1 && !close; e++) for (const q of gap.get((b[0] + a) + ',' + (b[1] + c) + ',' + (b[2] + e)) || []) if (q.distanceTo(x.p) < need) { close = true; break; }
@@ -920,12 +1013,14 @@ transformedNormal = - transformedNormal;
           }
           g.setAttribute('aOrder', new T.InstancedBufferAttribute(ord, 1)); g.setAttribute('aSeg', new T.InstancedBufferAttribute(sgs, 1)); g.setAttribute('aDark', new T.InstancedBufferAttribute(dks, 1));
           im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+          coatOf(im, g, list, kk);
           keep(im);
         });
       });
       R.reach = reach;
       // how far it reaches from the middle (a study scales the group to fit its screen)
       let rad = 0.1; for (const s of segs) rad = Math.max(rad, s.a.length() + s.ra, s.b.length() + s.rb);
+      { const bs = segs.find(q => q.bell); if (bs) rad = Math.max(rad, bs.b.length() + bs.bell.H + bs.bell.R * 0.7); }   // the trunk's bell reaches past its neck
       const rufOut = Math.max(...['ruf', 'ruf2', 'ruf3'].map(p => (v('reef.' + p, 0) ? v('reef.' + p + 'Width', 0.2) : 0))) * S;   // frills reach out too
       R.radius = rad + Math.max(reach * 0.8, rufOut);
       shadeAt = v('stage.shade', 0) + '|' + v('stage.bands', 3) + '|' + (v('reef.studio', 0) > 0) + '|' + qLevel();
@@ -1057,11 +1152,11 @@ transformedNormal = - transformedNormal;
         for (let i = 0; i < n; i++) { pos.set([rr() * 2 - 1, rr() * 2 - 1, rr() * 2 - 1], i * 3); sz[i] = 0.006 + Math.pow(rr(), 3) * 0.03; ph[i] = rr() * 6.28; br[i] = 0.25 + rr() * 0.75; }
         g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aSize', new T.BufferAttribute(sz, 1)); g.setAttribute('aPh', new T.BufferAttribute(ph, 1)); g.setAttribute('aBr', new T.BufferAttribute(br, 1));
         const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-          uniforms: { uTime: U.uTime, uCtr: { value: V() }, uBox: { value: V(1, 1, 1) }, uScale: { value: 1 }, uPx: { value: 500 }, uFocus: { value: 8 }, uAmt: { value: 0.6 }, uCol: { value: new T.Color(1, 0.93, 0.85) } },
-          vertexShader: `uniform float uTime, uScale, uPx, uFocus, uAmt; uniform vec3 uCtr, uBox; attribute float aSize, aPh, aBr; varying float vA, vSoft;
+          uniforms: { uTime: U.uTime, uFlow: { value: V() }, uCtr: { value: V() }, uBox: { value: V(1, 1, 1) }, uScale: { value: 1 }, uPx: { value: 500 }, uFocus: { value: 8 }, uAmt: { value: 0.6 }, uCol: { value: new T.Color(1, 0.93, 0.85) } },
+          vertexShader: `uniform float uTime, uScale, uPx, uFocus, uAmt; uniform vec3 uCtr, uBox, uFlow; attribute float aSize, aPh, aBr; varying float vA, vSoft;
 void main() {
   vec3 p = position * uBox + vec3(sin(uTime * 0.13 + aPh) * 0.4, uTime * (0.03 + 0.05 * aBr), cos(uTime * 0.11 + aPh * 1.3) * 0.4) * uScale;
-  p = mod(p + uBox, 2.0 * uBox) - uBox;   // wrap round inside the box
+  p += uFlow; p = mod(p + uBox, 2.0 * uBox) - uBox;   // streaming past as it swims; wrapped round inside the box
   vec4 mv = modelViewMatrix * vec4(uCtr + p, 1.0); float d = max(0.1, -mv.z);
   float s = aSize * uScale * uPx / d, coc = abs(d - uFocus) / d * 0.05 * uPx, all = clamp(s + coc, 1.5, 90.0);
   vec3 e = abs(p) / uBox; float edge = 1.0 - smoothstep(0.75, 1.0, max(e.x, max(e.y, e.z)));
@@ -1075,7 +1170,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
       }
       mote.visible = amt > 0; if (!mote.visible) return;
       const u = mote.material.uniforms, ws = (R.radius || 2) * R.group.getWorldScale(V()).x;
-      u.uCtr.value.copy(ctr); u.uBox.value.set(ws * 3.2, ws * 2.2, ws * 3.2); u.uScale.value = ws; u.uAmt.value = amt;
+      u.uFlow.value.copy(R.flow || V()); u.uCtr.value.copy(ctr); u.uBox.value.set(ws * 3.2, ws * 2.2, ws * 3.2); u.uScale.value = ws; u.uAmt.value = amt;
       u.uPx.value = game.renderer.getDrawingBufferSize(new T.Vector2()).y / (2 * Math.tan((cam.fov * Math.PI) / 360)); u.uFocus.value = cam.position.distanceTo(ctr);
     }
     function lightUp() {
@@ -1083,7 +1178,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
       const q = qLevel(); U.uQ.value = q >= 2 ? 1 : 0;
       game.msaa = q >= 2 ? (q >= 3 ? 8 : 4) : 0;   // smooth edges, and the depth picture for shade in creases
       aoStage(); finStage();
-      if (finPass) { const on = q >= 2 && opts.backdrop !== false ? 1 : 0; Object.assign(finPass, { rad: Math.max(0.05, R.radius * 0.14 * R.group.getWorldScale(V()).x), bounce: v('reef.bounce', 1), soft: v('reef.soft', 0.7), blur: v('reef.blur', 0.6), focus: cam.position.distanceTo(R.group.getWorldPosition(V())) });
+      if (finPass) { const on = q >= 2 && opts.backdrop !== false ? 1 : 0; Object.assign(finPass, { rad: Math.max(0.05, R.radius * 0.14 * R.group.getWorldScale(V()).x), bounce: v('reef.bounce', 1), soft: v('reef.soft', 0.7), blur: v('reef.blur', 0.6), focus: finPass.focus + ((R.focusP ? cam.position.distanceTo(R.group.localToWorld(R.focusP.clone())) : cam.position.distanceTo(R.group.getWorldPosition(V()))) - finPass.focus) * 0.15 });   // eased
         const want = on && (finPass.bounce > 0 || finPass.soft > 0 || finPass.blur > 0) ? 1 : 0; if (finPass.on !== want) { finPass.on = want; LAB.screen.sync(); } }
       if (aoPass) { const want = q >= 2 ? v('reef.ao', 1) : 0; aoPass.rad = Math.max(0.05, R.radius * 0.14 * R.group.getWorldScale(V()).x); if (aoPass.on !== want) { aoPass.on = want; LAB.screen.sync(); } }
       if (q < 2) { if (opts.backdrop !== false) { R.group.getWorldPosition(ctr); lamps(cam); specks(cam); } return; }
@@ -1099,6 +1194,77 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
       key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02 * r; key.shadow.radius = q >= 3 ? 12 : 8; key.shadow.blurSamples = 16;
     }
     R.regrow = () => { R.growT = 0; U.uGrow.value = 0; };
+    // ---- the coat on springs. One part in eight is a guide: its tip is a damped spring pulled back to rest, pushed by
+    // the current, the hand and ripples going by; every other part follows the guides nearest it. The shader bends
+    // each part from its root to that tip. Soft parts (hair, tubes, fingers, rods) give more than stiff ones (beads, scales).
+    const SOFT = [0.6, 0.15, 1, 0.5, 0.8, 1.3, 0.9, 0.7, 0.6, 1, 0.25, 1.1, 0.45, 0.6];
+    function coatOf(im, g, list, kk) {
+      const n = list.length, bend = new Float32Array(n * 3), at = new T.InstancedBufferAttribute(bend, 3); at.setUsage(T.DynamicDrawUsage); g.setAttribute('aBend', at);
+      const gi = []; for (let i = 0; i < n; i++) if (n < 64 || i % 8 === 0) gi.push(i);
+      const ng = gi.length, cell = new Map(), h = Math.max(1e-3, (R.reach || 0.3) * 1.2), key = (q) => Math.floor(q.x / h) + ',' + Math.floor(q.y / h) + ',' + Math.floor(q.z / h);
+      gi.forEach((i, j) => { const k = key(list[i].p); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(j); });
+      const fol = new Int32Array(n * 3), fw = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {   // the three guides nearest each part, weighted by closeness
+        const p = list[i].p, best = []; let rr = 1;
+        while (best.length < 3 && rr < 6) { best.length = 0; const b = key(p).split(',').map(Number);
+          for (let x = -rr; x <= rr; x++) for (let y = -rr; y <= rr; y++) for (let z = -rr; z <= rr; z++) for (const j of cell.get((b[0] + x) + ',' + (b[1] + y) + ',' + (b[2] + z)) || []) best.push([p.distanceToSquared(list[gi[j]].p), j]);
+          rr++; }
+        best.sort((a, c) => a[0] - c[0]); let sw = 0;
+        for (let q = 0; q < 3; q++) { const e = best[Math.min(q, best.length - 1)] || [1, 0]; const w = 1 / (Math.sqrt(e[0]) + 0.02); fol[i * 3 + q] = e[1]; fw[i * 3 + q] = w; sw += w; }
+        for (let q = 0; q < 3; q++) fw[i * 3 + q] /= sw;
+      }
+      R.coat.push({ at, bend, n, ng, gi, list, fol, fw, soft: SOFT[kk] ?? 0.7, o: new Float32Array(ng * 3), vel: new Float32Array(ng * 3) });
+    }
+    function stepCoat(dt) {
+      const on = v('reef.coat', 1); U.uCoat.value = on > 0 ? 1 : 0; if (!R.coat || !R.coat.length) return;
+      if (on <= 0) { for (const c of R.coat) if (c.moved) { c.bend.fill(0); c.at.needsUpdate = true; c.moved = false; } return; }
+      const t = U.uTime.value, sp = U.uSpeed.value, cur = U.uCurrent.value, hand = U.uHand.value, hr = U.uHandR.value, push = U.uPush.value, sway = U.uSway.value * 1.5, rips = U.uRip.value, ramp = U.uRipAmp.value;
+      const steps = Math.min(4, Math.max(1, Math.ceil(dt / (1 / 60)))), h = Math.min(dt, 0.1) / steps;
+      for (const c of R.coat) {
+        const k = 26 / Math.max(0.3, c.soft), damp = 2 * Math.sqrt(k) * 0.22, o = c.o, vv = c.vel;
+        for (let j = 0; j < c.ng; j++) {
+          const e = c.list[c.gi[j]], p = e.p, L = e.L, ph = p.x * 0.55 + p.y * 0.75 + p.z * 0.45;
+          // the push on its tip, in lengths of itself (so long and short parts lean alike): the current (gusting), its own
+          // swirl, the hand, ripples going by
+          const gust = (0.6 + 0.4 * Math.sin(t * sp * 0.5 + p.y * 1.3)) * on * k * 2.5;
+          let fx = cur.x * gust + Math.sin(t * sp + ph) * sway * k, fy = cur.y * gust + 0.35 * Math.sin(t * sp * 1.3 + ph * 1.7) * sway * k, fz = cur.z * gust + Math.cos(t * sp * 0.9 + ph * 0.8) * sway * k;
+          const hx = p.x - hand.x, hy = p.y - hand.y, hz = p.z - hand.z, hd = Math.sqrt(hx * hx + hy * hy + hz * hz);
+          if (hd < hr && hd > 1e-4) { const f = Math.pow(1 - hd / hr, 2) * push * k * 1.6 / hd; fx += hx * f; fy += hy * f; fz += hz * f; }
+          for (const r of rips) { const age = t - r.w; if (age <= 0 || age > 3) continue; const rx = p.x - r.x, ry = p.y - r.y, rz = p.z - r.z, rd = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1, d = rd - age * 2.2;
+            const f = Math.exp(-d * d * 6) * (1 - age / 3) * ramp * k * 1.4 / rd; fx += rx * f; fy += ry * f; fz += rz * f; }
+          for (let s2 = 0; s2 < steps; s2++) for (let a = 0; a < 3; a++) {   // spring back, damped (o is kept in lengths here)
+            const q = j * 3 + a, f = a === 0 ? fx : a === 1 ? fy : fz; vv[q] += (f - k * o[q] - damp * vv[q]) * h; o[q] += vv[q] * h; }
+          // never further than most of its length, and never folded back into the body
+          let ox = o[j * 3], oy = o[j * 3 + 1], oz = o[j * 3 + 2]; const m = Math.sqrt(ox * ox + oy * oy + oz * oz), lim = 0.8 * Math.min(1, on);
+          if (m > lim) { const sc = lim / m; ox *= sc; oy *= sc; oz *= sc; }
+          const n = e.n, into = (e.dir.x + ox) * n.x + (e.dir.y + oy) * n.y + (e.dir.z + oz) * n.z - 0.15;
+          if (into < 0) { ox -= n.x * into; oy -= n.y * into; oz -= n.z * into; }
+          o[j * 3] = ox; o[j * 3 + 1] = oy; o[j * 3 + 2] = oz;
+        }
+        const b = c.bend, fol = c.fol, fw = c.fw, list = c.list;
+        for (let i = 0; i < c.n; i++) { let x = 0, y = 0, z = 0; for (let q = 0; q < 3; q++) { const g = fol[i * 3 + q] * 3, w = fw[i * 3 + q]; x += o[g] * w; y += o[g + 1] * w; z += o[g + 2] * w; }
+          const L = list[i].L * c.soft; b[i * 3] = x * L; b[i * 3 + 1] = y * L; b[i * 3 + 2] = z * L; }   // back into its own length; stiff kinds bend less
+        c.at.needsUpdate = true; c.moved = true;
+      }
+    }
+    // ---- swimming (with its backdrop, in the Reef study): the stroke's phase, the speed its thrust gives it against the
+    // water's drag, the water (specks) streaming past the other way, and a little surge on each stroke
+    const FREQ = [0, 0, 0.45, 0.35, 1, 0.55, 0.5, 1, 0.55, 0.45, 0.6], THRUST = [0, 0, 1.6, 0.6, 0.5, 0.6, 1.2, 0.8, 1.3, 0.7, 0.8];
+    R.flow = V(); let swimV = 0;
+    function swim(dt) {
+      const amt = opts.backdrop === false ? 0 : v('reef.swim', 1), sel = v('reef.gait', 0), g = sel === 0 ? (GAIT_OF[R.gaitKind] ?? 4) : sel;
+      U.uGait.value = g; const on = g > 1 && amt > 0; U.uGaitAmp.value += ((on ? Math.min(1.5, amt) : 0) - U.uGaitAmp.value) * Math.min(1, dt * 2);   // eases in and out
+      U.uGaitRow.value = on ? (g === 4 ? 1 : 0.25) * Math.min(1.5, amt) : 0;
+      if (!on && U.uGaitAmp.value < 0.01) { swimV *= Math.exp(-dt); return; }
+      U.uGaitPh.value += FREQ[g] * v('reef.speed', 1) * dt; const f = U.uGaitPh.value % 1;
+      const stroke = g === 2 || g === 6 || g === 8 ? (f < 0.22 ? 3 : 0) : 1;   // jets, squeezes and claps push on the stroke, then coast
+      swimV += (THRUST[g] * stroke * amt * 0.6 - swimV * 1.4) * dt;
+      if (g === 3) R.group.rotation.y += swimV * dt * 2.2;   // a coil screws itself along by turning about its axis
+      const fw = U.uGaitAx.value.clone().applyQuaternion(R.group.quaternion), S = v('reef.size', 1);
+      R.flow.addScaledVector(fw, -swimV * dt * S);   // the water goes by the other way
+      const surge = (swimV - THRUST[g] * amt * 0.43) * 0.12 * S; R.surge = fw.multiplyScalar(surge); R.group.position.add(R.surge);   // a surge on each stroke (taken back next frame)
+    }
+    R.focusOn = (p) => { R.focusP = p.clone(); };   // the lens focuses where you touched (until it is grown again)
     R.pulse = (p) => { const r = U.uRip.value.reduce((a, b) => (b.w < a.w ? b : a)); r.set(p.x, p.y, p.z, U.uTime.value); };
     // where a ray meets the creature: the closest segment it passes within its radius plus the parts' length
     R.cast = (ray) => {
@@ -1121,6 +1287,8 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
       U.uBend.value = R.bendOff ? 0 : v('reef.bend', 0.3) * 0.4 * S; U.uBendSpeed.value = v('reef.bendSpeed', 1); U.uWave.value = v('reef.wave', 0.3); U.uWaveK.value = 4 + v('reef.waveCount', 2) * 6;
       U.uTipAmt.value = v('reef.tips', 0); U.uWax.value = v('reef.wax', 0.3); U.uSSS.value = v('reef.sss', 0.4); U.uStudio.value = v('reef.studio', 0); U.uFurHead.value = v('reef.furHead', 0); U.uRelief.value = v('reef.relief', 0.5); U.uTrans.value = v('reef.trans', 1); U.uRelSize.value = v('reef.reliefSize', 1) * v('reef.size', 1); U.uRidge.value = v('reef.ridges', 0.5); U.uHandR.value = 0.5 + R.reach * 1.5;
       if (hand) U.uHand.value.lerp(hand, Math.min(1, dt * 14)); else U.uHand.value.set(99, 99, 99);
+      if (R.surge) R.group.position.sub(R.surge); R.surge = null;
+      stepCoat(dt); swim(dt);
       const every = v('reef.breathe', 0); if (every && now - (R.lastBreath || 0) > every) { R.lastBreath = now; const s = R.segs[0]; if (s) R.pulse(s.a); }
       if (opts.float !== false) R.group.position.y = Math.sin(now * 0.6) * 0.06 * S;   // floating
       const key = STRUCT.map(k => v('reef.' + k)).join('|');
@@ -1134,7 +1302,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
   };
   KIT.REEF = { BODIES, PARTS, PALS, WHERE, LCOL, STRUCT, snapshot: () => Object.fromEntries(KNOBS().map(k => ['reef.' + k.id, LAB.get('reef.' + k.id)])) };
 
-  const part = (pre, label, value, off) => ({ id: pre + 'part', label, help: (off ? 'OFF, or ' : '') + 'SPINE, BEAD, TUBE (polyps), CUP, PETAL, HAIR, STALK (a ball on a stem), FRILL (a ruffle along the body), DISCS (stacked on a stem), FINGER, SCALE (lying along the body), ROD',
+  const part = (pre, label, value, off) => ({ id: pre + 'part', label, help: (off ? 'OFF, or ' : '') + 'SPINE, BEAD, TUBE (polyps), CUP, PETAL, HAIR, STALK (a ball on a stem), FRILL (a ruffle along the body), DISCS (stacked on a stem), FINGER, SCALE (lying along the body), ROD, HEAP (cups piled up)',
     min: 0, max: PARTS.length - (off ? 0 : 1), step: 1, value, fmt: (x) => (off ? ['OFF', ...PARTS][x] : PARTS[x]) });
   const where = (pre, value) => ({ id: pre + 'where', label: 'Where', help: 'ALL over, ROOT, MIDDLE, TIPS, a RIDGE along the top, the EDGES (both sides), ENDS (pom-poms at the free ends), PATCHES, HEAD (a pom-pom at its first end), BANDS (rings round it)', min: 0, max: WHERE.length - 1, step: 1, value, fmt: (x) => WHERE[x] });
   const fin = (id, label) => ({ id, label, help: 'How it takes the light: PLAIN, MATTE, WAX, VELVET, IRON (rusty metal), GLOSS (wet), SOAP (film colours)', min: 0, max: FIN.length - 1, step: 1, value: 0, fmt: (x) => FIN[x] });
@@ -1146,7 +1314,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
     // the HEAD zone (a ball of parts at one end) looked stuck on. Fewer ingredients at once.
     const finR = () => (r() < 0.45 ? 0 : 1 + pick(6));   // a finish now and then: mixed materials
     const weighted = (w) => { let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((x -= w[i]) < 0) return i; return 0; };
-    const body = weighted([0.1, 0.3, 0.1, 0.05, 0.1, 0.08, 0.07, 0.05, 0.07, 0.08, 0.06, 0.15]), coat = P.PARTS.map((_, i) => i).filter(i => i !== 7), part = coat[pick(coat.length)], zone = () => pick(P.WHERE.length - 1);
+    const body = weighted([0.1, 0.3, 0.1, 0.05, 0.1, 0.08, 0.07, 0.05, 0.07, 0.08, 0.06, 0.15, 0.07, 0.06]), coat = P.PARTS.map((_, i) => i).filter(i => i !== 7), part = coat[pick(coat.length)], zone = () => pick(P.WHERE.length - 1);
     const lay = (pre, on) => on ? { [pre + 'part']: 1 + pick(P.PARTS.length), [pre + 'where']: zone(), [pre + 'density']: 200 + pick(15) * 100, [pre + 'len']: 0.1 + r() * 0.4, [pre + 'width']: 0.1 + r() * 0.5, [pre + 'col']: pick(7), [pre + 'fin']: finR() } : { [pre + 'part']: 0 };
     const vals = { 'reef.body': body, 'reef.part': part, 'reef.where': r() < 0.7 ? 0 : zone(), 'reef.col': r() < 0.7 ? 0 : pick(7), 'reef.fin': finR(), 'reef.accentFin': finR(), 'reef.bodyFin': finR(), 'reef.accentPart': pick(P.PARTS.length), 'reef.accent': r() < 0.6 ? 0 : 0.1 + r() * 0.3, 'reef.palette': pick(P.PALS.length),
       'reef.colourBy': pick(3), 'reef.len': part === 1 ? 0.05 + r() * 0.15 : 0.1 + r() * 0.45, 'reef.width': 0.1 + r() * 0.4, 'reef.splay': r() * 0.6, 'reef.comb': r() < 0.5 ? 0 : (r() - 0.3) * 1.4,
@@ -1164,7 +1332,7 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
   };
   const KNOBS = () => [
     { id: 'seed', label: 'Species', help: 'Which one: every number is a different creature with the same knobs', min: 1, max: 999, step: 1, value: 1 },
-    { id: 'body', label: 'Body', help: 'WORM, CORAL (branching), FAN (branching flat), BLOBS, STAR, SPIRAL, CHAIN (balls in a row), ARCH, CLUB (a head on a stalk), LOBES, SHEET (a wavy plate), ROSETTE (whorls of forking arms)', min: 0, max: BODIES.length - 1, step: 1, value: 0, fmt: (x) => BODIES[x] },
+    { id: 'body', label: 'Body', help: 'WORM, CORAL (branching), FAN (branching flat), BLOBS, STAR, SPIRAL, CHAIN (balls in a row), ARCH, CLUB (a head on a stalk), LOBES, SHEET (a wavy plate), ROSETTE (whorls of forking arms), TRUNK (a neck and a ribbed bell), PEBBLE (one smooth mass)', min: 0, max: BODIES.length - 1, step: 1, value: 0, fmt: (x) => BODIES[x] },
     { id: 'palette', label: 'Palette', help: 'Body colour, a ramp of three for the parts, and a tip colour', min: 0, max: PALS.length - 1, step: 1, value: 0, fmt: (x) => PALS[x][0] },
     part('', 'Coat', 0, false), where('', 0),
     { id: 'density', label: 'Coat amount', help: 'How many parts in the coat', min: 0, max: 8000, step: 100, value: 2500 },
@@ -1221,6 +1389,12 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
     { id: 'breathe', label: 'Breathe', help: 'A pulse by itself every few seconds from the root', min: 0, max: 10, step: 0.5, value: 0, fmt: (x) => (x ? x + ' s' : 'OFF') },
     { id: 'growT', label: 'Grow time', help: 'Seconds to grow in from the root', min: 0.5, max: 8, step: 0.5, value: 2.5 },
     { id: 'skin', label: 'Skin', help: 'One smooth skin over the whole body, branches melting into each other; higher, a softer web where they meet. 0: tubes and balls', min: 0, max: 2, step: 0.05, value: 0.6 },
+    { id: 'lock', label: 'Lock', help: 'What Mutate keeps: NOTHING, the BODY (its shape), or the PARTS (everything else)', min: 0, max: 2, step: 1, value: 0, fmt: (x) => ['NOTHING', 'BODY', 'PARTS'][x] },
+    { id: 'count', label: 'Count', help: 'How many arms, balls, lobes, trunks or turns (0: its own)', min: 0, max: 12, step: 1, value: 0, fmt: (x) => (x ? String(x) : 'OWN') },
+    { id: 'layout', label: 'Layout', help: 'How the layers share the body: OWN (each its Where), CROWNS (the tallest on top), PATCHES, BANDS, SIDES (top, middle, underneath), ENDS (one end to the other), PARTS (each ball or arm its own)', min: 0, max: LAYOUTS.length - 1, step: 1, value: 0, fmt: (x) => LAYOUTS[x] },
+    { id: 'swim', label: 'Swim', help: 'How hard it swims, its own way (Gait); 0 keeps it still', min: 0, max: 2, step: 0.05, value: 1 },
+    { id: 'gait', label: 'Gait', help: 'AUTO (its body chooses), STILL, JET (squeezes and coasts), SCREW (turns about its axis), ROW (its coat beats), RIPPLE (waves along its edges), SQUEEZE (ring after ring), TADPOLE, CLAP, UNDULATE, BRANCHES (rows with them)', min: 0, max: 10, step: 1, value: 0, fmt: (x) => GAITS[x] },
+    { id: 'coat', label: 'Springs', help: 'The parts on springs: they lag behind the current, swing back, and part round your hand and ripples. 0: the plain sway', min: 0, max: 2, step: 0.05, value: 1 },
     { id: 'trans', label: 'Light through', help: 'Warm light shining through thin flesh, frills and tips, most when lit from behind (HIGH and up)', min: 0, max: 2.5, step: 0.05, value: 1 },
     { id: 'motes', label: 'Specks', help: 'Specks drifting round it, soft and big when out of focus', min: 0, max: 2, step: 0.05, value: 0.6 },
     { id: 'bounce', label: 'Colour bounce', help: 'Light bouncing between parts, tinted by their colour (HIGH and up)', min: 0, max: 2, step: 0.05, value: 1 },
@@ -1240,8 +1414,9 @@ void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = (1.0 - smoo
   // Breeding: a kid takes the body of one parent (its shape knobs, and how it is staged) and every other trait of the
   // other (parts, layers, colours, finishes, fur, frills, motion), then a few numbers are nudged; wild nudges more
   // and more often rolls a new individual of the body's kind (a new seed)
-  const BODYK = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'spread', 'skin', 'head', 'taper', 'tips'];
+  const BODYK = ['seed', 'body', 'size', 'thick', 'curl', 'branch', 'spread', 'skin', 'head', 'taper', 'tips', 'count'];
   const LOOKK = ['quality', 'studio', 'backdrop', 'ao', 'bounce', 'soft', 'blur', 'motes', 'growT'];   // how it's shown, not what it is: never nudged
+  KIT.REEF.BODYK = BODYK;
   KIT.REEF.breed = (a, b, wild = 0) => {
     const kid = { ...a, ...b };
     for (const k of BODYK) if (('reef.' + k) in a) kid['reef.' + k] = a['reef.' + k];
