@@ -351,7 +351,15 @@ LAB.shelf('archon', 'Archon', (game) => {
   const stats = LAB.archonStats = { sacks: 0, swats: 0, breaks: 0, orbHits: 0, steals: 0, rescues: 0, pulses: 0, shatters: 0 };   // counts, for tests
 
   // Intercepted: control moves to your wizard nearest the defender who picked it off, to go after it
-  function pickSwitch(Gd) {
+  // Stopped right by the passer (picked off, taken or knocked away within Stay with passer of where it left): you go
+  // back to the wizard who threw it, since that's who's next to the defender, instead of staying on the far receiver
+  function passerBack(Gd, thrower, far) {
+    if (!get('passerBack', 1) || !game.swapTo || game.DUEL || !thrower || thrower.team !== game.you.team) return false;
+    if (far > get('passerNear', 8) || thrower === game.you) return far <= get('passerNear', 8);
+    game.swapTo(thrower); return true;
+  }
+  function pickSwitch(Gd, thrower, far) {
+    if (passerBack(Gd, thrower, far)) return;
     if (!get('pickSwitch', 1) || !game.swapTo || game.DUEL) return;
     let best = null, bd = 1e9;
     for (const W of game.ALL) { if (W.team !== game.you.team) continue; const d = Math.hypot(W.pos.x - Gd.pos.x, W.pos.z - Gd.pos.z); if (d < bd) { bd = d; best = W; } }
@@ -993,19 +1001,20 @@ LAB.shelf('archon', 'Archon', (game) => {
           if (!hard) {
             // a pass: close to the thrower it's usually only knocked away; further out it's usually picked off
             // (Intercepts: taken with Solid life, else caught and thrown back toward the Archon)
-            const from = throwFrom.W === o.last ? throwFrom : o.last.pos, far = Math.hypot(Gd.pos.x - from.x, Gd.pos.z - from.z);
+            const thrower = o.last, from = throwFrom.W === o.last ? throwFrom : o.last.pos, far = Math.hypot(Gd.pos.x - from.x, Gd.pos.z - from.z);
             const near = get('deflectNear', 7), long = Math.max(near + 1, get('interceptFar', 18));
             const pick = get('intercept', 1) ? clamp((far - near) / (long - near), 0, 1) * get('interceptMax', 0.85) + 0.05 : (lifeOn() ? 1 : 0);
             if (Math.random() < pick) {
-              if (lifeOn() && !G.some(H => H.hold)) { take(Gd, o); Gd.swatCD = 0.8; stats.picks = (stats.picks || 0) + 1; pickSwitch(Gd); continue; }
+              if (lifeOn() && !G.some(H => H.hold)) { take(Gd, o); Gd.swatCD = 0.8; stats.picks = (stats.picks || 0) + 1; pickSwitch(Gd, thrower, far); continue; }
               if (get('intercept', 1)) {
                 const ax = D.pos.x - Gd.pos.x, az = D.pos.z - Gd.pos.z, al = Math.hypot(ax, az) || 1;
                 o.p.set(Gd.pos.x, Gd.y + 0.6, Gd.pos.z); loose(o, ax / al * 7, 6, az / al * 7); o.touched = false;
                 tv.set(Gd.pos.x, Gd.y, Gd.pos.z); game.fxRing(Gd.pos.x, Gd.pos.z, 0xff4050, 2.6, 0.4); game.sparkBurst(tv, 16, 3, 0.4, 2, 0xff6070); game.shake(0.12);
                 try { game.popup('PICKED OFF', new T.Vector3(Gd.pos.x, Gd.y + 2, Gd.pos.z), '#ff6a7a', true); } catch (e) {}
-                Gd.swatCD = 0.8; Gd.flash = 1; stats.picks = (stats.picks || 0) + 1; pickSwitch(Gd); continue;
+                Gd.swatCD = 0.8; Gd.flash = 1; stats.picks = (stats.picks || 0) + 1; pickSwitch(Gd, thrower, far); continue;
               }
             } else if (get('intercept', 1)) { try { game.popup('DEFLECTED', new T.Vector3(Gd.pos.x, Gd.y + 2, Gd.pos.z), '#ffd0a0', true); } catch (e) {} stats.deflects = (stats.deflects || 0) + 1; }
+            if (o.state === 'air') passerBack(Gd, thrower, far);   // knocked away right by the passer
           }
           const pierce = hard && shotKill && superShot;
           if (!pierce) { knockOff(Gd, o, hard); stats.swats++; }
@@ -1363,6 +1372,8 @@ LAB.shelf('archon', 'Archon', (game) => {
     { id: 'tackleHurt', label: 'Tackles hurt', help: 'A tackle also takes one hit off it (Defender toughness)', kind: 'onoff', value: 0 },
     { id: 'pulseFling', label: 'Pulse fling', help: 'How hard a defender\'s pulse throws the Solid (somewhere new each time, mostly away from the Archon)', min: 4, max: 24, step: 1, value: 13 },
     { id: 'regrab', label: 'Hands off', help: 'After a pulse or a tackle, how long before any defender may grab the loose Solid again', min: 0, max: 5, step: 0.25, value: 2, fmt: (x) => x.toFixed(2) + ' S' },
+    { id: 'passerBack', label: 'Stay with passer', help: 'When a defender stops a pass right by the wizard who threw it, you go back to (or stay as) the thrower instead of the receiver', kind: 'onoff', value: 1 },
+    { id: 'passerNear', label: 'Stay with passer within', help: 'How close to where the pass left the defender has to be', min: 2, max: 20, step: 1, value: 8, fmt: (x) => x + ' M' },
     { id: 'pickSwitch', label: 'Switch on a pick-off', help: 'When a defender picks off a pass, you take over the wizard nearest it', kind: 'onoff', value: 1 },
     { id: 'superCatch', label: 'Catches super shots', help: 'A super shot that hits it is caught and held in front of its eye, gathering light, then blasted out toward the edge of the arena', kind: 'onoff', value: 1 },
     { id: 'superHold', label: 'Holds it for', help: 'How long it holds a caught super shot before blasting it out', min: 0.3, max: 3, step: 0.1, value: 1, fmt: (x) => x.toFixed(1) + ' S' },
