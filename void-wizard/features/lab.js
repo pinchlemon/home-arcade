@@ -33,7 +33,7 @@ feature('lab', ({ game, on }) => {
     ['passing', 'Passing', [['Pass help', 'ball.path party.aim party.passSpeed'], ['Pass magnet', 'party.magnet party.magnetUp party.magnetAll party.magnetRange'],
       ['Madden passing', 'madden.on madden.tap madden.bullet madden.lobSpeed madden.lobTop madden.bulletSpeed madden.throwTime madden.lead madden.leadRing madden.follow madden.runErr madden.pressure'], ['Dart aim', 'madden.dart madden.dartStart madden.dartMin madden.dartTime madden.dartWobble madden.dartRight madden.dartSteer madden.dartRun madden.passCam madden.passCamSpeed madden.dartReopen madden.dartHold madden.dartKind']]],
     ['catching', 'Catching', [['Catching', 'party.autoCatch'], ['Catch ring', 'ball.ring ball.ringTime ball.ringSize ball.ringThick ball.ringBright ball.ringColour ball.ringFill ball.ringBeam ball.ringTicks']]],
-    ['resonance', 'Resonance', [['Building it', 'ball.perfect ball.window ball.bonus ball.oop'], ['Holding it', 'ball.resHold ball.resFade ball.resAim'],
+    ['resonance', 'Resonance', [['Building it', 'ball.perfect ball.window ball.bonus ball.oop'], ['Holding it', 'ball.resHold ball.resFade ball.resAim'], ['Keeping it', 'ball.resKeep ball.resRescue ball.resCost ball.resCostPick ball.resSaves'],
       ['What needs it', 'ball.superRes match.res'], ['Look', 'ball.fire']]],
     ['solid', 'Solid', [['Flight', 'world.solidGravity world.bounce'],
       ['Extra solids', 'spawn.count spawn.size spawn.bounce spawn.kick spawn.pickup spawn.power spawn.damage']]],
