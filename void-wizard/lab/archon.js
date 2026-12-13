@@ -416,6 +416,9 @@ LAB.shelf('archon', 'Archon', (game) => {
   .ar-n{min-width:16px;text-align:right}
   .ar-ring{position:fixed;left:max(calc(14px * var(--hs,1)),env(safe-area-inset-left,0px));bottom:calc(14px * var(--hs,1) + env(safe-area-inset-bottom,0px));width:calc(104px * var(--hs,1));height:calc(104px * var(--hs,1));pointer-events:none;z-index:6;display:none}
   .ar-ring canvas{position:absolute;inset:0;width:100%;height:100%}
+  .ar-ring .chg{position:absolute;left:50%;bottom:calc(16px * var(--hs,1));transform:translateX(-50%);display:flex;gap:calc(4px * var(--hs,1));pointer-events:none}
+  .ar-ring .chg i{width:calc(6px * var(--hs,1));height:calc(6px * var(--hs,1));transform:rotate(45deg);background:#fff;box-shadow:0 0 0 calc(1px * var(--hs,1)) rgba(0,0,0,.7)}
+  .ar-ring .chg i.off{background:rgba(255,255,255,.18)}
   .ar-ring .num{position:absolute;left:50%;bottom:calc(-4px * var(--hs,1));transform:translateX(-50%);font-family:var(--font-pixel,monospace);font-size:calc(11px * var(--hs,1));line-height:1;color:#fff;background:rgba(0,0,0,.55);padding:calc(2px * var(--hs,1)) calc(5px * var(--hs,1));border-radius:calc(3px * var(--hs,1));text-shadow:0 0 2px #000}
   @keyframes arHit{0%,50%{background:#ff4050}100%{background:#3a2a22}}
   @keyframes arLow{50%{opacity:.35}}
@@ -497,7 +500,7 @@ LAB.shelf('archon', 'Archon', (game) => {
   }
   function makeRing() {
     const el = document.createElement('div'); el.className = 'ar-ring';
-    el.innerHTML = `<canvas></canvas><span class="num"></span>`;
+    el.innerHTML = `<canvas></canvas><span class="chg"></span><span class="num"></span>`;
     document.body.appendChild(el);
     const cv = el.querySelector('canvas'), PX = 104;
     const R = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
@@ -515,7 +518,7 @@ LAB.shelf('archon', 'Archon', (game) => {
     const shapes = new Map();
     const sats = []; const sg = new T.IcosahedronGeometry(0.055, 0);
     for (let i = 0; i < 15; i++) { const m = new T.Mesh(sg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); sats.push(m); }
-    RG = { el, R, scene, cam, spin, ring, light, hpMat, chipMat, restMat, px: PX, shapes, sats, flame: null, num: el.querySelector('.num'), t: 0, chip: 1, hold: 0, last: -1, heal: 0, shake: 0, show: false };
+    RG = { el, R, scene, cam, spin, ring, light, hpMat, chipMat, restMat, px: PX, shapes, sats, flame: null, num: el.querySelector('.num'), chg: el.querySelector('.chg'), chgKey: '', t: 0, chip: 1, hold: 0, last: -1, heal: 0, shake: 0, show: false };
     window.FEATURES.on('camera', ringDraw, 'lab');   // drawn just before the game's own picture, once every shelf has set the real Solid's look
   }
   const SF = 0.44 / 0.26;   // the copy is this much bigger than the Solid on the field (and its aura with it)
@@ -540,6 +543,8 @@ LAB.shelf('archon', 'Archon', (game) => {
     if ((RG.hold -= dt) <= 0) RG.chip += (kk - RG.chip) * (1 - Math.exp(-5 * dt)); if (RG.chip < kk) RG.chip = kk;
     RG.heal -= dt; RG.shake = Math.max(0, RG.shake - dt);
     const nTxt = hp100() + ''; if (RG.num.textContent !== nTxt) RG.num.textContent = nTxt;
+    { const sv = LAB.resSaves ? LAB.resSaves() : null, key = sv && sv.max ? sv.n + '/' + sv.max : '';   // Resonance saves, as diamonds over the number
+      if (key !== RG.chgKey) { RG.chgKey = key; RG.chg.innerHTML = sv && sv.max ? Array.from({ length: sv.max }, (_, i) => i < sv.n ? '<i></i>' : '<i class="off"></i>').join('') : ''; } }
   }
   function ringDraw() {
     if (!RG || !RG.show) return;
@@ -648,6 +653,11 @@ LAB.shelf('archon', 'Archon', (game) => {
     c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(x, y, w, h);
     const fs = fsz(nr) * k; c.font = fs + 'px Silkscreen, ui-monospace, monospace'; const tw = c.measureText(nr.textContent).width;
     igText(c, nr.textContent, x + (w - tw) / 2, y + (h - fs) / 2, fs, '#ffffff', 0);
+    for (const d of RG.chg.children) {   // the Resonance saves, where they sit over the number
+      const r = d.getBoundingClientRect(), er = RG.el.getBoundingClientRect(), cx = b.left + (r.left + r.width / 2 - er.left) * k, cy = b.top + (r.top + r.height / 2 - er.top) * k, q = r.width * k * 0.75;
+      c.save(); c.translate(cx, cy); c.rotate(Math.PI / 4); c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(-q / 2 - k, -q / 2 - k, q + 2 * k, q + 2 * k);
+      c.fillStyle = d.classList.contains('off') ? 'rgba(255,255,255,0.18)' : '#ffffff'; c.fillRect(-q / 2, -q / 2, q, q); c.restore();
+    }
   }
   // where to paint the ring so that, once Curve, Bulge and Swirl have bent the picture, it shows whole, a little in
   // from the corner of what's left of the picture, at its own size
@@ -798,6 +808,7 @@ LAB.shelf('archon', 'Archon', (game) => {
   }
   function letGo(Gd) { if (Gd.hold && game.orb.state === 'labHeld') loose(game.orb, 0, 5, 0); Gd.hold = null; if (Gd.aura) Gd.aura.visible = false; }
   function take(Gd, o) {   // a defender takes the Solid
+    o.labLostTo = performance.now();   // (Resonance keeping: a defender's doing costs more)
     loose(o, 0, 0, 0); o.state = 'labHeld'; o.touched = false; Gd.hold = { t: 0 }; stats.steals++;
     tv.set(Gd.pos.x, Gd.y, Gd.pos.z); game.fxRing(Gd.pos.x, Gd.pos.z, 0xff4050, 2.6, 0.4); game.sparkBurst(tv, 16, 3, 0.4, 2, 0xff6070); game.shake(0.12);
     try { game.popup('TAKEN', new T.Vector3(Gd.pos.x, Gd.y + 2, Gd.pos.z), '#ff6a7a', true); } catch (e) {}
@@ -844,6 +855,7 @@ LAB.shelf('archon', 'Archon', (game) => {
   function guardsUp() { let n = 0; const c = get('guards', 4); for (const Gd of G) if (Gd.i < c && Gd.up) n++; return n; }
   function shieldFx() { const n = guardsUp(); if (!n) return; A.core.getWorldPosition(tv); for (const Gd of G) if (Gd.up && Gd.i < get('guards', 4)) { tv2.set(Gd.pos.x, Gd.y, Gd.pos.z); const b = tv2.clone(); game.fxSphere(b, 0xff8a60, 0.9, 0.25); } game.fxSphere(tv, 0xff6a50, 3.2 * size(), 0.3); }
   function knockOff(Gd, o, hard) {   // the Solid bounces off a defender: it's loose, its resonance gone
+    o.labLostTo = performance.now();
     const hs = Math.hypot(o.v.x, o.v.z) || 1;
     let ax = o.p.x - Gd.pos.x, az = o.p.z - Gd.pos.z; const al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
     const side = Math.random() < 0.5 ? 1 : -1, bx = ax * 0.6 - o.v.z / hs * side * 0.5 - o.v.x / hs * 0.4, bz = az * 0.6 + o.v.x / hs * side * 0.5 - o.v.z / hs * 0.4, bl = Math.hypot(bx, bz) || 1;

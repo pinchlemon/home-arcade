@@ -368,6 +368,44 @@ LAB.shelf('ball', 'Ball play', (game) => {
     const S = solidOf(W); if (S !== game.solid) game.setSolid(S);
   }
 
+  // ---- Keeping resonance: a bad pass doesn't throw the whole streak away.
+  // When it's lost (on the ground, knocked loose, taken; not spent on the demon, not faded while held) the Solid
+  // flickers for Rescue time: back in your team's hands before that and nothing is lost. After it, a Save (earned each
+  // time it reaches full resonance) keeps it all; without one it comes back a level down (two if a defender stopped it),
+  // the next time your team has it.
+  const RS = { prev: 0, spent: -9, pend: null, bank: 0, saves: 0, full: false };
+  LAB.resSaves = () => (get('resKeep', 1) && get('resSaves', 1) && !game.DUEL ? { n: RS.saves, max: get('resSaves', 1) } : null);
+  FX.on('demonHit', () => { RS.spent = performance.now(); }, 'lab');
+  function ours() { return o.state === 'held' && o.holder && game.you && o.holder.team === game.you.team; }
+  FX.on('frame', (dt) => {
+    if (!get('resKeep', 1) || game.DUEL) { RS.prev = o.res; RS.pend = null; RS.bank = 0; return; }
+    const now = performance.now(), r = o.res;
+    // a full streak earns a Save (up to Saves)
+    if (r >= 5 && !RS.full) { RS.full = true; if (RS.saves < get('resSaves', 1)) { RS.saves++; game.popup('SAVE +1', o.p, '#ffffff', true); } }
+    if (r < 5) RS.full = false;
+    // lost: gone to nothing while not ours, and not spent on the demon just now
+    if (RS.prev > 0 && r === 0 && !ours() && now - RS.spent > 250 && !RS.pend) {
+      const pick = o.labLostTo && now - o.labLostTo < 400;
+      RS.pend = { r: RS.prev, cost: pick ? get('resCostPick', 2) : get('resCost', 1), t: get('resRescue', 2), T: get('resRescue', 2) };
+      game.popup(pick ? 'PICKED OFF' : 'DROPPED', o.p, '#ffd0a0', false);
+    }
+    const P = RS.pend;
+    if (P) {
+      if (ours()) {   // rescued in time
+        o.res = Math.max(o.res, P.r); RS.full = o.res >= 5; RS.pend = null; game.popup('SAVED', o.p, '#ffffff', true); game.sparkBurst(o.p, 14, 3, 0.5);
+      } else if ((P.t -= dt) <= 0) {
+        RS.pend = null;
+        if (RS.saves > 0) { RS.saves--; RS.bank = P.r; game.popup('SAVE USED', o.p, '#ffffff', true); }
+        else { RS.bank = Math.max(0, P.r - P.cost); if (P.cost > 0) game.popup('-' + Math.min(P.r, P.cost) + ' RESONANCE', o.p, '#ff8a6a', true); }
+      }
+      // the flicker, quicker as time runs out
+      const k = P && RS.pend ? 1 - P.t / P.T : 0;
+      game.orbMesh.visible = !RS.pend || Math.sin(now / 1000 * (10 + k * 22)) > -0.35;
+    } else if (!game.orbMesh.visible && o.state !== 'labHeld') game.orbMesh.visible = true;
+    if (RS.bank && ours()) { o.res = Math.max(o.res, RS.bank); RS.full = o.res >= 5; RS.bank = 0; }   // (getting it back isn't reaching full: no new save)
+    RS.prev = o.res;
+  }, 'lab');
+
   // ---- perfect catches and one-timers
   let oneTimer = null, perfectFlash = 0;
   FX.on('catch', (W, caught) => {
@@ -580,6 +618,11 @@ LAB.shelf('ball', 'Ball play', (game) => {
     { id: 'aimMove', label: 'Move while aiming', help: 'How fast you can still walk while winding up a throw', min: 0, max: 1, step: 0.1, value: 1, dice: false, fmt: (x) => Math.round(x * 100) + '%' },
     { id: 'path', label: 'Flight arc', help: 'A dotted line showing where the throw will go while you hold it (with Hold to throw)', kind: 'onoff', value: 0, dice: false },
     { id: 'switch', label: 'Switch on throw', help: 'You take over whoever is nearest where it comes down (you stay if that is you)', kind: 'onoff', value: 0, dice: false },
+    { id: 'resKeep', label: 'Keep resonance', help: 'A bad pass costs a level instead of the whole streak, and you get a moment to rescue it', kind: 'onoff', value: 1, dice: false },
+    { id: 'resRescue', label: 'Rescue time', help: 'How long the Solid flickers after a bad pass: back in your team\'s hands before then and nothing is lost', min: 0, max: 6, step: 0.25, value: 2, dice: false, fmt: (x) => (x ? x + ' S' : 'OFF') },
+    { id: 'resCost', label: 'A drop costs', help: 'Levels lost when a pass hits the ground (or the demon knocks it loose) and isn\'t rescued', min: 0, max: 5, step: 1, value: 1, dice: false, fmt: (x) => (x >= 5 ? 'ALL' : x) },
+    { id: 'resCostPick', label: 'A pick-off costs', help: 'Levels lost when a defender stops it and it isn\'t rescued', min: 0, max: 5, step: 1, value: 2, dice: false, fmt: (x) => (x >= 5 ? 'ALL' : x) },
+    { id: 'resSaves', label: 'Saves', help: 'Reaching full resonance earns a save (shown over the Solid ring\'s number) that keeps a whole streak through one bad pass; up to this many', min: 0, max: 3, step: 1, value: 1, dice: false, fmt: (x) => (x ? x : 'OFF') },
     { id: 'perfect', label: 'Perfect catch', help: 'Press catch just as the Solid arrives for extra resonance', kind: 'onoff', value: 0, dice: false },
     { id: 'window', label: 'Perfect timing', help: 'How exact it has to be (seconds); bigger is easier', min: 0.04, max: 0.3, step: 0.02, value: 0.12, dice: false, fmt: (x) => x.toFixed(2) + ' S' },
     { id: 'bonus', label: 'Perfect bonus', help: 'Extra resonance from a perfect catch', min: 0, max: 2, step: 1, value: 1, dice: false },
