@@ -4,8 +4,9 @@
 // adding, changing and deleting through the API need the token from Settings (without one, New opens GitHub's form).
 // The list is kept on the phone (localStorage ha.ideas) so it shows offline.
 // Void Wizard's Lab ideas (game.json lab.ideas) show only in the Void Wizard section, and new ones made there go to its Lab.
-// Controller: D-pad up/down picks, left/right changes section, A asks Claude, X adds an idea.
-import { A, esc, row, digits, pager, plateBtn, iconBtn, bareBtn, pageOf, emptyRow, rows } from '../ui.js';
+// One bar: the folder (arrows), the page (tap it, or swipe the list) and Delete / New. The folder follows the Shelf's game.
+// Controller: D-pad up/down picks, left/right changes folder, A asks Claude, X adds an idea.
+import { A, esc, row, digits, plateBtn, iconBtn, pageOf, emptyRow, rows } from '../ui.js';
 import * as games from '../games.js';
 import { toolsOf } from '../projects.js';
 import { askLine } from '../refs.js';
@@ -57,6 +58,12 @@ function setLab(app, g, fn) { const D = data(app, g); if (!D) return; const l = 
 
 // ---------------------------------------------------------------- the list of the chosen section
 const current = (app) => { const S = sections(); return S[Math.max(0, Math.min(S.length - 1, app.ui.ideaSec | 0))]; };
+// the folder follows the game picked on the Shelf: when that changes, Ideas opens on its folder
+function follow(app) {
+  const g = games.currentGame(app); if (!g || app.ui.ideaFor === g.file) return;
+  const i = sections().findIndex(x => x.key === g.file);
+  app.ui.ideaFor = g.file; if (i >= 0) { app.ui.ideaSec = i; app.ui.ideaSel = 0; } app.saveUI();
+}
 function all(app) {
   const sec = current(app), out = [];
   for (const g of labGames()) if (sec.key === 'all' || sec.key === g.file) { const D = data(app, g); if (D) labIdeas(D).forEach((it, i) => out.push({ lab: true, g, it, i, text: it.text, key: g.file, made: it.made || 0 })); }
@@ -113,7 +120,7 @@ function section(app, d) { const n = sections().length; app.ui.ideaSec = ((app.u
 
 export default {
   render(app) {
-    refresh(app);
+    refresh(app); follow(app);
     const sec = current(app), L = all(app), si = Math.max(0, Math.min(L.length - 1, app.ui.ideaSel | 0)), x = L[si];
     const right = x ? `
       <span class="cap acc">Idea · ${String(si + 1).padStart(2, '0')}/${String(L.length).padStart(2, '0')}</span>
@@ -132,16 +139,23 @@ export default {
     }).join('');
     const body = `<div class="group">
       <div class="plate bar">
-        <div style="display:flex;align-items:center;gap:2px;min-width:0">${iconBtn('left', A(() => section(app, -1)), { color: '#fff', label: 'Previous section' })}<span class="cap acc ell" style="min-width:96px;text-align:center">${esc(sec.name)}</span>${iconBtn('right', A(() => section(app, 1)), { color: '#fff', label: 'Next section' })}</div>
-        ${bareBtn('plus', 'New', A(() => add(app)))}
+        <div style="display:flex;align-items:center;gap:2px;min-width:0;flex:1">${iconBtn('left', A(() => section(app, -1)), { color: '#fff', label: 'Previous folder' })}<span class="cap acc ell" style="flex:1;min-width:0;text-align:center">${esc(sec.name)}</span>${iconBtn('right', A(() => section(app, 1)), { color: '#fff', label: 'Next folder' })}</div>
+        <span style="display:flex;align-items:center;gap:4px;flex:none">${pg.pages > 1 ? `<button class="cap" style="padding:0 6px;min-height:44px;color:var(--muted)" ${A(() => select(app, ((pg.p + 1) % pg.pages) * rows()))} aria-label="Next page">${esc(pg.range.replace(/ /g, ''))}</button>` : ''}${x ? iconBtn('trash', A(() => remove(app, x)), { label: 'Delete this idea' }) : ''}${iconBtn('plus', A(() => add(app)), { label: 'New idea' })}</span>
       </div>
-      <div class="plate bar">
-        ${pager(pg.range, A(() => select(app, Math.max(0, pg.p - 1) * rows())), A(() => select(app, Math.min(pg.pages - 1, pg.p + 1) * rows())))}
-        <span style="display:flex;align-items:center;gap:4px">${x ? iconBtn('trash', A(() => remove(app, x)), { label: 'Delete this idea' }) : ''}</span>
-      </div>
-      ${rowHtml || emptyRow('wand', 'No ideas')}
+      <div class="idea-list" style="display:contents">${rowHtml || emptyRow('wand', 'No ideas')}</div>
     </div>`;
     return { right, body };
+  },
+  mount(root, app) {
+    const grp = root.querySelector('.group'); if (!grp) return;
+    let y0 = null;
+    grp.addEventListener('touchstart', e => { y0 = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+    grp.addEventListener('touchend', e => {
+      if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
+      if (Math.abs(dy) < 50) return;
+      const n = all(app).length, per = rows(), p = Math.floor((app.ui.ideaSel | 0) / per), pages = Math.max(1, Math.ceil(n / per));
+      const q = Math.max(0, Math.min(pages - 1, p + (dy < 0 ? 1 : -1))); if (q !== p) select(app, q * per);
+    }, { passive: true });
   },
   pad(app, input) {
     const L = all(app), i = app.ui.ideaSel | 0;
