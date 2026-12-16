@@ -350,10 +350,11 @@ function layout() {
     const B = L.board, pad = 14, shH = Math.min(78, B.h * .1);
     L.rowH = (B.h - pad * 2 - shH - 10) / M.rows;
     L.numW = 30; L.fbS = Math.min(L.rowH * .9, 50);
-    L.numX = B.x + pad + L.numW / 2 + 2;
+    // numerals and pins mirror each other: their centres sit the same distance from the board's edges
     L.fbX = B.x + B.w - pad - L.fbS / 2 - 2;
+    L.numX = B.x + (B.x + B.w - L.fbX);
     // the holes (and the code cover over them) are centred on the board, between the numerals and the pins
-    const mid = B.x + B.w / 2, hw = Math.min(mid - (B.x + pad + L.numW + 8), (L.fbX - L.fbS / 2 - 10) - mid);
+    const mid = B.x + B.w / 2, hw = Math.min(mid - (L.numX + Math.max(L.numW, L.fbS) / 2 + 10), (L.fbX - L.fbS / 2 - 10) - mid);
     const hx0 = mid - hw, hx1 = mid + hw;
     L.slotSp = (hx1 - hx0) / M.holes; L.holeX0 = hx0;
     L.d = Math.min(L.rowH * .72, L.slotSp * .76, 46);
@@ -376,9 +377,9 @@ function layout() {
     const B = L.board, pad = 20, codeW = Math.min(70, B.w * .1);
     L.rowH = (B.w - pad * 2 - codeW - 10) / M.rows;
     L.numH = 20; L.fbS = Math.min(L.rowH * .9, 46);
-    L.numY = B.y + pad + L.numH / 2;
     L.fbY = B.y + B.h - pad - L.fbS / 2 - 2;
-    const mid = B.y + B.h / 2, hh = Math.min(mid - (B.y + pad + L.numH + 6), (L.fbY - L.fbS / 2 - 8) - mid);
+    L.numY = B.y + (B.y + B.h - L.fbY);
+    const mid = B.y + B.h / 2, hh = Math.min(mid - (L.numY + L.numH / 2 + 8), (L.fbY - L.fbS / 2 - 8) - mid);
     const hy0 = mid - hh, hy1 = mid + hh;
     L.slotSp = (hy1 - hy0) / M.holes; L.holeY0 = hy0;
     L.d = Math.min(L.rowH * .72, L.slotSp * .76, 46);
@@ -515,8 +516,11 @@ function buildStatic() {
       c.beginPath(); if (L.land) { c.moveTo(e, B.y + 16); c.lineTo(e, B.y + B.h - 16); } else { c.moveTo(B.x + 16, e); c.lineTo(B.x + B.w - 16, e); } c.stroke();
     }
     const num = roman(r + 1);
-    if (L.land) text(c, num, rc, L.numY, 12, { align: 'center', sp: .5 });
-    else text(c, num, L.numX, rc, 13, { align: 'center', sp: .5 });
+    // pale ink with a dark edge, like the button labels, so they read on the grain
+    const [nx, ny] = L.land ? [rc, L.numY] : [L.numX, rc], nfs = L.land ? 14 : 15;
+    c.font = `700 ${nfs}px ${FONT}`; c.textBaseline = 'middle';
+    c.fillStyle = 'rgba(0,0,0,.75)'; spaced(c, num, nx, ny + 1.5, 1, 'center');
+    c.fillStyle = '#f2e2c2'; spaced(c, num, nx, ny, 1, 'center');
     for (let s = 0; s < M.holes; s++) { const [x, y] = slotXY(r, s); hole(c, x, y, hr); }
     for (let i = 0; i < M.holes; i++) { const [x, y] = fbXY(r, i); hole(c, x, y, pinD() * .42); }
   }
