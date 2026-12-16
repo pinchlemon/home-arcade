@@ -42,7 +42,7 @@ const MODES = [
 ];
 const STONES = [
   { name: 'Cinnabar', c: '#c4432f', glyph: 'sun' },
-  { name: 'Amber', c: '#e3a332', glyph: 'eye' },
+  { name: 'Amber', c: '#e3a332', glyph: 'flame' },
   { name: 'Jade', c: '#3f9b5d', glyph: 'leaf' },
   { name: 'Lapis', c: '#2c55b3', glyph: 'wave' },
   { name: 'Amethyst', c: '#7d4aa1', glyph: 'moon' },
@@ -246,6 +246,7 @@ function glyphPath(c, k) {
   c.beginPath();
   if (k === 'sun') { c.arc(0, 0, .3, 0, TAU); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; c.moveTo(Math.cos(a) * .48, Math.sin(a) * .48); c.lineTo(Math.cos(a) * .68, Math.sin(a) * .68); } }
   else if (k === 'eye') { c.moveTo(-.66, 0); c.quadraticCurveTo(0, -.6, .66, 0); c.quadraticCurveTo(0, .6, -.66, 0); c.moveTo(.17, 0); c.arc(0, 0, .17, 0, TAU); }
+  else if (k === 'flame') { c.moveTo(0, .62); c.bezierCurveTo(-.5, .6, -.56, .05, -.18, -.25); c.bezierCurveTo(-.12, -.05, -.02, .02, .02, .08); c.bezierCurveTo(.02, -.25, .1, -.5, .12, -.66); c.bezierCurveTo(.4, -.35, .56, .1, .44, .34); c.bezierCurveTo(.34, .54, .18, .62, 0, .62); c.closePath(); c.moveTo(0, .45); c.bezierCurveTo(-.18, .42, -.2, .18, -.02, .05); c.bezierCurveTo(.16, .2, .18, .42, 0, .45); }
   else if (k === 'leaf') { c.moveTo(-.5, .5); c.quadraticCurveTo(-.55, -.45, .52, -.52); c.quadraticCurveTo(.45, .55, -.5, .5); c.moveTo(-.5, .5); c.lineTo(.2, -.2); }
   else if (k === 'wave') { for (const oy of [-.22, .24]) { c.moveTo(-.62, oy); c.bezierCurveTo(-.35, oy - .32, -.15, oy + .3, .05, oy); c.bezierCurveTo(.25, oy - .3, .45, oy + .3, .62, oy - .02); } }
   else if (k === 'moon') { c.arc(0, 0, .55, Math.PI * .28, Math.PI * 1.72); c.arc(.28, 0, .42, Math.PI * 1.63, Math.PI * .37, true); c.closePath(); }
@@ -460,7 +461,7 @@ function buildStatic() {
   const tz = 5;
   teeth(c, B.x + 22, B.y + 3.4, B.x + B.w - 22, B.y + 3.4, tz); teeth(c, B.x + 22, B.y + B.h - 3.4, B.x + B.w - 22, B.y + B.h - 3.4, tz);
   teeth(c, B.x + 3.4, B.y + 22, B.x + 3.4, B.y + B.h - 22, tz); teeth(c, B.x + B.w - 3.4, B.y + 22, B.x + B.w - 3.4, B.y + B.h - 22, tz);
-  for (const [x, y] of [[B.x + 11, B.y + 11], [B.x + B.w - 11, B.y + 11], [B.x + 11, B.y + B.h - 11], [B.x + B.w - 11, B.y + B.h - 11]]) stud(c, x, y, 4.2);
+  for (const [x, y] of [[B.x + 16, B.y + 16], [B.x + B.w - 16, B.y + 16], [B.x + 16, B.y + B.h - 16], [B.x + B.w - 16, B.y + B.h - 16]]) stud(c, x, y, 4);
   // code chamber line
   c.lineWidth = 2;
   if (!L.land) { c.strokeStyle = 'rgba(12,6,2,.7)'; c.beginPath(); c.moveTo(B.x + 14, L.sep); c.lineTo(B.x + B.w - 14, L.sep); c.stroke(); c.strokeStyle = 'rgba(255,214,160,.16)'; c.beginPath(); c.moveTo(B.x + 14, L.sep + 2); c.lineTo(B.x + B.w - 14, L.sep + 2); c.stroke(); }
@@ -502,14 +503,16 @@ function plaque(c, b, label, o = {}) {
   c.save(); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = pressed ? 4 : 12; c.shadowOffsetY = pressed ? 1 : 5; c.fillStyle = '#2a170a'; rr(c, b.x, b.y + (pressed ? 2 : 0), b.w, b.h, R); c.fill(); c.restore();
   const bb = { x: b.x, y: b.y + (pressed ? 2 : 0), w: b.w, h: b.h };
   plankRect(c, bb, 'plank', false, (b.x * 7 + b.y) % 13 | 0, R);
-  if (o.dim) { c.fillStyle = 'rgba(10,5,2,.45)'; rr(c, bb.x, bb.y, bb.w, bb.h, R); c.fill(); }
+  c.fillStyle = o.dim ? 'rgba(10,5,2,.62)' : 'rgba(14,7,3,.42)'; rr(c, bb.x, bb.y, bb.w, bb.h, R); c.fill();
   if (o.glow) { c.save(); rr(c, bb.x, bb.y, bb.w, bb.h, R); c.clip(); const gl = c.createRadialGradient(bb.x + bb.w / 2, bb.y + bb.h / 2, 2, bb.x + bb.w / 2, bb.y + bb.h / 2, bb.w * .6); gl.addColorStop(0, `rgba(255,190,90,${.22 + .1 * Math.sin(T * 4)})`); gl.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gl; c.fillRect(bb.x, bb.y, bb.w, bb.h); c.restore(); }
   bevel(c, bb, R, pressed ? .5 : 1);
   if (o.sel) { c.strokeStyle = `rgba(255,214,140,${.65 + .3 * Math.sin(T * 5)})`; c.lineWidth = 2.5; rr(c, bb.x - 3, bb.y - 3, bb.w + 6, bb.h + 6, R + 3); c.stroke(); }
   if (o.icon === 'menu') {
     for (let i = -1; i <= 1; i++) { const y = bb.y + bb.h / 2 + i * 7; c.lineCap = 'round'; c.lineWidth = 2.6; c.strokeStyle = 'rgba(255,214,160,.2)'; c.beginPath(); c.moveTo(bb.x + 14, y + 1); c.lineTo(bb.x + bb.w - 14, y + 1); c.stroke(); c.strokeStyle = 'rgba(18,9,3,.85)'; c.beginPath(); c.moveTo(bb.x + 14, y); c.lineTo(bb.x + bb.w - 14, y); c.stroke(); }
   } else {
-    text(c, label, bb.x + bb.w / 2, bb.y + bb.h / 2 + 1, o.size || 17, { align: 'center', style: o.gold ? 'gold' : 'carve', sp: (o.size || 17) * .14, alpha: o.dim ? .5 : 1 });
+    const fs = o.size || 17, tx = bb.x + bb.w / 2, ty = bb.y + bb.h / 2 + 1;
+    if (o.gold) text(c, label, tx, ty, fs, { align: 'center', style: 'gold', sp: fs * .14, alpha: o.dim ? .5 : 1 });
+    else { c.font = `600 ${fs}px ${FONT}`; c.textBaseline = 'middle'; c.fillStyle = 'rgba(0,0,0,.7)'; spaced(c, label, tx, ty + 1.5, fs * .14, 'center'); c.fillStyle = o.dim ? 'rgba(240,222,190,.4)' : '#f2e2c2'; spaced(c, label, tx, ty, fs * .14, 'center'); }
   }
 }
 let press = { id: null, t: 0 };
@@ -700,16 +703,16 @@ function drawMenu(c) {
   const legendH = 58, ph = 70 + items.length * (ih + gap) + legendH;
   const top0 = L.land ? 0 : L.head.y - 6, P = { x: (W - pw) / 2, y: Math.max(top0, top0 + (L.vh - top0 - ph) / 2), w: pw, h: ph };
   c.save(); c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 30; c.shadowOffsetY = 10; c.fillStyle = '#2a170a'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); c.restore();
-  plankRect(c, P, 'board', false, 9, 16); bevel(c, P, 16); groove(c, P, 6, 11);
-  for (const [x, y] of [[P.x + 11, P.y + 11], [P.x + P.w - 11, P.y + 11], [P.x + 11, P.y + P.h - 11], [P.x + P.w - 11, P.y + P.h - 11]]) stud(c, x, y, 4);
+  plankRect(c, P, 'board', false, 9, 16); c.fillStyle = 'rgba(14,7,3,.35)'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); bevel(c, P, 16); groove(c, P, 6, 11);
+  for (const [x, y] of [[P.x + 16, P.y + 16], [P.x + P.w - 16, P.y + 16], [P.x + 16, P.y + P.h - 16], [P.x + P.w - 16, P.y + P.h - 16]]) stud(c, x, y, 4);
   text(c, 'MASTERMIND', P.x + P.w / 2, P.y + 34, 20, { align: 'center', style: 'gold', sp: 3.6 });
   items.forEach((it, i) => {
     const b = { x: P.x + 20, y: P.y + 60 + i * (ih + gap), w: P.w - 40, h: ih };
-    button(c, 'm' + i, b, it.label, { size: 14, sel: usingPad && menu.sel === i }, () => { menu.sel = i; tick(); it.fn(); });
+    button(c, 'm' + i, b, it.label, { size: 15, sel: usingPad && menu.sel === i }, () => { menu.sel = i; tick(); it.fn(); });
   });
   const ly = P.y + P.h - legendH / 2 - 4, d = 13;
-  drawSprite(c, pinSprite(true, d), P.x + 34, ly - 10); text(c, 'Right stone, right hole', P.x + 50, ly - 10, 12, { style: 'parch', sp: .6 });
-  drawSprite(c, pinSprite(false, d), P.x + 34, ly + 12); text(c, 'Right stone, wrong hole', P.x + 50, ly + 12, 12, { style: 'parch', sp: .6 });
+  drawSprite(c, pinSprite(true, d), P.x + 34, ly - 10); text(c, 'Right stone, right hole', P.x + 50, ly - 10, 13, { style: 'parch', sp: .6, color: '#ecd9b6' });
+  drawSprite(c, pinSprite(false, d), P.x + 34, ly + 12); text(c, 'Right stone, wrong hole', P.x + 50, ly + 12, 13, { style: 'parch', sp: .6, color: '#ecd9b6' });
   hits.unshift({ id: 'bg', x: 0, y: 0, w: W, h: H, fn: () => closeMenu() });
 }
 
