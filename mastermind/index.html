@@ -35,9 +35,14 @@ const cv = document.getElementById('c'), cx = cv.getContext('2d');
 const FONT = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif';
 const TAU = Math.PI * 2;
 
-const MODES = [
-  { id: 'classic', name: 'Classic', holes: 4, stones: 6 },
-  { id: 'master', name: 'Master', holes: 5, stones: 8 }
+// Rules. Classic: the usual game. Two-Trait: each stone has a colour and a symbol, chosen apart.
+// Liar's Board: one row's pins lie. Shifting Code: the code keeps changing to dodge you, always
+// staying true to every pin already shown (it picks the answer that leaves the most codes open).
+const RULES = [
+  { id: 'classic', name: 'Classic' },
+  { id: 'trait', name: 'Two-Trait' },
+  { id: 'liar', name: "Liar's Board" },
+  { id: 'shift', name: 'Shifting Code' }
 ];
 const STONES = [
   { name: 'Cinnabar', c: '#c4432f', glyph: 'flame' },
@@ -49,50 +54,69 @@ const STONES = [
   { name: 'Turquoise', c: '#35aaa3', glyph: 'spiral' },
   { name: 'Obsidian', c: '#2c2730', glyph: 'tri' }
 ];
+// Two-Trait: 5 colours x 5 symbols. A stone is c * 16 + s; 15 in either half means "not chosen yet".
+const TRAIT_GLYPHS = ['sun', 'moon', 'star', 'spiral', 'tri'];
+const PLAIN = '#8a7a66';   // unpainted stone, for a symbol with no colour yet
+const NONE = 15, tc = v => v >> 4, ts = v => v & 15, whole = v => v >= 0 && tc(v) !== NONE && ts(v) !== NONE;
 
 // ---------- storage ----------
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const opts = Object.assign({ mode: 'classic', rows: 10, repeat: true, flicker: true, glyphs: true, sound: true }, LS.get('mastermind.opts', {}));
+const opts = Object.assign({ mode: 'classic', holes: 4, rows: 10, repeat: true, flicker: true, glyphs: true, sound: true }, LS.get('mastermind.opts', {}));
 if (opts.mode === 'novice') { opts.mode = 'classic'; opts.repeat = false; }
+if (opts.mode === 'master') { opts.mode = 'classic'; opts.holes = 5; }
+if (!RULES.some(r => r.id === opts.mode)) opts.mode = 'classic';
 const ROWS = [8, 10, 12];
 if (!ROWS.includes(opts.rows)) opts.rows = 10;
+if (opts.holes !== 5) opts.holes = 4;
 const stats = LS.get('mastermind.stats', {});
+if (stats.classic && !stats['classic-4']) stats['classic-4'] = stats.classic;
+if (stats.master && !stats['classic-5']) stats['classic-5'] = stats.master;
 const saveOpts = () => LS.set('mastermind.opts', opts);
-// rows and repeats come from their settings, not the mode
-const modeOf = id => Object.assign({}, MODES.find(m => m.id === id) || MODES[0], { rows: opts.rows, repeat: opts.repeat });
+function makeM() {
+  const rule = opts.mode, h = opts.holes;
+  return { id: rule + '-' + h, rule, name: RULES.find(r => r.id === rule).name, holes: h, stones: rule === 'trait' ? 5 : (h === 5 ? 8 : 6), rows: opts.rows, repeat: opts.repeat };
+}
 
 // ---------- game ----------
-let g = null, M = modeOf(opts.mode);
-const A = { place: {}, fb: {}, reveal: null, start: 0, palPress: {} };
-let T = 0, menu = { open: false, sel: 0 }, usingPad = false, parts = [];
+let g = null, M = makeM();
+const A = { place: {}, fb: {}, reveal: null, start: 0, palPress: {}, cands: null };
+let T = 0, menu = { open: false, view: 'menu', sel: 0 }, usingPad = false, parts = [];
 
+const alphabet = () => M.rule === 'trait' ? [...Array(25).keys()].map(i => Math.floor(i / 5) * 16 + i % 5) : [...Array(M.stones).keys()];
+function randomCode() {
+  const pool = alphabet(), code = [];
+  for (let i = 0; i < M.holes; i++) code.push(M.repeat ? pool[Math.floor(Math.random() * pool.length)] : pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return code;
+}
 function newGame() {
-  M = modeOf(opts.mode);
-  const pool = [...Array(M.stones).keys()], code = [];
-  for (let i = 0; i < M.holes; i++) code.push(M.repeat ? Math.floor(Math.random() * M.stones) : pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  g = { mode: M.id, code, rows: [], cur: 0, cursor: 0, over: false, won: false, counted: false };
+  M = makeM();
+  g = { rule: M.rule, code: randomCode(), rows: [], cur: 0, cursor: 0, over: false, won: false, counted: false };
+  if (M.rule === 'liar') g.liar = Math.floor(Math.random() * Math.min(5, M.rows - 1));
   for (let r = 0; r < M.rows; r++) g.rows.push({ guess: Array(M.holes).fill(-1), fb: null });
-  A.place = {}; A.fb = {}; A.reveal = null; A.start = T; parts = [];
+  A.place = {}; A.fb = {}; A.reveal = null; A.start = T; A.cands = null; parts = [];
   save(); buildStatic();
 }
 // take every guess off the board, same secret code
 function resetBoard() {
-  for (const r of g.rows) { r.guess.fill(-1); r.fb = null; }
+  for (const r of g.rows) { r.guess.fill(-1); r.fb = null; r.lie = false; }
   g.cur = 0; g.cursor = 0; g.over = false; g.won = false;
-  A.place = {}; A.fb = {}; A.reveal = null; parts = [];
+  A.place = {}; A.fb = {}; A.reveal = null; A.cands = null; parts = [];
   knock(150, .3); save();
 }
 function save() { LS.set('mastermind.game', g); }
 function load() {
   const s = LS.get('mastermind.game', null);
   if (!s || !s.rows || !s.code) return false;
+  if (!s.rule) s.rule = 'classic';   // saved before the new modes
+  if (!RULES.some(r => r.id === s.rule)) return false;
   if (ROWS.includes(s.rows.length)) opts.rows = s.rows.length;
-  const m = modeOf(s.mode);
-  if (s.code.length !== m.holes || s.rows.length !== m.rows) return false;
-  g = s; M = m; opts.mode = m.id;
+  if (s.code.length === 4 || s.code.length === 5) opts.holes = s.code.length;
+  opts.mode = s.rule; M = makeM();
+  if (s.rows.length !== M.rows) return false;
+  g = s;
   for (let r = 0; r < g.rows.length; r++) if (g.rows[r].fb) A.fb[r] = -9;
   if (g.over) A.reveal = -9;
   return true;
@@ -103,17 +127,63 @@ function score(guess, code) {
   let n = 0; for (const k in a) n += Math.min(a[k], b[k] || 0);
   return { e, n };
 }
+// Two-Trait: gold = right stone, right hole; silver = right stone, wrong hole;
+// copper = right hole and one trait right. Each hole of the guess earns one pin at most.
+function score2(gu, co) {
+  const h = gu.length, used = Array(h).fill(false), done = Array(h).fill(false);
+  let e = 0, n = 0, p = 0;
+  for (let i = 0; i < h; i++) if (gu[i] === co[i]) { e++; used[i] = done[i] = true; }
+  for (let i = 0; i < h; i++) if (!done[i]) for (let j = 0; j < h; j++) if (!used[j] && gu[i] === co[j]) { used[j] = done[i] = true; n++; break; }
+  for (let i = 0; i < h; i++) if (!done[i] && (tc(gu[i]) === tc(co[i]) || ts(gu[i]) === ts(co[i]))) p++;
+  return { e, n, p };
+}
+const scoreFor = (gu, co) => M.rule === 'trait' ? score2(gu, co) : score(gu, co);
+// Liar's Board: a wrong but believable answer, never a win, never the truth
+function lie(f) {
+  const h = M.holes, near = [], far = [];
+  for (let e = 0; e < h; e++) for (let n = 0; e + n <= h; n++) {
+    if (e === h - 1 && n === 1) continue;
+    if (e === f.e && n === f.n) continue;
+    (Math.abs(e - f.e) + Math.abs(n - f.n) <= 2 ? near : far).push({ e, n });
+  }
+  const pool = near.length ? near : far;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+// Shifting Code: every code still possible, given the pins shown so far
+function candidates() {
+  if (A.cands) return A.cands;
+  const al = alphabet(), h = M.holes, out = [], idx = Array(h).fill(0);
+  for (;;) {
+    const c = idx.map(i => al[i]);
+    if (M.repeat || new Set(c).size === h) out.push(c);
+    let k = h - 1; while (k >= 0 && ++idx[k] === al.length) { idx[k] = 0; k--; }
+    if (k < 0) break;
+  }
+  return A.cands = out.filter(c => g.rows.every(r => !r.fb || (f => f.e === r.fb.e && f.n === r.fb.n)(score(r.guess, c))));
+}
+function shiftAnswer(guess) {
+  const buckets = {};
+  for (const c of candidates()) { const f = score(guess, c), k = f.e + ',' + f.n; (buckets[k] || (buckets[k] = [])).push(c); }
+  const win = M.holes + ',0', keys = Object.keys(buckets);
+  let best = Math.max(...keys.filter(k => k !== win || keys.length === 1).map(k => buckets[k].length));
+  const top = keys.filter(k => buckets[k].length === best && (k !== win || keys.length === 1));
+  const pick = buckets[top[Math.floor(Math.random() * top.length)]];
+  A.cands = pick;
+  g.code = pick[Math.floor(Math.random() * pick.length)];
+  return score(guess, g.code);
+}
 const row = () => g.rows[g.cur];
 function setSlot(s, v) {
   const gs = row().guess;
-  if (v >= 0 && !M.repeat) gs.forEach((x, i) => { if (x === v && i !== s) gs[i] = -1; });
+  if (whole(v) && !M.repeat) gs.forEach((x, i) => { if (x === v && i !== s) gs[i] = -1; });
   gs[s] = v;
-  if (v >= 0) { A.place[g.cur + ',' + s] = T; knock(260 + v * 22, .5, 1500 + v * 120); rumble(30, 0, .35); }
+  if (v >= 0) { A.place[g.cur + ',' + s] = T; knock(260 + (M.rule === 'trait' ? tc(v) % 8 : v) * 22, .5); rumble(30, 0, .35); }
   save();
 }
+const filled = v => M.rule === 'trait' ? whole(v) : v >= 0;
 function nextEmpty(from) {
   const gs = row().guess;
-  for (let k = 1; k <= M.holes; k++) { const i = (from + k) % M.holes; if (gs[i] < 0) return i; }
+  for (let k = 1; k <= M.holes; k++) { const i = (from + k) % M.holes; if (!filled(gs[i])) return i; }
   return from;
 }
 function place(v) {
@@ -121,8 +191,24 @@ function place(v) {
   setSlot(g.cursor, v); A.palPress[v] = T;
   g.cursor = nextEmpty(g.cursor);
 }
-function cycle(d) {
-  const gs = row().guess; let v = gs[g.cursor];
+// Two-Trait: set one half of the stone in the ring; move on once it has both
+function placeTrait(kind, i) {
+  if (g.over) return;
+  const cur = row().guess[g.cursor];
+  let c = cur < 0 ? NONE : tc(cur), s = cur < 0 ? NONE : ts(cur);
+  if (kind === 'c') c = i; else s = i;
+  setSlot(g.cursor, c * 16 + s); A.palPress[kind + i] = T;
+  if (whole(c * 16 + s)) g.cursor = nextEmpty(g.cursor);
+}
+function cycle(d, kind) {
+  const gs = row().guess;
+  if (M.rule === 'trait') {
+    const cur = gs[g.cursor], c = cur < 0 ? NONE : tc(cur), s = cur < 0 ? NONE : ts(cur), have = kind === 's' ? s : c;
+    const nx = have === NONE ? (d > 0 ? 0 : 4) : (have + d + 5) % 5;
+    const v = kind === 's' ? c * 16 + nx : nx * 16 + s;
+    setSlot(g.cursor, v); A.palPress[(kind || 'c') + nx] = T; return;
+  }
+  let v = gs[g.cursor];
   for (let k = 0; k < M.stones; k++) {
     v = v < 0 ? (d > 0 ? 0 : M.stones - 1) : (v + d + M.stones) % M.stones;
     if (M.repeat || !gs.some((x, i) => x === v && i !== g.cursor)) break;
@@ -132,22 +218,26 @@ function cycle(d) {
 function clearSlot() {
   const gs = row().guess;
   if (gs[g.cursor] < 0 && g.cursor > 0) g.cursor--;
-  if (gs[g.cursor] >= 0) { gs[g.cursor] = -1; knock(150, .35, 700); save(); }
+  if (gs[g.cursor] >= 0) { gs[g.cursor] = -1; knock(150, .35); save(); }
 }
 function clearRow() {
-  if (row().guess.some(v => v >= 0)) { row().guess.fill(-1); g.cursor = 0; knock(120, .4, 600); save(); }
+  if (row().guess.some(v => v >= 0)) { row().guess.fill(-1); g.cursor = 0; knock(120, .4); save(); }
 }
-const full = () => row().guess.every(v => v >= 0);
+const full = () => row().guess.every(filled);
+const pinsOf = f => [...Array(f.e).fill('gold'), ...Array(f.n).fill('silver'), ...Array(f.p || 0).fill('copper')];
 function check() {
   if (g.over) return;
   if (!full()) { g.cursor = nextEmpty(g.cursor); thud(); return; }
-  const r = g.cur, f = score(row().guess, g.code);
+  const r = g.cur, guess = row().guess;
+  let f = M.rule === 'shift' ? shiftAnswer(guess) : scoreFor(guess, g.code);
+  const truth = f;
+  if (M.rule === 'liar' && r === g.liar && f.e !== M.holes) { f = lie(f); row().lie = true; }
   row().fb = f; A.fb[r] = T;
-  const pins = f.e + f.n;
-  for (let i = 0; i < pins; i++) chime(i < f.e ? 1320 : 990, .18, i * .12 + .08, i < f.e);
-  if (!pins) thud(.1);
-  const done = T + pins * .12 + .25;
-  if (f.e === M.holes) { g.over = true; g.won = true; A.reveal = done; winSong(done - T); setTimeout(() => { rumble(260, .4, .8); burst(); }, (done - T) * 1000); }
+  const pins = pinsOf(f);
+  pins.forEach((k, i) => chime(0, .18, i * .12 + .08, k === 'gold'));
+  if (!pins.length) thud(.1);
+  const done = T + pins.length * .12 + .25;
+  if (truth.e === M.holes) { g.over = true; g.won = true; A.reveal = done; winSong(done - T); setTimeout(() => { rumble(260, .4, .8); burst(); }, (done - T) * 1000); }
   else if (r === M.rows - 1) { g.over = true; g.won = false; A.reveal = done; setTimeout(drum, (done - T) * 1000); }
   else { g.cur++; g.cursor = 0; }
   if (g.over && !g.counted) {
@@ -268,11 +358,17 @@ function glyphPath(c, k) {
 
 // ---------- sprites (cached per size) ----------
 const spr = {};
-function stoneSprite(i, d) {
-  const k = ['s', i, Math.round(d * 4), dpr, opts.glyphs].join(':');
+// a stone in any rule: Classic-style index, or a Two-Trait colour/symbol pair (either half may be missing)
+function stoneSprite(v, d) {
+  if (M.rule !== 'trait') return makeStone(STONES[v].c, opts.glyphs ? STONES[v].glyph : null, d, v);
+  const c = tc(v), s = ts(v);
+  return makeStone(c === NONE ? PLAIN : STONES[c].c, s === NONE ? null : TRAIT_GLYPHS[s], d, c === NONE ? 9 : c);
+}
+function makeStone(hexc, glyph, d, i) {
+  const k = ['s', hexc, glyph, Math.round(d * 4), dpr].join(':');
   if (spr[k]) return spr[k];
   const S = Math.ceil(d * 1.5 * dpr), c = document.createElement('canvas'); c.width = c.height = S;
-  const x = c.getContext('2d'), r = d / 2 * dpr, o = S / 2, col = hex(STONES[i].c), seed = i * 1.7 + .4;
+  const x = c.getContext('2d'), r = d / 2 * dpr, o = S / 2, col = hex(hexc), seed = i * 1.7 + .4;
   x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = r * .4; x.shadowOffsetY = r * .2;
   pebblePath(x, o, o, r, seed); x.fillStyle = rgb(col); x.fill(); x.restore();
   const gr = x.createRadialGradient(o - r * .35, o - r * .42, r * .05, o, o, r * 1.05);
@@ -285,10 +381,10 @@ function stoneSprite(i, d) {
   x.strokeStyle = rgb(mix(col, [255, 255, 255], .3), .1); x.lineWidth = r * .04;
   for (let n = 0; n < 2; n++) { x.beginPath(); const y0 = o + (hash(i, n + 9) - .5) * r; x.moveTo(o - r, y0); x.bezierCurveTo(o - r * .3, y0 - r * .4, o + r * .3, y0 + r * .4, o + r, y0 + (hash(n, i + 4) - .5) * r); x.stroke(); }
   x.restore();
-  if (opts.glyphs) {
+  if (glyph) {
     const light = lum(col) > .42;
     x.save(); x.translate(o, o); x.scale(r * .62, r * .62); x.lineCap = x.lineJoin = 'round'; x.lineWidth = .15;
-    glyphPath(x, STONES[i].glyph);
+    glyphPath(x, glyph);
     if (light) { x.translate(0, .05); x.strokeStyle = 'rgba(255,255,255,.35)'; x.stroke(); x.translate(0, -.05); x.strokeStyle = rgb(mix(col, [20, 10, 4], .62), .9); x.stroke(); }
     else { x.strokeStyle = 'rgba(0,0,0,.45)'; x.translate(0, .06); x.stroke(); x.translate(0, -.06); x.strokeStyle = 'rgba(236,200,120,.85)'; x.stroke(); }
     x.restore();
@@ -299,15 +395,18 @@ function stoneSprite(i, d) {
   x.strokeStyle = 'rgba(255,230,190,.16)'; x.lineWidth = r * .06; x.beginPath(); x.arc(o, o, r * .9, Math.PI * .1, Math.PI * .6); x.stroke();
   return spr[k] = c;
 }
-function pinSprite(gold, d) {
-  const k = ['p', gold, Math.round(d * 4), dpr].join(':');
+// pins: 'gold' (right stone, right hole), 'silver' (right stone, wrong hole), 'copper' (one trait, right hole)
+function pinSprite(kind, d) {
+  if (kind === true) kind = 'gold'; else if (kind === false) kind = 'silver';
+  const gold = kind === 'gold';
+  const k = ['p', kind, Math.round(d * 4), dpr].join(':');
   if (spr[k]) return spr[k];
   const S = Math.ceil(d * 1.8 * dpr), c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d'), r = d / 2 * dpr, o = S / 2;
-  const base = gold ? [222, 168, 64] : [214, 214, 206];
+  const base = gold ? [222, 168, 64] : kind === 'copper' ? [196, 110, 62] : [214, 214, 206];
   x.save(); x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = r * .5; x.shadowOffsetY = r * .25; x.fillStyle = rgb(base); x.beginPath(); x.arc(o, o, r, 0, TAU); x.fill(); x.restore();
   const gr = x.createRadialGradient(o - r * .35, o - r * .4, 0, o, o, r);
-  gr.addColorStop(0, gold ? '#fff6c8' : '#ffffff'); gr.addColorStop(.4, rgb(base)); gr.addColorStop(1, rgb(mix(base, [30, 15, 5], .6)));
+  gr.addColorStop(0, gold ? '#fff6c8' : kind === 'copper' ? '#ffd3b0' : '#ffffff'); gr.addColorStop(.4, rgb(base)); gr.addColorStop(1, rgb(mix(base, [30, 15, 5], .6)));
   x.fillStyle = gr; x.beginPath(); x.arc(o, o, r, 0, TAU); x.fill();
   return spr[k] = c;
 }
@@ -350,7 +449,8 @@ function layout() {
     const cw = Math.min(W - sL - sR, 420), x0 = (W - cw) / 2;
     sL = x0; sR = W - x0 - cw;
     L.head = { x: sL + 2, y: sT, w: W - sL - sR - 2, h: 40 };
-    const trayH = 142, ty = L.vh - sB - trayH;
+    L.tok = palTokens(); L.tokRows = M.rule === 'trait' ? 2 : 1;
+    const trayH = 142 + (L.tokRows - 1) * 54, ty = L.vh - sB - trayH;
     L.tray = { x: sL, y: ty, w: W - sL - sR, h: trayH };
     L.board = { x: sL, y: L.head.y + L.head.h + 12, w: W - sL - sR };
     L.board.h = ty - 14 - L.board.y;
@@ -369,14 +469,15 @@ function layout() {
     L.shield = { x: hx0 - 6, y: B.y + pad + 2, w: hx1 - hx0 + 12, h: shH - 4 };
     L.sep = B.y + pad + shH + 4;
     // tray: palette trough then two buttons
-    const T2 = L.tray, n = M.stones;
-    L.pd = Math.min(44, (T2.w - 28) / n * .82);
-    L.trough = { x: T2.x, y: T2.y, w: T2.w, h: L.pd + 22 };
-    L.pal = []; for (let i = 0; i < n; i++) L.pal.push([T2.x + 14 + (i + .5) * (T2.w - 28) / n, T2.y + L.trough.h / 2]);
+    const T2 = L.tray, per = Math.ceil(L.tok.length / L.tokRows);
+    L.pd = Math.min(44, (T2.w - 28) / per * .82);
+    L.trough = { x: T2.x, y: T2.y, w: T2.w, h: L.tokRows * (L.pd + 10) + 12 };
+    L.pal = L.tok.map((t, j) => [T2.x + 14 + (j % per + .5) * (T2.w - 28) / per, T2.y + 11 + (Math.floor(j / per) + .5) * (L.pd + 10)]);
     const by = T2.y + L.trough.h + 10, bh = T2.h - L.trough.h - 10 - 16;
     L.btnClear = { x: T2.x, y: by, w: T2.w * .36, h: bh };
     L.btnCheck = { x: T2.x + T2.w * .39, y: by, w: T2.w * .61, h: bh };
     L.menuBtn = { x: T2.x + T2.w - 46, y: L.head.y + 2, w: 46, h: 36 };
+    L.gearBtn = { x: L.menuBtn.x - 54, y: L.menuBtn.y, w: 46, h: 36 };
   } else {
     const pw = Math.min(270, W * .31);
     L.tray = { x: W - sR - pw - 8, y: sT + 8, w: pw, h: H - sT - sB - 16 };
@@ -393,20 +494,27 @@ function layout() {
     L.rowsStart = B.x + pad; L.codeX = B.x + B.w - pad - codeW / 2;
     L.shield = { x: B.x + B.w - pad - codeW + 2, y: hy0 - 6, w: codeW - 4, h: hy1 - hy0 + 12 };
     L.sep = B.x + B.w - pad - codeW - 4;
-    const T2 = L.tray, n = M.stones, cols = n > 6 ? 4 : 3, rows2 = Math.ceil(n / cols);
+    L.tok = palTokens();
+    const T2 = L.tray, n = L.tok.length, cols = M.rule === 'trait' ? 5 : n > 6 ? 4 : 3, rows2 = Math.ceil(n / cols);
     L.head = { x: T2.x + 4, y: T2.y, w: T2.w - 4, h: 40 };
     L.menuBtn = { x: T2.x + T2.w - 46, y: T2.y + 2, w: 46, h: 36 };
+    L.gearBtn = { x: L.menuBtn.x - 52, y: L.menuBtn.y, w: 46, h: 36 };
     const cell = Math.min((T2.w - 24) / cols, 58);
     L.pd = Math.min(44, cell * .8);
     const th = rows2 * cell + 16;
     // the stone tray (and the mode line under it) sits in the middle of the space between the title and the buttons
     L.trough = { x: T2.x, y: Math.round((T2.y + 44 + T2.y + T2.h - 46 - th - 28) / 2), w: T2.w, h: th };
-    L.pal = []; for (let i = 0; i < n; i++) L.pal.push([T2.x + T2.w / 2 + ((i % cols) - (cols - 1) / 2) * cell, L.trough.y + 8 + (Math.floor(i / cols) + .5) * cell]);
+    L.pal = L.tok.map((t, i) => [T2.x + T2.w / 2 + ((i % cols) - (cols - 1) / 2) * cell, L.trough.y + 8 + (Math.floor(i / cols) + .5) * cell]);
     const bh = 46, by = T2.y + T2.h - bh;
     L.btnClear = { x: T2.x, y: by, w: T2.w * .4, h: bh };
     L.btnCheck = { x: T2.x + T2.w * .43, y: by, w: T2.w * .57, h: bh };
   }
   buildStatic();
+}
+// the stones in the tray: Classic-style stones, or Two-Trait's five colours then five symbols
+function palTokens() {
+  if (M.rule === 'trait') return [...[0, 1, 2, 3, 4].map(i => ({ k: 'c', i })), ...[0, 1, 2, 3, 4].map(i => ({ k: 's', i }))];
+  return [...Array(M.stones).keys()].map(i => ({ k: 'v', i }));
 }
 function slotXY(r, s) {
   if (!L.land) return [L.holeX0 + (s + .5) * L.slotSp, r < 0 ? L.codeY : L.rowsEnd - (r + .5) * L.rowH];
@@ -557,7 +665,14 @@ function plaque(c, b, label, o = {}) {
   if (o.glow) { c.save(); rr(c, bb.x, bb.y, bb.w, bb.h, R); c.clip(); const gl = c.createRadialGradient(bb.x + bb.w / 2, bb.y + bb.h / 2, 2, bb.x + bb.w / 2, bb.y + bb.h / 2, bb.w * .6); gl.addColorStop(0, 'rgba(255,190,90,.24)'); gl.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gl; c.fillRect(bb.x, bb.y, bb.w, bb.h); c.restore(); }
   bevel(c, bb, R, pressed ? .5 : 1);
   if (o.sel) { c.strokeStyle = 'rgba(255,214,140,.8)'; c.lineWidth = 2; rr(c, bb.x - 3, bb.y - 3, bb.w + 6, bb.h + 6, R + 3); c.stroke(); }
-  if (o.icon === 'menu') {
+  if (o.icon === 'gear') {
+    const gx = bb.x + bb.w / 2, gy = bb.y + bb.h / 2, R1 = 8.5, R0 = 6.2;
+    c.beginPath();
+    for (let i = 0; i < 16; i++) { const a0 = i / 16 * TAU, r0 = i % 2 ? R0 : R1; c.lineTo(gx + Math.cos(a0 - .12) * r0, gy + Math.sin(a0 - .12) * r0); c.lineTo(gx + Math.cos(a0 + .12) * r0, gy + Math.sin(a0 + .12) * r0); }
+    c.closePath(); c.moveTo(gx + 2.8, gy); c.arc(gx, gy, 2.8, 0, TAU, true);
+    c.fillStyle = 'rgba(255,214,160,.2)'; c.save(); c.translate(0, 1); c.fill('evenodd'); c.restore();
+    c.fillStyle = 'rgba(18,9,3,.85)'; c.fill('evenodd');
+  } else if (o.icon === 'menu') {
     for (let i = -1; i <= 1; i++) { const y = bb.y + bb.h / 2 + i * 7; c.lineCap = 'round'; c.lineWidth = 2.6; c.strokeStyle = 'rgba(255,214,160,.2)'; c.beginPath(); c.moveTo(bb.x + 14, y + 1); c.lineTo(bb.x + bb.w - 14, y + 1); c.stroke(); c.strokeStyle = 'rgba(18,9,3,.85)'; c.beginPath(); c.moveTo(bb.x + 14, y); c.lineTo(bb.x + bb.w - 14, y); c.stroke(); }
   } else {
     const fs = o.size || 17, tx = bb.x + bb.w / 2, ty = bb.y + bb.h / 2 + 1;
@@ -598,10 +713,10 @@ function draw(dt) {
   const B = L.board;
 
   // header
-  text(c, 'MASTERMIND', L.head.x + 2, L.head.y + L.head.h / 2 - 1, L.land ? 19 : 22, { style: 'gold', sp: L.land ? 3 : 4.2 });
-  const sub = M.name;
-  if (!L.land) text(c, sub, L.menuBtn.x - 12, L.head.y + L.head.h / 2, 13, { align: 'right', style: 'parch', sp: 1.5 });
-  button(c, 'menu', L.menuBtn, '', { icon: 'menu', sel: false }, () => openMenu());
+  text(c, 'MASTERMIND', L.head.x + 2, L.head.y + 12, L.land ? 17 : 20, { style: 'gold', sp: L.land ? 2.4 : 3.6 });
+  text(c, M.name, L.head.x + 3, L.head.y + 33, 12, { style: 'parch', sp: 1.4 });
+  button(c, 'gear', L.gearBtn, '', { icon: 'gear' }, () => openMenu('settings'));
+  button(c, 'menu', L.menuBtn, '', { icon: 'menu' }, () => openMenu());
 
   // active row glow
   if (!g.over) {
@@ -628,12 +743,17 @@ function draw(dt) {
     }
     const f = g.rows[r].fb;
     if (f) {
-      const t0 = A.fb[r], pins = [...Array(f.e).fill(1), ...Array(f.n).fill(0)];
-      pins.forEach((gold, i) => {
+      const t0 = A.fb[r];
+      pinsOf(f).forEach((kind, i) => {
         const k = (T - t0 - i * .12) / .2; if (k < 0) return;
         const [x, y] = fbXY(r, i);
-        drawSprite(c, pinSprite(!!gold, pinD()), x, y, k < 1 ? .4 + .6 * easeBack(Math.min(1, k)) : 1);
+        drawSprite(c, pinSprite(kind, pinD()), x, y, k < 1 ? .4 + .6 * easeBack(Math.min(1, k)) : 1);
       });
+      if (g.rows[r].lie && g.over && A.reveal != null && T > A.reveal) {
+        const [x, y] = L.land ? [rowCenter(r), L.fbY] : [L.fbX, rowCenter(r)], h2 = L.fbS * .42;
+        c.lineCap = 'round'; c.lineWidth = 2.6; c.strokeStyle = 'rgba(200,58,34,.9)';
+        c.beginPath(); c.moveTo(x - h2, y - h2); c.lineTo(x + h2, y + h2); c.moveTo(x + h2, y - h2); c.lineTo(x - h2, y + h2); c.stroke();
+      }
     }
   }
 
@@ -664,13 +784,15 @@ function draw(dt) {
   // palette
   const Tr = L.trough, cs = !g.over ? row().guess[g.cursor] : -1;
   if (!g.over) {
-    L.pal.forEach(([x, y], i) => {
-      const pt = A.palPress[i]; let sc = 1;
+    L.pal.forEach(([x, y], j) => {
+      const t = L.tok[j], key = t.k === 'v' ? t.i : t.k + t.i, pt = A.palPress[key]; let sc = 1;
       if (pt != null && T - pt < .25) sc = 1 - .15 * Math.sin((T - pt) / .25 * Math.PI);
-      if (usingPad && i === cs) { c.strokeStyle = 'rgba(255,214,140,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, L.pd * .62, 0, TAU); c.stroke(); }
-      drawSprite(c, stoneSprite(i, L.pd), x, y, sc);
+      const lit = cs >= 0 && (t.k === 'v' ? t.i === cs : t.k === 'c' ? t.i === tc(cs) : t.i === ts(cs));
+      if (usingPad && lit) { c.strokeStyle = 'rgba(255,214,140,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, L.pd * .62, 0, TAU); c.stroke(); }
+      const sp2 = t.k === 'v' ? stoneSprite(t.i, L.pd) : t.k === 'c' ? makeStone(STONES[t.i].c, null, L.pd, t.i) : makeStone(PLAIN, TRAIT_GLYPHS[t.i], L.pd, 9);
+      drawSprite(c, sp2, x, y, sc);
       const h2 = Math.max(L.pd * .62, 22);
-      hits.push({ id: 'pal' + i, x: x - h2, y: y - h2, w: h2 * 2, h: h2 * 2, fn: () => place(i) });
+      hits.push({ id: 'pal' + j, x: x - h2, y: y - h2, w: h2 * 2, h: h2 * 2, fn: () => t.k === 'v' ? place(t.i) : placeTrait(t.k, t.i) });
     });
   } else {
     const k = A.reveal == null ? 1 : Math.max(0, Math.min(1, (T - A.reveal) / .5));
@@ -680,9 +802,6 @@ function draw(dt) {
     const big = g.won ? `Solved in ${g.cur + 1}` : 'Not solved';
     text(c, big, Tr.x + Tr.w / 2, Tr.y + Tr.h / 2 - (L.land ? 10 : 9), L.land ? 21 : 24, { align: 'center', style: 'gold', sp: 1.6, alpha: k });
     text(c, `${s.won} / ${s.played} solved${s.best ? ' · best ' + s.best : ''}`, Tr.x + Tr.w / 2, Tr.y + Tr.h / 2 + (L.land ? 14 : 15), 12, { align: 'center', style: 'parch', sp: 1.2, color: `rgba(236,214,176,${.7 * k})` });
-  }
-  if (L.land) {
-    text(c, sub, Tr.x + Tr.w / 2, Tr.y + Tr.h + 18, 12, { style: 'parch', sp: 1.4, align: 'center' });
   }
 
   // buttons
@@ -694,7 +813,7 @@ function draw(dt) {
     button(c, 'again', L.btnCheck, 'AGAIN', { gold: true }, () => newGame());
   }
   if (usingPad && !menu.open) {
-    const hint = g.over ? 'A again' : (L.land ? '▲▼ hole  ◄► stone  A check  B clear' : '◄► hole  ▲▼ stone  A check  B clear');
+    const hint = g.over ? 'A again' : M.rule === 'trait' ? (L.land ? '▲▼ hole  ◄► colour  LB RB symbol  A check' : '◄► hole  ▲▼ colour  LB RB symbol  A check') : (L.land ? '▲▼ hole  ◄► stone  A check  B clear' : '◄► hole  ▲▼ stone  A check  B clear');
     const hy = L.land ? L.btnCheck.y - 14 : L.btnCheck.y + L.btnCheck.h + 10;
     text(c, hint, L.tray.x + L.tray.w / 2, hy, 11, { align: 'center', style: 'parch', sp: .8, color: 'rgba(236,214,176,.45)' });
   }
@@ -728,41 +847,75 @@ function drawShield(c, p) {
   c.restore();
 }
 
-// ---------- menu ----------
+// ---------- menu, settings, confirm ----------
+const onOff = b => b ? 'ON' : 'OFF';
 function menuItems() {
+  if (menu.view === 'confirm') return [
+    { label: 'NO', fn: () => { menu.view = 'menu'; menu.sel = 2; } },
+    { label: 'YES', fn: () => { closeMenu(); resetBoard(); } }
+  ];
+  if (menu.view === 'settings') return [
+    { label: 'HOLES · ' + opts.holes, fn: () => { opts.holes = opts.holes === 4 ? 5 : 4; saveOpts(); newGame(); } },
+    { label: 'ROWS · ' + opts.rows, fn: () => { opts.rows = ROWS[(ROWS.indexOf(opts.rows) + 1) % ROWS.length]; saveOpts(); newGame(); } },
+    { label: 'REPEATS · ' + onOff(opts.repeat), fn: () => { opts.repeat = !opts.repeat; saveOpts(); newGame(); } },
+    { label: 'GLYPHS · ' + onOff(opts.glyphs), fn: () => { opts.glyphs = !opts.glyphs; saveOpts(); } },
+    { label: 'FLICKER · ' + onOff(opts.flicker), fn: () => { opts.flicker = !opts.flicker; saveOpts(); } },
+    { label: 'SOUND · ' + onOff(opts.sound), fn: () => { opts.sound = !opts.sound; saveOpts(); } }
+  ];
   return [
     { label: 'RESUME', fn: () => closeMenu() },
     { label: 'NEW GAME', fn: () => { closeMenu(); newGame(); } },
-    { label: 'RESET BOARD', fn: () => { closeMenu(); resetBoard(); } },
-    { label: 'MODE · ' + modeOf(opts.mode).name.toUpperCase(), fn: () => { const i = MODES.findIndex(m => m.id === opts.mode); opts.mode = MODES[(i + 1) % MODES.length].id; saveOpts(); newGame(); } },
-    { label: 'ROWS · ' + opts.rows, fn: () => { opts.rows = ROWS[(ROWS.indexOf(opts.rows) + 1) % ROWS.length]; saveOpts(); newGame(); } },
-    { label: 'REPEATS · ' + (opts.repeat ? 'ON' : 'OFF'), fn: () => { opts.repeat = !opts.repeat; saveOpts(); newGame(); } },
-    { label: 'GLYPHS · ' + (opts.glyphs ? 'ON' : 'OFF'), fn: () => { opts.glyphs = !opts.glyphs; saveOpts(); } },
-    { label: 'FLICKER · ' + (opts.flicker ? 'ON' : 'OFF'), fn: () => { opts.flicker = !opts.flicker; saveOpts(); } },
-    { label: 'SOUND · ' + (opts.sound ? 'ON' : 'OFF'), fn: () => { opts.sound = !opts.sound; saveOpts(); } },
+    { label: 'RESET BOARD', fn: () => { menu.view = 'confirm'; menu.sel = 0; } },
+    { label: 'MODE · ' + M.name.toUpperCase(), fn: () => { const i = RULES.findIndex(r => r.id === opts.mode); opts.mode = RULES[(i + 1) % RULES.length].id; saveOpts(); newGame(); } },
     { label: 'BACK TO HEDRON', fn: () => { location.href = '../'; } }
   ];
 }
-function openMenu() { menu.open = true; menu.sel = 0; tick(); }
+function openMenu(view = 'menu') { menu.open = true; menu.view = view; menu.sel = 0; tick(); }
 function closeMenu() { menu.open = false; tick(); }
+// what the pins (and the mode) mean, shown under the menu
+function legend() {
+  const L2 = [['gold', 'Right stone, right hole'], ['silver', 'Right stone, wrong hole']];
+  if (M.rule === 'trait') L2.push(['copper', 'One trait right, right hole']);
+  if (M.rule === 'liar') L2.push([null, 'One row lies']);
+  if (M.rule === 'shift') L2.push([null, 'The code can change']);
+  return L2;
+}
+function panel(c, w, h) {
+  const top0 = L.land ? 0 : L.head.y - 6, P = { x: (W - w) / 2, y: Math.max(top0, top0 + (L.vh - top0 - h) / 2), w, h };
+  c.save(); c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 30; c.shadowOffsetY = 10; c.fillStyle = '#2a170a'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); c.restore();
+  plankRect(c, P, 'board', false, 9, 16); c.fillStyle = 'rgba(14,7,3,.35)'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); bevel(c, P, 16); groove(c, P, 6, 11);
+  return P;
+}
 function drawMenu(c) {
   hits = [];
   c.fillStyle = 'rgba(6,3,1,.62)'; c.fillRect(0, 0, W, H);
-  const items = menuItems(), cols = L.land ? 2 : 1, nr = Math.ceil(items.length / cols), ih = L.land ? 38 : 44, gap = L.land ? 7 : 8;
-  const pw = Math.min(L.land ? 560 : 320, W - 40), legendH = 58, ph = 70 + nr * (ih + gap) + legendH;
-  menu.rows = nr;
-  const top0 = L.land ? 0 : L.head.y - 6, P = { x: (W - pw) / 2, y: Math.max(top0, top0 + (L.vh - top0 - ph) / 2), w: pw, h: ph };
-  c.save(); c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 30; c.shadowOffsetY = 10; c.fillStyle = '#2a170a'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); c.restore();
-  plankRect(c, P, 'board', false, 9, 16); c.fillStyle = 'rgba(14,7,3,.35)'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); bevel(c, P, 16); groove(c, P, 6, 11);
-  text(c, 'MASTERMIND', P.x + P.w / 2, P.y + 34, 20, { align: 'center', style: 'gold', sp: 3.6 });
+  const items = menuItems(), view = menu.view;
+  if (view === 'confirm') {
+    const P = panel(c, Math.min(320, W - 40), 150);
+    text(c, 'RESET BOARD?', P.x + P.w / 2, P.y + 38, 18, { align: 'center', style: 'gold', sp: 2.6 });
+    const bw = (P.w - 52) / 2;
+    items.forEach((it, i) => button(c, 'c' + i, { x: P.x + 20 + i * (bw + 12), y: P.y + 76, w: bw, h: 46 }, it.label, { size: 15, sel: usingPad && menu.sel === i }, () => { menu.sel = i; tick(); it.fn(); }));
+    menu.rows = 1; menu.cols = 2;
+    hits.unshift({ id: 'bg', x: 0, y: 0, w: W, h: H, fn: () => { menu.view = 'menu'; tick(); } });
+    return;
+  }
+  const lg = view === 'menu' ? legend() : [];
+  const cols = L.land && items.length > 5 ? 2 : 1, nr = Math.ceil(items.length / cols), ih = L.land ? 38 : 44, gap = L.land ? 7 : 8;
+  const legendH = lg.length ? lg.length * 22 + 14 : 0, ph = 70 + nr * (ih + gap) + legendH;
+  const P = panel(c, Math.min(L.land && cols > 1 ? 560 : 320, W - 40), ph);
+  menu.rows = nr; menu.cols = cols;
+  text(c, view === 'settings' ? 'SETTINGS' : 'MASTERMIND', P.x + P.w / 2, P.y + 34, 20, { align: 'center', style: 'gold', sp: 3.6 });
   items.forEach((it, i) => {
     const cw = (P.w - 40 - (cols - 1) * 12) / cols, col = Math.floor(i / nr), r = i % nr;
     const b = { x: P.x + 20 + col * (cw + 12), y: P.y + 60 + r * (ih + gap), w: cw, h: ih };
     button(c, 'm' + i, b, it.label, { size: 15, sel: usingPad && menu.sel === i }, () => { menu.sel = i; tick(); it.fn(); });
   });
-  const ly = P.y + P.h - legendH / 2 - 4, d = 13;
-  drawSprite(c, pinSprite(true, d), P.x + 34, ly - 10); text(c, 'Right stone, right hole', P.x + 50, ly - 10, 13, { style: 'parch', sp: .6, color: '#ecd9b6' });
-  drawSprite(c, pinSprite(false, d), P.x + 34, ly + 12); text(c, 'Right stone, wrong hole', P.x + 50, ly + 12, 13, { style: 'parch', sp: .6, color: '#ecd9b6' });
+  lg.forEach(([kind, txt], i) => {
+    const y = P.y + P.h - legendH + 12 + i * 22;
+    if (kind) drawSprite(c, pinSprite(kind, 13), P.x + 34, y);
+    else { c.fillStyle = 'rgba(190,60,36,.9)'; c.beginPath(); c.arc(P.x + 34, y, 3, 0, TAU); c.fill(); }
+    text(c, txt, P.x + 50, y, 13, { style: 'parch', sp: .6, color: '#ecd9b6' });
+  });
   hits.unshift({ id: 'bg', x: 0, y: 0, w: W, h: H, fn: () => closeMenu() });
 }
 
@@ -771,25 +924,30 @@ function act(k) {
   audioOn();
   if (menu.open) {
     const n = menuItems().length;
+    if (k === 'y') { openMenu(menu.view === 'settings' ? 'menu' : 'settings'); return; }
     if (k === 'up') { menu.sel = (menu.sel + n - 1) % n; tick(); }
     else if (k === 'down') { menu.sel = (menu.sel + 1) % n; tick(); }
     else if (k === 'a') { menuItems()[menu.sel].fn(); knock(300, .3, 1800); }
+    else if ((k === 'left' || k === 'right') && menu.view === 'confirm') { menu.sel = 1 - menu.sel; tick(); }
     else if ((k === 'left' || k === 'right') && menu.rows && menu.rows < n) { menu.sel = (menu.sel + (k === 'right' ? menu.rows : n - menu.rows)) % n; tick(); }
+    else if (k === 'b' && menu.view === 'confirm') { menu.view = 'menu'; menu.sel = 2; tick(); }
     else if (k === 'b' || k === 'menu') closeMenu();
     return;
   }
   if (k === 'menu') return openMenu();
+  if (k === 'y' && !g.over) return openMenu('settings');
   if (g.over) { if (k === 'a' || k === 'x' || k === 'y') newGame(); return; }
   // on a sideways board the holes run up and down, so the arrows swap jobs
   const slotPrev = L.land ? 'up' : 'left', slotNext = L.land ? 'down' : 'right', stUp = L.land ? 'right' : 'up', stDn = L.land ? 'left' : 'down';
   if (k === slotPrev) { g.cursor = (g.cursor + M.holes - 1) % M.holes; tick(); }
   else if (k === slotNext) { g.cursor = (g.cursor + 1) % M.holes; tick(); }
-  else if (k === stUp || k === 'rb') cycle(1);
-  else if (k === stDn || k === 'lb') cycle(-1);
+  else if (k === 'rb' || k === 'lb') cycle(k === 'rb' ? 1 : -1, M.rule === 'trait' ? 's' : 'c');
+  else if (k === stUp) cycle(1, 'c');
+  else if (k === stDn) cycle(-1, 'c');
   else if (k === 'a') check();
   else if (k === 'b') clearSlot();
   else if (k === 'x') clearRow();
-  else if (k.startsWith('n')) { const v = +k.slice(1); if (v < M.stones) place(v); }
+  else if (k.startsWith('n')) { const v = +k.slice(1); if (M.rule === 'trait') { if (v < 5) placeTrait('c', v); } else if (v < M.stones) place(v); }
 }
 cv.addEventListener('pointerdown', e => {
   audioOn(); usingPad = false;
@@ -863,12 +1021,12 @@ function drum() {
 }
 
 // ---------- start ----------
-if (!load()) { M = modeOf(opts.mode); newGame(); }
+if (!load()) { M = makeM(); newGame(); }
 layout();
 let rz = 0; const relayout = () => { clearTimeout(rz); rz = setTimeout(() => { layout(); setTimeout(layout, 350); }, 120); };
 addEventListener('resize', relayout); addEventListener('orientationchange', relayout);
 if (window.visualViewport) visualViewport.addEventListener('resize', relayout);
-const _ng = newGame; newGame = function () { const m = modeOf(opts.mode), same = m.holes === M.holes && m.rows === M.rows && m.stones === M.stones; _ng(); if (!same) layout(); };
+const _ng = newGame; newGame = function () { const m = makeM(), same = m.holes === M.holes && m.rows === M.rows && m.stones === M.stones && m.rule === M.rule; _ng(); if (!same) layout(); };
 requestAnimationFrame(frame);
 </script>
 </body>
