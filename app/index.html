@@ -22,7 +22,9 @@
 <body>
 <div id="app"></div>
 <script type="module" src="js/main.js"></script>
-<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(function(){});});</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(function(){});});
+// ask the phone to keep Hedron's saved files instead of clearing them when space runs low
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}catch(e){}</script>
 <!-- PS5 controller (computers with WebHID): opened from Settings › Controller › Rumble, no chip here -->
 <script>window.PS5_NO_CHIP=true;addEventListener('load',function(){if(!('hid' in navigator))return;var s=document.createElement('script');s.src='../engine/dualsense.js';document.head.appendChild(s);});</script>
 </body>

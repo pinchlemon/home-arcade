@@ -166,7 +166,7 @@ export async function tidy() {
 async function dropCached(paths) {
   try {
     const base = new URL('../', location.href).pathname;
-    for (const k of await caches.keys()) if (k.startsWith('arcade-')) { const c = await caches.open(k); for (const p of paths) await c.delete(base + p, { ignoreSearch: true }); }
+    for (const k of await caches.keys()) if (/^\d+$/.test(k) || k.startsWith('arcade-') || k.startsWith('hedron-')) { const c = await caches.open(k); for (const p of paths) await c.delete(base + p, { ignoreSearch: true }); }
   } catch (e) { /* no caches here */ }
 }
 

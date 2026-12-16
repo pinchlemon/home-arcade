@@ -13,6 +13,7 @@ Pictures and diffs go to `tests/out/` (not committed).
 | `python3 tests/journal.py` | Studio journal: Reef's Keep button, two snapshots and a note, pushed by Sync to a fake GitHub; a deleted one comes off. |
 | `python3 tests/studies.py` | Studio studies: every look pictured, then A and B pressed; lists JS errors. `studies.py flow life` for some, `--land` adds landscape. |
 | `python3 tests/ideas.py` | Ideas tab: sections, ideas from a fake GitHub's issues, New / Delete through the API. Pictures in `tests/out/ideas/`. |
+| `python3 tests/offline.py` | Offline copies: installs the service worker, then a new version; checks the big files aren't downloaded again, old copies are deleted, and the app opens offline. |
 | `python3 tests/mastermind.py` | Mastermind: plays every mode to the end with random guesses; checks the pins (the liar's lie, the shifting code). Pictures in `tests/out/mastermind/`. |
 | `python3 tests/launch.py` | The launch cutscene: plays through and hands over to the app, once a session; tap and pad skip it; the Motion setting's PIXELS / NO LAUNCH / REDUCED. Pictures in `tests/out/launch/`. |
 
