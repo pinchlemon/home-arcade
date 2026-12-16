@@ -543,9 +543,9 @@ function plaque(c, b, label, o = {}) {
   const bb = { x: b.x, y: b.y + (pressed ? 2 : 0), w: b.w, h: b.h };
   plankRect(c, bb, 'plank', false, (b.x * 7 + b.y) % 13 | 0, R);
   c.fillStyle = o.dim ? 'rgba(10,5,2,.62)' : 'rgba(14,7,3,.42)'; rr(c, bb.x, bb.y, bb.w, bb.h, R); c.fill();
-  if (o.glow) { c.save(); rr(c, bb.x, bb.y, bb.w, bb.h, R); c.clip(); const gl = c.createRadialGradient(bb.x + bb.w / 2, bb.y + bb.h / 2, 2, bb.x + bb.w / 2, bb.y + bb.h / 2, bb.w * .6); gl.addColorStop(0, `rgba(255,190,90,${.22 + .1 * Math.sin(T * 4)})`); gl.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gl; c.fillRect(bb.x, bb.y, bb.w, bb.h); c.restore(); }
+  if (o.glow) { c.save(); rr(c, bb.x, bb.y, bb.w, bb.h, R); c.clip(); const gl = c.createRadialGradient(bb.x + bb.w / 2, bb.y + bb.h / 2, 2, bb.x + bb.w / 2, bb.y + bb.h / 2, bb.w * .6); gl.addColorStop(0, 'rgba(255,190,90,.24)'); gl.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gl; c.fillRect(bb.x, bb.y, bb.w, bb.h); c.restore(); }
   bevel(c, bb, R, pressed ? .5 : 1);
-  if (o.sel) { c.strokeStyle = `rgba(255,214,140,${.65 + .3 * Math.sin(T * 5)})`; c.lineWidth = 2.5; rr(c, bb.x - 3, bb.y - 3, bb.w + 6, bb.h + 6, R + 3); c.stroke(); }
+  if (o.sel) { c.strokeStyle = 'rgba(255,214,140,.8)'; c.lineWidth = 2; rr(c, bb.x - 3, bb.y - 3, bb.w + 6, bb.h + 6, R + 3); c.stroke(); }
   if (o.icon === 'menu') {
     for (let i = -1; i <= 1; i++) { const y = bb.y + bb.h / 2 + i * 7; c.lineCap = 'round'; c.lineWidth = 2.6; c.strokeStyle = 'rgba(255,214,160,.2)'; c.beginPath(); c.moveTo(bb.x + 14, y + 1); c.lineTo(bb.x + bb.w - 14, y + 1); c.stroke(); c.strokeStyle = 'rgba(18,9,3,.85)'; c.beginPath(); c.moveTo(bb.x + 14, y); c.lineTo(bb.x + bb.w - 14, y); c.stroke(); }
   } else {
@@ -594,16 +594,12 @@ function draw(dt) {
 
   // active row glow
   if (!g.over) {
-    const rc = rowCenter(g.cur), a = .09 + .035 * Math.sin(T * 2.4);
-    c.fillStyle = `rgba(255,180,90,${a})`; c.strokeStyle = 'rgba(255,200,120,.22)'; c.lineWidth = 1;
-    if (L.land) { rr(c, rc - L.rowH / 2 + 2, L.numY + 10, L.rowH - 4, L.fbY + L.fbS / 2 - L.numY - 8, 8); }
-    else { rr(c, L.holeX0 - 8, rc - L.rowH / 2 + 2, L.fbX + L.fbS / 2 + 4 - L.holeX0 + 8, L.rowH - 4, 8); }
+    // the current row, lit across the whole board (inside the carved groove), inset evenly within its row
+    const rc = rowCenter(g.cur), e = 16, ins = 3;
+    c.fillStyle = 'rgba(255,180,90,.11)'; c.strokeStyle = 'rgba(255,205,130,.28)'; c.lineWidth = 1;
+    if (L.land) rr(c, rc - L.rowH / 2 + ins, B.y + e, L.rowH - ins * 2, B.h - e * 2, 6);
+    else rr(c, B.x + e, rc - L.rowH / 2 + ins, B.w - e * 2, L.rowH - ins * 2, 6);
     c.fill(); c.stroke();
-    // brass marker
-    c.fillStyle = '#d9a64e'; c.beginPath();
-    if (L.land) { const y = L.numY + 10; c.moveTo(rc - 5, y - 1); c.lineTo(rc + 5, y - 1); c.lineTo(rc, y + 5); }
-    else { const x = L.numX + 13; c.moveTo(x - 1, rc - 5); c.lineTo(x - 1, rc + 5); c.lineTo(x + 5, rc); }
-    c.fill();
   }
 
   // stones
@@ -632,14 +628,13 @@ function draw(dt) {
 
   // cursor
   if (!g.over && !menu.open) {
-    const [x, y] = slotXY(g.cur, g.cursor), rad = L.d * .6 + Math.sin(T * 4) * 1.2;
-    c.strokeStyle = 'rgba(255,214,140,.85)'; c.lineWidth = 2.2; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.stroke();
-    c.save(); c.setLineDash([3, 5]); c.lineDashOffset = -T * 14; c.strokeStyle = 'rgba(255,214,140,.45)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, rad + 4.5, 0, TAU); c.stroke(); c.restore();
+    const [x, y] = slotXY(g.cur, g.cursor);
+    c.strokeStyle = 'rgba(255,214,140,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, L.d * .6, 0, TAU); c.stroke();
   }
   // slot taps (active row)
   if (!g.over) for (let s = 0; s < M.holes; s++) {
     const [x, y] = slotXY(g.cur, s), h2 = Math.max(L.d * .62, 22);
-    hits.push({ id: 'slot' + s, x: x - h2, y: y - h2, w: h2 * 2, h: h2 * 2, fn: () => { if (g.cursor === s && row().guess[s] >= 0) { row().guess[s] = -1; knock(150, .35, 700); save(); } else { g.cursor = s; tick(); } } });
+    hits.push({ id: 'slot' + s, x: x - h2, y: y - h2, w: h2 * 2, h: h2 * 2, fn: () => { g.cursor = s; if (row().guess[s] >= 0) { row().guess[s] = -1; knock(150, .35); save(); } else tick(); } });
   }
 
   // code + shield
@@ -661,7 +656,7 @@ function draw(dt) {
     L.pal.forEach(([x, y], i) => {
       const pt = A.palPress[i]; let sc = 1;
       if (pt != null && T - pt < .25) sc = 1 - .15 * Math.sin((T - pt) / .25 * Math.PI);
-      if (usingPad && i === cs) { c.strokeStyle = `rgba(255,214,140,${.6 + .3 * Math.sin(T * 5)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y, L.pd * .62, 0, TAU); c.stroke(); }
+      if (usingPad && i === cs) { c.strokeStyle = 'rgba(255,214,140,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, L.pd * .62, 0, TAU); c.stroke(); }
       drawSprite(c, stoneSprite(i, L.pd), x, y, sc);
       const h2 = Math.max(L.pd * .62, 22);
       hits.push({ id: 'pal' + i, x: x - h2, y: y - h2, w: h2 * 2, h: h2 * 2, fn: () => place(i) });
@@ -816,7 +811,7 @@ function audioOn() {
   if (!AC) {
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      master = AC.createGain(); master.gain.value = .7; master.connect(AC.destination);
+      master = AC.createGain(); master.gain.value = .3; master.connect(AC.destination);
       noiseBuf = AC.createBuffer(1, AC.sampleRate * .5, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { AC = null; }
   }
@@ -824,36 +819,29 @@ function audioOn() {
 }
 const ok = () => opts.sound && AC;
 function env(gn, t, a, peak, dec) { gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(peak, t + a); gn.gain.exponentialRampToValueAtTime(.0008, t + a + dec); }
-// stone on wood: a short body tone and a filtered click
-function knock(f = 300, v = .5, bright = 1800, at = 0) {
-  if (!ok()) return; const t = AC.currentTime + at;
-  const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f, t + .025);
-  env(gn, t, .002, v, .14); o.connect(gn).connect(master); o.start(t); o.stop(t + .2);
-  const n = AC.createBufferSource(), bp = AC.createBiquadFilter(), ng = AC.createGain(); n.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = bright; bp.Q.value = 2.2;
-  env(ng, t, .001, v * .9, .035); n.connect(bp).connect(ng).connect(master); n.start(t); n.stop(t + .08);
+// everything is a soft knock on wood: a low, quickly damped body tone and a muffled tap
+function knock(f = 300, v = .5, _b, at = 0) {
+  if (!ok()) return; const t = AC.currentTime + at, fb = Math.max(110, Math.min(240, f * .6));
+  const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.setValueAtTime(fb * 1.25, t); o.frequency.exponentialRampToValueAtTime(fb, t + .02);
+  env(gn, t, .004, v * .55, .11); o.connect(gn).connect(master); o.start(t); o.stop(t + .16);
+  const n = AC.createBufferSource(), lp = AC.createBiquadFilter(), ng = AC.createGain(); n.buffer = noiseBuf; lp.type = 'lowpass'; lp.frequency.value = 900;
+  env(ng, t, .002, v * .18, .025); n.connect(lp).connect(ng).connect(master); n.start(t); n.stop(t + .05);
 }
-function tick() { knock(520, .12, 3200); }
-function thud(at = 0) { knock(95, .55, 400, at); }
-function chime(f, v, at, gold) {
+function tick() { knock(320, .1); }
+function thud(at = 0) { knock(150, .3, 0, at); }
+function chime(f, v, at, gold) { knock(gold ? 400 : 330, .22, 0, at); }
+function marimba(f, at, v = .12) {
   if (!ok()) return; const t = AC.currentTime + at;
-  for (const [m, a, d] of [[1, 1, .5], [2.76, .35, .25], [5.4, .15, .12]]) {
-    const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.value = f * m * (gold ? 1 : .998);
-    env(gn, t, .002, v * a, d); o.connect(gn).connect(master); o.start(t); o.stop(t + d + .05);
-  }
-  knock(gold ? 700 : 560, .12, 2600, at);
-}
-function marimba(f, at, v = .3) {
-  if (!ok()) return; const t = AC.currentTime + at;
-  for (const [m, a, d] of [[1, 1, .7], [3.93, .22, .18], [9.2, .06, .06]]) {
-    const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.value = f * m; env(gn, t, .003, v * a, d); o.connect(gn).connect(master); o.start(t); o.stop(t + d + .05);
+  for (const [m, a, d] of [[1, 1, .55], [3.93, .12, .12]]) {
+    const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.value = f * m; env(gn, t, .006, v * a, d); o.connect(gn).connect(master); o.start(t); o.stop(t + d + .05);
   }
 }
-function winSong(at) { const base = 220, sc = [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378, 2.67, 2.997, 3.564, 4]; sc.forEach((m, i) => marimba(base * m, at + i * .075, .26)); marimba(base * 2, at + .95, .3); marimba(base * 3, at + .95, .22); }
+function winSong(at) { const base = 196, sc = [1, 1.189, 1.335, 1.498, 2]; sc.forEach((m, i) => marimba(base * m, at + i * .12)); marimba(base * 2, at + .7, .1); }
 function drum() {
   if (!ok()) return; const t = AC.currentTime;
   [0, .42].forEach((dl, k) => {
     const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.setValueAtTime(k ? 70 : 95, t + dl); o.frequency.exponentialRampToValueAtTime(38, t + dl + .45);
-    env(gn, t + dl, .004, .7, .6); o.connect(gn).connect(master); o.start(t + dl); o.stop(t + dl + .7);
+    env(gn, t + dl, .006, .3, .45); o.connect(gn).connect(master); o.start(t + dl); o.stop(t + dl + .7);
   });
 }
 
