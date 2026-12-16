@@ -300,10 +300,12 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>frame(2400
 reduce?frame(2400):requestAnimationFrame(frame);
 })();
 </script>
-<script>(function(){var BUILD="1797399824";
+<script>(function(){var BUILD="1797404071";
 function check(){fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
   if(j.v&&j.v!==BUILD)location.replace('./?v='+j.v);}).catch(function(){});}
 check();document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});
 })();</script>
-<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
+// ask the phone to keep Hedron's saved files instead of clearing them when space runs low
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}catch(e){}</script>
 </body></html>
