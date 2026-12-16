@@ -36,9 +36,8 @@ const FONT = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Geor
 const TAU = Math.PI * 2;
 
 const MODES = [
-  { id: 'novice', name: 'Novice', holes: 4, stones: 6, rows: 10, repeat: false },
-  { id: 'classic', name: 'Classic', holes: 4, stones: 6, rows: 10, repeat: true },
-  { id: 'master', name: 'Master', holes: 5, stones: 8, rows: 12, repeat: true }
+  { id: 'classic', name: 'Classic', holes: 4, stones: 6 },
+  { id: 'master', name: 'Master', holes: 5, stones: 8 }
 ];
 const STONES = [
   { name: 'Cinnabar', c: '#c4432f', glyph: 'flame' },
@@ -56,13 +55,14 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const opts = Object.assign({ mode: 'classic', rows: 10, glyphs: true, sound: true }, LS.get('mastermind.opts', {}));
+const opts = Object.assign({ mode: 'classic', rows: 10, repeat: true, flicker: true, glyphs: true, sound: true }, LS.get('mastermind.opts', {}));
+if (opts.mode === 'novice') { opts.mode = 'classic'; opts.repeat = false; }
 const ROWS = [8, 10, 12];
 if (!ROWS.includes(opts.rows)) opts.rows = 10;
 const stats = LS.get('mastermind.stats', {});
 const saveOpts = () => LS.set('mastermind.opts', opts);
-// the rows come from the Rows setting, not the mode
-const modeOf = id => Object.assign({}, MODES.find(m => m.id === id) || MODES[1], { rows: opts.rows });
+// rows and repeats come from their settings, not the mode
+const modeOf = id => Object.assign({}, MODES.find(m => m.id === id) || MODES[0], { rows: opts.rows, repeat: opts.repeat });
 
 // ---------- game ----------
 let g = null, M = modeOf(opts.mode);
@@ -516,11 +516,11 @@ function buildStatic() {
       c.beginPath(); if (L.land) { c.moveTo(e, B.y + 16); c.lineTo(e, B.y + B.h - 16); } else { c.moveTo(B.x + 16, e); c.lineTo(B.x + B.w - 16, e); } c.stroke();
     }
     const num = roman(r + 1);
-    // pale ink with a dark edge, like the button labels, so they read on the grain
+    // dark ink, bold, with a light lip under it so it reads on the grain
     const [nx, ny] = L.land ? [rc, L.numY] : [L.numX, rc], nfs = L.land ? 14 : 15;
     c.font = `700 ${nfs}px ${FONT}`; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(0,0,0,.75)'; spaced(c, num, nx, ny + 1.5, 1, 'center');
-    c.fillStyle = '#f2e2c2'; spaced(c, num, nx, ny, 1, 'center');
+    c.fillStyle = 'rgba(255,224,180,.38)'; spaced(c, num, nx, ny + 1.2, 1, 'center');
+    c.fillStyle = '#1c0e05'; spaced(c, num, nx, ny, 1, 'center');
     for (let s = 0; s < M.holes; s++) { const [x, y] = slotXY(r, s); hole(c, x, y, hr); }
     for (let i = 0; i < M.holes; i++) { const [x, y] = fbXY(r, i); hole(c, x, y, pinD() * .42); }
   }
@@ -633,7 +633,7 @@ function draw(dt) {
   // cursor
   if (!g.over && !menu.open) {
     const [x, y] = slotXY(g.cur, g.cursor);
-    c.strokeStyle = 'rgba(255,214,140,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, L.d * .6, 0, TAU); c.stroke();
+    c.strokeStyle = 'rgba(255,214,140,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, Math.min(L.d * .58, L.rowH / 2 - 3 - 5), 0, TAU); c.stroke();
   }
   // slot taps (active row)
   if (!g.over) for (let s = 0; s < M.holes; s++) {
@@ -693,7 +693,7 @@ function draw(dt) {
   }
 
   // firelight flicker
-  const fl = .045 + .02 * Math.sin(T * 7.1) + .015 * Math.sin(T * 13.7 + 1) + .01 * Math.sin(T * 23.3);
+  const fl = opts.flicker ? .045 + .02 * Math.sin(T * 7.1) + .015 * Math.sin(T * 13.7 + 1) + .01 * Math.sin(T * 23.3) : .045;
   const fg = c.createRadialGradient(W * .15, H * .1, 0, W * .3, H * .3, Math.max(W, H));
   fg.addColorStop(0, `rgba(255,150,60,${fl})`); fg.addColorStop(1, 'rgba(255,150,60,0)');
   c.fillStyle = fg; c.fillRect(0, 0, W, H);
@@ -712,7 +712,7 @@ function drawShield(c, p) {
   plankRect(c, S, 'shield', L.land, 7, 8); bevel(c, S, 8);
   groove(c, S, 5, 4);
   // carved eye
-  const ex = S.x + S.w / 2, ey = S.y + S.h / 2, k = Math.min(S.w, S.h) * .32;
+  const ex = S.x + S.w / 2, ey = S.y + S.h / 2, k = Math.min(S.w, S.h) * .5;
   c.save(); c.translate(ex, ey); c.scale(k, k); c.lineCap = c.lineJoin = 'round'; c.lineWidth = .11;
   glyphPath(c, 'eye'); c.translate(0, .07); c.strokeStyle = 'rgba(255,220,170,.28)'; c.stroke(); c.translate(0, -.07); c.strokeStyle = 'rgba(20,10,3,.85)'; c.stroke();
   c.restore();
@@ -728,7 +728,9 @@ function menuItems() {
     { label: 'NEW GAME', fn: () => { closeMenu(); newGame(); } },
     { label: 'MODE · ' + modeOf(opts.mode).name.toUpperCase(), fn: () => { const i = MODES.findIndex(m => m.id === opts.mode); opts.mode = MODES[(i + 1) % MODES.length].id; saveOpts(); newGame(); } },
     { label: 'ROWS · ' + opts.rows, fn: () => { opts.rows = ROWS[(ROWS.indexOf(opts.rows) + 1) % ROWS.length]; saveOpts(); newGame(); } },
+    { label: 'REPEATS · ' + (opts.repeat ? 'ON' : 'OFF'), fn: () => { opts.repeat = !opts.repeat; saveOpts(); newGame(); } },
     { label: 'GLYPHS · ' + (opts.glyphs ? 'ON' : 'OFF'), fn: () => { opts.glyphs = !opts.glyphs; saveOpts(); } },
+    { label: 'FLICKER · ' + (opts.flicker ? 'ON' : 'OFF'), fn: () => { opts.flicker = !opts.flicker; saveOpts(); } },
     { label: 'SOUND · ' + (opts.sound ? 'ON' : 'OFF'), fn: () => { opts.sound = !opts.sound; saveOpts(); } },
     { label: 'BACK TO HEDRON', fn: () => { location.href = '../'; } }
   ];
@@ -738,14 +740,16 @@ function closeMenu() { menu.open = false; tick(); }
 function drawMenu(c) {
   hits = [];
   c.fillStyle = 'rgba(6,3,1,.62)'; c.fillRect(0, 0, W, H);
-  const items = menuItems(), ih = 44, gap = 8, pw = Math.min(320, W - 40);
-  const legendH = 58, ph = 70 + items.length * (ih + gap) + legendH;
+  const items = menuItems(), cols = L.land ? 2 : 1, nr = Math.ceil(items.length / cols), ih = L.land ? 38 : 44, gap = L.land ? 7 : 8;
+  const pw = Math.min(L.land ? 560 : 320, W - 40), legendH = 58, ph = 70 + nr * (ih + gap) + legendH;
+  menu.rows = nr;
   const top0 = L.land ? 0 : L.head.y - 6, P = { x: (W - pw) / 2, y: Math.max(top0, top0 + (L.vh - top0 - ph) / 2), w: pw, h: ph };
   c.save(); c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 30; c.shadowOffsetY = 10; c.fillStyle = '#2a170a'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); c.restore();
   plankRect(c, P, 'board', false, 9, 16); c.fillStyle = 'rgba(14,7,3,.35)'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); bevel(c, P, 16); groove(c, P, 6, 11);
   text(c, 'MASTERMIND', P.x + P.w / 2, P.y + 34, 20, { align: 'center', style: 'gold', sp: 3.6 });
   items.forEach((it, i) => {
-    const b = { x: P.x + 20, y: P.y + 60 + i * (ih + gap), w: P.w - 40, h: ih };
+    const cw = (P.w - 40 - (cols - 1) * 12) / cols, col = Math.floor(i / nr), r = i % nr;
+    const b = { x: P.x + 20 + col * (cw + 12), y: P.y + 60 + r * (ih + gap), w: cw, h: ih };
     button(c, 'm' + i, b, it.label, { size: 15, sel: usingPad && menu.sel === i }, () => { menu.sel = i; tick(); it.fn(); });
   });
   const ly = P.y + P.h - legendH / 2 - 4, d = 13;
@@ -762,6 +766,7 @@ function act(k) {
     if (k === 'up') { menu.sel = (menu.sel + n - 1) % n; tick(); }
     else if (k === 'down') { menu.sel = (menu.sel + 1) % n; tick(); }
     else if (k === 'a') { menuItems()[menu.sel].fn(); knock(300, .3, 1800); }
+    else if ((k === 'left' || k === 'right') && menu.rows && menu.rows < n) { menu.sel = (menu.sel + (k === 'right' ? menu.rows : n - menu.rows)) % n; tick(); }
     else if (k === 'b' || k === 'menu') closeMenu();
     return;
   }
