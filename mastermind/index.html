@@ -450,7 +450,11 @@ function layout() {
     sL = x0; sR = W - x0 - cw;
     L.head = { x: sL + 2, y: sT, w: W - sL - sR - 2, h: 40 };
     L.tok = palTokens(); L.tokRows = M.rule === 'trait' ? 2 : 1;
-    const trayH = 142 + (L.tokRows - 1) * 54, ty = L.vh - sB - trayH;
+    // the tray keeps the same margin (TM) inside its rim on every side, rows or no rows
+    const TM = 17, TG = 10, tw = W - sL - sR, per = Math.ceil(L.tok.length / L.tokRows);
+    L.pd = Math.min(44, (tw - TM * 2) / per * .84);
+    const troughH = TM * 2 + L.tokRows * L.pd + (L.tokRows - 1) * TG;
+    const trayH = troughH + 10 + 46 + 16, ty = L.vh - sB - trayH;
     L.tray = { x: sL, y: ty, w: W - sL - sR, h: trayH };
     L.board = { x: sL, y: L.head.y + L.head.h + 12, w: W - sL - sR };
     L.board.h = ty - 14 - L.board.y;
@@ -469,10 +473,9 @@ function layout() {
     L.shield = { x: hx0 - 6, y: B.y + pad + 2, w: hx1 - hx0 + 12, h: shH - 4 };
     L.sep = B.y + pad + shH + 4;
     // tray: palette trough then two buttons
-    const T2 = L.tray, per = Math.ceil(L.tok.length / L.tokRows);
-    L.pd = Math.min(44, (T2.w - 28) / per * .82);
-    L.trough = { x: T2.x, y: T2.y, w: T2.w, h: L.tokRows * (L.pd + 10) + 12 };
-    L.pal = L.tok.map((t, j) => [T2.x + 14 + (j % per + .5) * (T2.w - 28) / per, T2.y + 11 + (Math.floor(j / per) + .5) * (L.pd + 10)]);
+    const T2 = L.tray, stepX = per > 1 ? (T2.w - TM * 2 - L.pd) / (per - 1) : 0;
+    L.trough = { x: T2.x, y: T2.y, w: T2.w, h: troughH };
+    L.pal = L.tok.map((t, j) => [T2.x + TM + L.pd / 2 + (j % per) * stepX, T2.y + TM + L.pd / 2 + Math.floor(j / per) * (L.pd + TG)]);
     const by = T2.y + L.trough.h + 10, bh = T2.h - L.trough.h - 10 - 16;
     L.btnClear = { x: T2.x, y: by, w: T2.w * .36, h: bh };
     L.btnCheck = { x: T2.x + T2.w * .39, y: by, w: T2.w * .61, h: bh };
@@ -499,12 +502,13 @@ function layout() {
     L.head = { x: T2.x + 4, y: T2.y, w: T2.w - 4, h: 40 };
     L.menuBtn = { x: T2.x + T2.w - 46, y: T2.y + 2, w: 46, h: 36 };
     L.gearBtn = { x: L.menuBtn.x - 52, y: L.menuBtn.y, w: 46, h: 36 };
-    const cell = Math.min((T2.w - 24) / cols, 58);
-    L.pd = Math.min(44, cell * .8);
-    const th = rows2 * cell + 16;
+    const TM = 17, TG = 10;
+    L.pd = Math.min(44, (T2.w - TM * 2) / cols * .84);
+    const stepX = Math.min(58, cols > 1 ? (T2.w - TM * 2 - L.pd) / (cols - 1) : 0);
+    const th = TM * 2 + rows2 * L.pd + (rows2 - 1) * TG;
     // the stone tray (and the mode line under it) sits in the middle of the space between the title and the buttons
     L.trough = { x: T2.x, y: Math.round((T2.y + 44 + T2.y + T2.h - 46 - th - 28) / 2), w: T2.w, h: th };
-    L.pal = L.tok.map((t, i) => [T2.x + T2.w / 2 + ((i % cols) - (cols - 1) / 2) * cell, L.trough.y + 8 + (Math.floor(i / cols) + .5) * cell]);
+    L.pal = L.tok.map((t, i) => [T2.x + T2.w / 2 + ((i % cols) - (cols - 1) / 2) * stepX, L.trough.y + TM + L.pd / 2 + Math.floor(i / cols) * (L.pd + TG)]);
     const bh = 46, by = T2.y + T2.h - bh;
     L.btnClear = { x: T2.x, y: by, w: T2.w * .4, h: bh };
     L.btnCheck = { x: T2.x + T2.w * .43, y: by, w: T2.w * .57, h: bh };
@@ -632,10 +636,10 @@ function buildStatic() {
     }
     const num = roman(r + 1);
     // dark ink, bold, with a light lip under it so it reads on the grain
-    const [nx, ny] = L.land ? [rc, L.numY] : [L.numX, rc], nfs = L.land ? 14 : 15;
+    const [nx, ny] = L.land ? [rc, L.numY] : [L.numX, rc], nfs = L.land ? 16 : 18;
     c.font = `700 ${nfs}px ${FONT}`; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(255,224,180,.38)'; spaced(c, num, nx, ny + 1.2, 1, 'center');
-    c.fillStyle = '#1c0e05'; spaced(c, num, nx, ny, 1, 'center');
+    c.fillStyle = 'rgba(255,224,180,.3)'; spaced(c, num, nx, ny + 1.2, 1, 'center');
+    c.fillStyle = '#0e0602'; spaced(c, num, nx, ny, 1, 'center');
     for (let s = 0; s < M.holes; s++) { const [x, y] = slotXY(r, s); hole(c, x, y, hr); }
     for (let i = 0; i < M.holes; i++) { const [x, y] = fbXY(r, i); hole(c, x, y, pinD() * .42); }
   }
