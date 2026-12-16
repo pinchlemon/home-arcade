@@ -78,6 +78,13 @@ function newGame() {
   A.place = {}; A.fb = {}; A.reveal = null; A.start = T; parts = [];
   save(); buildStatic();
 }
+// take every guess off the board, same secret code
+function resetBoard() {
+  for (const r of g.rows) { r.guess.fill(-1); r.fb = null; }
+  g.cur = 0; g.cursor = 0; g.over = false; g.won = false;
+  A.place = {}; A.fb = {}; A.reveal = null; parts = [];
+  knock(150, .3); save();
+}
 function save() { LS.set('mastermind.game', g); }
 function load() {
   const s = LS.get('mastermind.game', null);
@@ -592,7 +599,7 @@ function draw(dt) {
 
   // header
   text(c, 'MASTERMIND', L.head.x + 2, L.head.y + L.head.h / 2 - 1, L.land ? 19 : 22, { style: 'gold', sp: L.land ? 3 : 4.2 });
-  const sub = g.over ? M.name : `${M.name} · ${roman(g.cur + 1)}`;
+  const sub = M.name;
   if (!L.land) text(c, sub, L.menuBtn.x - 12, L.head.y + L.head.h / 2, 13, { align: 'right', style: 'parch', sp: 1.5 });
   button(c, 'menu', L.menuBtn, '', { icon: 'menu', sel: false }, () => openMenu());
 
@@ -680,11 +687,11 @@ function draw(dt) {
 
   // buttons
   if (!g.over) {
-    button(c, 'clear', L.btnClear, 'CLEAR', { dim: !row().guess.some(v => v >= 0) }, () => clearRow());
-    button(c, 'check', L.btnCheck, 'CHECK', { gold: full(), glow: full(), dim: !full() }, () => check());
+    button(c, 'clear', L.btnClear, 'CLEAR', { gold: true, dim: !row().guess.some(v => v >= 0) }, () => clearRow());
+    button(c, 'check', L.btnCheck, 'CHECK', { gold: true, dim: !full() }, () => check());
   } else {
-    button(c, 'menu2', L.btnClear, 'MENU', {}, () => openMenu());
-    button(c, 'again', L.btnCheck, 'AGAIN', { gold: true, glow: true }, () => newGame());
+    button(c, 'menu2', L.btnClear, 'MENU', { gold: true }, () => openMenu());
+    button(c, 'again', L.btnCheck, 'AGAIN', { gold: true }, () => newGame());
   }
   if (usingPad && !menu.open) {
     const hint = g.over ? 'A again' : (L.land ? '▲▼ hole  ◄► stone  A check  B clear' : '◄► hole  ▲▼ stone  A check  B clear');
@@ -726,6 +733,7 @@ function menuItems() {
   return [
     { label: 'RESUME', fn: () => closeMenu() },
     { label: 'NEW GAME', fn: () => { closeMenu(); newGame(); } },
+    { label: 'RESET BOARD', fn: () => { closeMenu(); resetBoard(); } },
     { label: 'MODE · ' + modeOf(opts.mode).name.toUpperCase(), fn: () => { const i = MODES.findIndex(m => m.id === opts.mode); opts.mode = MODES[(i + 1) % MODES.length].id; saveOpts(); newGame(); } },
     { label: 'ROWS · ' + opts.rows, fn: () => { opts.rows = ROWS[(ROWS.indexOf(opts.rows) + 1) % ROWS.length]; saveOpts(); newGame(); } },
     { label: 'REPEATS · ' + (opts.repeat ? 'ON' : 'OFF'), fn: () => { opts.repeat = !opts.repeat; saveOpts(); newGame(); } },
