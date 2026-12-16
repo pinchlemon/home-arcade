@@ -501,7 +501,6 @@ function buildStatic() {
   bevel(c, B, R);
   rope(c, B, 5.5, R - 5.5);
   groove(c, B, 11, R - 10);
-  for (const [x, y] of [[B.x + 21, B.y + 21], [B.x + B.w - 21, B.y + 21], [B.x + 21, B.y + B.h - 21], [B.x + B.w - 21, B.y + B.h - 21]]) stud(c, x, y, 4);
   // code chamber line
   c.lineWidth = 2;
   if (!L.land) { c.strokeStyle = 'rgba(12,6,2,.7)'; c.beginPath(); c.moveTo(B.x + 14, L.sep); c.lineTo(B.x + B.w - 14, L.sep); c.stroke(); c.strokeStyle = 'rgba(255,214,160,.16)'; c.beginPath(); c.moveTo(B.x + 14, L.sep + 2); c.lineTo(B.x + B.w - 14, L.sep + 2); c.stroke(); }
@@ -745,7 +744,6 @@ function drawMenu(c) {
   const top0 = L.land ? 0 : L.head.y - 6, P = { x: (W - pw) / 2, y: Math.max(top0, top0 + (L.vh - top0 - ph) / 2), w: pw, h: ph };
   c.save(); c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 30; c.shadowOffsetY = 10; c.fillStyle = '#2a170a'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); c.restore();
   plankRect(c, P, 'board', false, 9, 16); c.fillStyle = 'rgba(14,7,3,.35)'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); bevel(c, P, 16); groove(c, P, 6, 11);
-  for (const [x, y] of [[P.x + 16, P.y + 16], [P.x + P.w - 16, P.y + 16], [P.x + 16, P.y + P.h - 16], [P.x + P.w - 16, P.y + P.h - 16]]) stud(c, x, y, 4);
   text(c, 'MASTERMIND', P.x + P.w / 2, P.y + 34, 20, { align: 'center', style: 'gold', sp: 3.6 });
   items.forEach((it, i) => {
     const b = { x: P.x + 20, y: P.y + 60 + i * (ih + gap), w: P.w - 40, h: ih };
