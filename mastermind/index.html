@@ -352,7 +352,9 @@ function layout() {
     L.numW = 30; L.fbS = Math.min(L.rowH * .9, 50);
     L.numX = B.x + pad + L.numW / 2 + 2;
     L.fbX = B.x + B.w - pad - L.fbS / 2 - 2;
-    const hx0 = B.x + pad + L.numW + 8, hx1 = L.fbX - L.fbS / 2 - 10;
+    // the holes (and the code cover over them) are centred on the board, between the numerals and the pins
+    const mid = B.x + B.w / 2, hw = Math.min(mid - (B.x + pad + L.numW + 8), (L.fbX - L.fbS / 2 - 10) - mid);
+    const hx0 = mid - hw, hx1 = mid + hw;
     L.slotSp = (hx1 - hx0) / M.holes; L.holeX0 = hx0;
     L.d = Math.min(L.rowH * .72, L.slotSp * .76, 46);
     L.rowsEnd = B.y + B.h - pad; L.codeY = B.y + pad + shH / 2;
@@ -371,12 +373,13 @@ function layout() {
     const pw = Math.min(270, W * .31);
     L.tray = { x: W - sR - pw - 8, y: sT + 8, w: pw, h: H - sT - sB - 16 };
     L.board = { x: sL + 8, y: sT + 8, w: L.tray.x - 10 - sL - 8, h: H - sT - sB - 16 };
-    const B = L.board, pad = 12, codeW = Math.min(70, B.w * .1);
+    const B = L.board, pad = 20, codeW = Math.min(70, B.w * .1);
     L.rowH = (B.w - pad * 2 - codeW - 10) / M.rows;
     L.numH = 20; L.fbS = Math.min(L.rowH * .9, 46);
     L.numY = B.y + pad + L.numH / 2;
     L.fbY = B.y + B.h - pad - L.fbS / 2 - 2;
-    const hy0 = B.y + pad + L.numH + 6, hy1 = L.fbY - L.fbS / 2 - 8;
+    const mid = B.y + B.h / 2, hh = Math.min(mid - (B.y + pad + L.numH + 6), (L.fbY - L.fbS / 2 - 8) - mid);
+    const hy0 = mid - hh, hy1 = mid + hh;
     L.slotSp = (hy1 - hy0) / M.holes; L.holeY0 = hy0;
     L.d = Math.min(L.rowH * .72, L.slotSp * .76, 46);
     L.rowsStart = B.x + pad; L.codeX = B.x + B.w - pad - codeW / 2;
@@ -388,7 +391,8 @@ function layout() {
     const cell = Math.min((T2.w - 24) / cols, 58);
     L.pd = Math.min(44, cell * .8);
     const th = rows2 * cell + 16;
-    L.trough = { x: T2.x, y: T2.y + 52, w: T2.w, h: th };
+    // the stone tray (and the mode line under it) sits in the middle of the space between the title and the buttons
+    L.trough = { x: T2.x, y: Math.round((T2.y + 44 + T2.y + T2.h - 46 - th - 28) / 2), w: T2.w, h: th };
     L.pal = []; for (let i = 0; i < n; i++) L.pal.push([T2.x + T2.w / 2 + ((i % cols) - (cols - 1) / 2) * cell, L.trough.y + 8 + (Math.floor(i / cols) + .5) * cell]);
     const bh = 46, by = T2.y + T2.h - bh;
     L.btnClear = { x: T2.x, y: by, w: T2.w * .4, h: bh };
@@ -673,7 +677,7 @@ function draw(dt) {
     text(c, `${s.won} / ${s.played} solved${s.best ? ' · best ' + s.best : ''}`, Tr.x + Tr.w / 2, Tr.y + Tr.h / 2 + (L.land ? 14 : 15), 12, { align: 'center', style: 'parch', sp: 1.2, color: `rgba(236,214,176,${.7 * k})` });
   }
   if (L.land) {
-    text(c, `${M.name} · ${roman(g.cur + 1)}`, Tr.x + 4, Tr.y + Tr.h + 16, 12, { style: 'parch', sp: 1.4 });
+    text(c, sub, Tr.x + Tr.w / 2, Tr.y + Tr.h + 18, 12, { style: 'parch', sp: 1.4, align: 'center' });
   }
 
   // buttons
