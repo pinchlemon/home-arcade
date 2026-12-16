@@ -1,4 +1,4 @@
-"""Ideas tab: sections (All, General, Hedron, each Shelf project), ideas read from GitHub issues labelled
+"""Ideas tab: one bar (folder, page, Delete, New), the folder following the Shelf's game; sections (All, General, Hedron, each Shelf project), ideas read from GitHub issues labelled
 idea:<section>, Void Wizard's Lab ideas only under Void Wizard, and New / Change / Delete through a fake GitHub.
 Pictures in tests/out/ideas/. Exit 1 on a JS error or a failed check.
 
@@ -53,7 +53,7 @@ def main():
     gh = Fake()
     with kit.serve() as url, sync_playwright() as p:
         browser = kit.launch(p)
-        page = kit.open_page(browser, url + 'app/', storage={'ha.ui': {'tab': 2}, 'ha.settings': {'token': 'test-token'}}, routes=[gh.route])
+        page = kit.open_page(browser, url + 'app/', storage={'ha.ui': {'tab': 2, 'ideaFor': 'crab-platformer', 'ideaSec': 0}, 'ha.settings': {'token': 'test-token'}}, routes=[gh.route])
         kit.wait_launch(page)
         page.wait_for_timeout(2500)
         body = page.inner_text('body').lower()
@@ -86,6 +86,13 @@ def main():
                 print(kit.shot(page, 'void-wizard', 'ideas').relative_to(kit.ROOT))
         check('crab gets a dash' in names[2], 'Crab Platformer section shows its issue')
         check(not page.errors, 'JS errors: ' + '; '.join(page.errors))
+        # the folder follows the game picked on the Shelf
+        p2 = kit.open_page(browser, url + 'app/', storage={'ha.ui': {'tab': 2, 'sel': 1}, 'ha.settings': {'token': 'test-token'}}, routes=[gh.route])
+        kit.wait_launch(p2); p2.wait_for_timeout(2000)
+        bar = p2.inner_text('.plate.bar').lower()
+        check('void wizard' in bar, 'opens on the Shelf game\'s folder')
+        check(p2.locator('.plate.bar').count() == 1, 'one bar')
+        print(kit.shot(p2, 'follow', 'ideas').relative_to(kit.ROOT))
         browser.close()
     if fails:
         print('FAILED:\n- ' + '\n- '.join(fails)); sys.exit(1)
