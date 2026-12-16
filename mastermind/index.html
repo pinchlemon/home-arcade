@@ -318,7 +318,7 @@ function sizeCanvas() {
   const port = innerHeight >= innerWidth;
   const screenH = port ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
   const st = document.getElementById('stage');
-  if (standalone) { st.style.bottom = 'auto'; st.style.height = Math.max(innerHeight, screenH) + 'px'; } else { st.style.bottom = ''; st.style.height = ''; }
+  if (standalone && !port) { st.style.bottom = 'auto'; st.style.height = Math.max(innerHeight, screenH) + 'px'; } else { st.style.bottom = ''; st.style.height = ''; }
   const r = cv.getBoundingClientRect();
   W = r.width; H = r.height; dpr = Math.min(devicePixelRatio || 1, 3);
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -326,14 +326,19 @@ function sizeCanvas() {
 function layout() {
   sizeCanvas();
   let [sT, sR, sB, sL] = insets();
-  sT = Math.max(sT, 16) + 6; sB = Math.max(sB, 16); sL += 16; sR += 16;
-  const land = W > H * 1.05; L = { land };
+  const land = W > H * 1.05; L = { land, vh: H };
+  // Upright in a home-screen app, iOS shows only innerHeight of the page (the rest is a dead band at the
+  // bottom, as in Hedron) and frosts a strip under the clock, so everything sits between the two.
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (standalone && !land) { L.vh = Math.min(H, innerHeight); sT = Math.max(sT, 16) + 44; sB = 14; }
+  else { sT = Math.max(sT, 16) + 6; sB = Math.max(sB, 16); }
+  sL += 16; sR += 16;
   if (land) { sT = Math.max(insets()[0], 12); sB = Math.max(insets()[2], 12); sL -= 4; sR -= 4; }
   if (!land) {
     const cw = Math.min(W - sL - sR, 420), x0 = (W - cw) / 2;
     sL = x0; sR = W - x0 - cw;
     L.head = { x: sL + 2, y: sT, w: W - sL - sR - 2, h: 40 };
-    const trayH = 142, ty = H - sB - trayH;
+    const trayH = 142, ty = L.vh - sB - trayH;
     L.tray = { x: sL, y: ty, w: W - sL - sR, h: trayH };
     L.board = { x: sL, y: L.head.y + L.head.h + 12, w: W - sL - sR };
     L.board.h = ty - 14 - L.board.y;
@@ -693,7 +698,7 @@ function drawMenu(c) {
   c.fillStyle = 'rgba(6,3,1,.62)'; c.fillRect(0, 0, W, H);
   const items = menuItems(), ih = 44, gap = 8, pw = Math.min(320, W - 40);
   const legendH = 58, ph = 70 + items.length * (ih + gap) + legendH;
-  const P = { x: (W - pw) / 2, y: Math.max(12, (H - ph) / 2), w: pw, h: ph };
+  const top0 = L.land ? 0 : L.head.y - 6, P = { x: (W - pw) / 2, y: Math.max(top0, top0 + (L.vh - top0 - ph) / 2), w: pw, h: ph };
   c.save(); c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 30; c.shadowOffsetY = 10; c.fillStyle = '#2a170a'; rr(c, P.x, P.y, P.w, P.h, 16); c.fill(); c.restore();
   plankRect(c, P, 'board', false, 9, 16); bevel(c, P, 16); groove(c, P, 6, 11);
   for (const [x, y] of [[P.x + 11, P.y + 11], [P.x + P.w - 11, P.y + 11], [P.x + 11, P.y + P.h - 11], [P.x + P.w - 11, P.y + P.h - 11]]) stud(c, x, y, 4);
