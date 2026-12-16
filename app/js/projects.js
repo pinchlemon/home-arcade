@@ -17,6 +17,7 @@ export const TOOLS = {
   'purgatory-bowl': [],
   'circuit-crush': [],
   'night-rack': [],
+  'mastermind': [],
   'mastermind-fpga': []
 };
 // games made with the old New game (none are on GitHub) keep their tile editor
