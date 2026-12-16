@@ -56,10 +56,13 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const opts = Object.assign({ mode: 'classic', glyphs: true, sound: true }, LS.get('mastermind.opts', {}));
+const opts = Object.assign({ mode: 'classic', rows: 10, glyphs: true, sound: true }, LS.get('mastermind.opts', {}));
+const ROWS = [8, 10, 12];
+if (!ROWS.includes(opts.rows)) opts.rows = 10;
 const stats = LS.get('mastermind.stats', {});
 const saveOpts = () => LS.set('mastermind.opts', opts);
-const modeOf = id => MODES.find(m => m.id === id) || MODES[1];
+// the rows come from the Rows setting, not the mode
+const modeOf = id => Object.assign({}, MODES.find(m => m.id === id) || MODES[1], { rows: opts.rows });
 
 // ---------- game ----------
 let g = null, M = modeOf(opts.mode);
@@ -79,6 +82,7 @@ function save() { LS.set('mastermind.game', g); }
 function load() {
   const s = LS.get('mastermind.game', null);
   if (!s || !s.rows || !s.code) return false;
+  if (ROWS.includes(s.rows.length)) opts.rows = s.rows.length;
   const m = modeOf(s.mode);
   if (s.code.length !== m.holes || s.rows.length !== m.rows) return false;
   g = s; M = m; opts.mode = m.id;
@@ -427,6 +431,40 @@ function stud(c, x, y, r) {
   c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.arc(x, y + 1.2, r, 0, TAU); c.fill();
   c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
 }
+// points every `step` px along a rounded rectangle inset by `ins`, with the direction of travel
+function around(b, ins, rad, step) {
+  const x0 = b.x + ins, y0 = b.y + ins, w = b.w - ins * 2, h = b.h - ins * 2, r = Math.max(0, rad);
+  const segs = [[x0 + r, y0, 1, 0, w - 2 * r], [x0 + w - r, y0 + r, -Math.PI / 2, 'arc'], [x0 + w, y0 + r, 0, 1, h - 2 * r], [x0 + w - r, y0 + h - r, 0, 'arc'],
+    [x0 + w - r, y0 + h, -1, 0, w - 2 * r], [x0 + r, y0 + h - r, Math.PI / 2, 'arc'], [x0, y0 + h - r, 0, -1, h - 2 * r], [x0 + r, y0 + r, Math.PI, 'arc']];
+  const lens = segs.map(s => s[3] === 'arc' ? r * Math.PI / 2 : s[4]), total = lens.reduce((a, b2) => a + b2, 0), n = Math.round(total / step), st = total / n, out = [];
+  for (let i = 0; i < n; i++) {
+    let d = i * st, k = 0; while (d > lens[k]) { d -= lens[k]; k++; }
+    const sg = segs[k];
+    if (sg[3] === 'arc') { const a = sg[2] + d / r; out.push({ x: sg[0] + Math.cos(a) * r, y: sg[1] + Math.sin(a) * r, tx: -Math.sin(a), ty: Math.cos(a) }); }
+    else out.push({ x: sg[0] + sg[2] * d, y: sg[1] + sg[3] * d, tx: sg[2], ty: sg[3] });
+  }
+  return out;
+}
+// a carved rope molding: twisted strands, each lit on one side and shadowed on the other
+function rope(c, b, ins, rad) {
+  const half = 4, pts = around(b, ins, rad, 4.2);
+  c.save(); rr(c, b.x + ins - half, b.y + ins - half, b.w - (ins - half) * 2, b.h - (ins - half) * 2, rad + half);
+  c.lineWidth = half * 2; c.strokeStyle = 'rgba(20,10,4,.28)'; rr(c, b.x + ins, b.y + ins, b.w - ins * 2, b.h - ins * 2, rad); c.stroke(); c.restore();
+  c.lineCap = 'round';
+  for (const p of pts) {
+    const nx = -p.ty, ny = p.tx, k = .75;   // strand slants across the band
+    const ax = p.x - nx * half * .9 - p.tx * half * k, ay = p.y - ny * half * .9 - p.ty * half * k;
+    const bx = p.x + nx * half * .9 + p.tx * half * k, by = p.y + ny * half * .9 + p.ty * half * k;
+    // the strand's body
+    c.strokeStyle = 'rgba(150,100,56,.55)'; c.lineWidth = 3; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+    // light along its leading edge, crease behind it
+    c.strokeStyle = 'rgba(255,224,176,.32)'; c.lineWidth = .9; c.beginPath(); c.moveTo(ax - p.tx * .9, ay - p.ty * .9); c.lineTo(bx - p.tx * .9, by - p.ty * .9); c.stroke();
+    c.strokeStyle = 'rgba(16,8,3,.7)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(ax + p.tx * 1.8, ay + p.ty * 1.8); c.lineTo(bx + p.tx * 1.8, by + p.ty * 1.8); c.stroke();
+  }
+  // the channel's edges
+  c.lineWidth = 1;
+  c.strokeStyle = 'rgba(12,6,2,.6)'; rr(c, b.x + ins + half + .5, b.y + ins + half + .5, b.w - (ins + half + .5) * 2, b.h - (ins + half + .5) * 2, Math.max(1, rad - half)); c.stroke();
+}
 function teeth(c, x0, y0, x1, y1, size) {
   // a carved band of little triangles between two points
   const len = Math.hypot(x1 - x0, y1 - y0), n = Math.floor(len / (size * 1.6)), ux = (x1 - x0) / len, uy = (y1 - y0) / len, nx = -uy, ny = ux;
@@ -457,11 +495,9 @@ function buildStatic() {
   sh.addColorStop(0, 'rgba(255,190,110,.08)'); sh.addColorStop(1, 'rgba(0,0,0,.4)'); c.fillStyle = sh; c.fillRect(B.x, B.y, B.w, B.h);
   c.restore();
   bevel(c, B, R);
-  groove(c, B, 6, R - 5);
-  const tz = 5;
-  teeth(c, B.x + 22, B.y + 3.4, B.x + B.w - 22, B.y + 3.4, tz); teeth(c, B.x + 22, B.y + B.h - 3.4, B.x + B.w - 22, B.y + B.h - 3.4, tz);
-  teeth(c, B.x + 3.4, B.y + 22, B.x + 3.4, B.y + B.h - 22, tz); teeth(c, B.x + B.w - 3.4, B.y + 22, B.x + B.w - 3.4, B.y + B.h - 22, tz);
-  for (const [x, y] of [[B.x + 16, B.y + 16], [B.x + B.w - 16, B.y + 16], [B.x + 16, B.y + B.h - 16], [B.x + B.w - 16, B.y + B.h - 16]]) stud(c, x, y, 4);
+  rope(c, B, 5.5, R - 5.5);
+  groove(c, B, 11, R - 10);
+  for (const [x, y] of [[B.x + 21, B.y + 21], [B.x + B.w - 21, B.y + 21], [B.x + 21, B.y + B.h - 21], [B.x + B.w - 21, B.y + B.h - 21]]) stud(c, x, y, 4);
   // code chamber line
   c.lineWidth = 2;
   if (!L.land) { c.strokeStyle = 'rgba(12,6,2,.7)'; c.beginPath(); c.moveTo(B.x + 14, L.sep); c.lineTo(B.x + B.w - 14, L.sep); c.stroke(); c.strokeStyle = 'rgba(255,214,160,.16)'; c.beginPath(); c.moveTo(B.x + 14, L.sep + 2); c.lineTo(B.x + B.w - 14, L.sep + 2); c.stroke(); }
@@ -689,6 +725,7 @@ function menuItems() {
     { label: 'RESUME', fn: () => closeMenu() },
     { label: 'NEW GAME', fn: () => { closeMenu(); newGame(); } },
     { label: 'MODE · ' + modeOf(opts.mode).name.toUpperCase(), fn: () => { const i = MODES.findIndex(m => m.id === opts.mode); opts.mode = MODES[(i + 1) % MODES.length].id; saveOpts(); newGame(); } },
+    { label: 'ROWS · ' + opts.rows, fn: () => { opts.rows = ROWS[(ROWS.indexOf(opts.rows) + 1) % ROWS.length]; saveOpts(); newGame(); } },
     { label: 'GLYPHS · ' + (opts.glyphs ? 'ON' : 'OFF'), fn: () => { opts.glyphs = !opts.glyphs; saveOpts(); } },
     { label: 'SOUND · ' + (opts.sound ? 'ON' : 'OFF'), fn: () => { opts.sound = !opts.sound; saveOpts(); } },
     { label: 'BACK TO HEDRON', fn: () => { location.href = '../'; } }
