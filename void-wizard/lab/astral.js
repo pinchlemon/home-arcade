@@ -328,7 +328,7 @@ LAB.shelf('astral', 'Astral', (game) => {
   }
   let hooked = false;
   function hook() { if (hooked) return; hooked = true; window.FEATURES.on('camera', (cam) => { if (skyG && on()) skyG.position.copy(cam.position); }, 'lab'); }
-  LAB.astral = { set, tick };
+  LAB.astral = { set, tick, R: () => (root && on() ? root.userData.R : 0) };   // R: the platform's radius (0 when it's not the map)
 
   return [
     { id: 'size', label: 'Arena size', help: 'How far it is from the middle of the platform to its rail', min: 24, max: 70, step: 2, value: 42, dice: false, apply: () => { if (on()) set(true); } },

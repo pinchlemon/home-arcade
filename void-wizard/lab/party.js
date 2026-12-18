@@ -223,6 +223,12 @@ LAB.shelf('party', 'Party', (game) => {
     const f = formPick, side = k % 2 ? -1 : 1, row = Math.floor(k / 2) + 1, half = Math.max(1, Math.ceil(n / 2));
     return f === 3 ? yours + side * Math.atan2(row * get('formGap', 2.6), 8) : f === 1 ? yours + side * row * (Math.PI / 2) / half : f === 2 ? yours + side * (Math.PI * 0.62 + (row - 1) * 0.32) : yours + (k + 1) * Math.PI * 2 / (n + 1);
   }
+  // a place on the field: pulled in off the edge of the Practice Dome or the Astral Arena, so nobody runs to the rail
+  function keepIn(p) {
+    const R = LAB.arenaR ? LAB.arenaR() : 0; if (!R) return p;
+    const lim = Math.max(3, R - 4), r = Math.hypot(p.x, p.z); if (r > lim) { p.x *= lim / r; p.z *= lim / r; }
+    return p;
+  }
   function think(W, dt) {
     const o = game.orb, D = game.demon, you = game.you, live = D.alive && !D.dying;
     const ai = W.labAI || (W.labAI = { hold: 0, decided: false, shoot: false, goal: 0.5, to: null });
@@ -270,7 +276,12 @@ LAB.shelf('party', 'Party', (game) => {
         const others = game.ALL.filter(w => w !== you && !(o.state === 'held' && o.holder === w));
         const i = Math.max(0, others.indexOf(W)), n = others.length;
         let cx = anchor.x, cz = anchor.z, base;
-        if (!live) {   // no demon: follow you like the buddy does, walking up only once you've got away, and keep apart
+        if (!live && order === 'surround') {   // no demon to surround (waiting for Start, no dummy): the formation goes round you
+          const team = game.ALL.filter((w) => w !== you), n = team.length, i2 = Math.max(0, team.indexOf(W)), r = 3 + get('formDist', 2.5);
+          const a2 = (form && form.ang || 0) + (i2 + 1) * Math.PI * 2 / (n + 1);
+          target = keepIn(slot.set(you.pos.x + Math.cos(a2) * r, 0, you.pos.z + Math.sin(a2) * r)); arrive = 0.5; run = hd(W.pos, slot) > 5;
+          W.faceTarget = you.pos;
+        } else if (!live) {   // no demon: follow you like the buddy does, walking up only once you've got away, and keep apart
           const d = hd(W.pos, you.pos);
           if (d > S * 1.3 || (ai.closing && d > S * 0.75)) { ai.closing = true; target = you.pos; arrive = S * 0.7; run = d > S * 2; }
           else ai.closing = false;
@@ -297,6 +308,7 @@ LAB.shelf('party', 'Party', (game) => {
             }
           }
           const sd = game.demonNearest(slot); if (sd.d < K + 2) { const ax = slot.x - sd.x, az = slot.z - sd.z, ad = Math.hypot(ax, az) || 1; slot.x += ax / ad * (K + 2 - sd.d); slot.z += az / ad * (K + 2 - sd.d); }
+          keepIn(slot);
           // the spot follows the swaying demon smoothly, and a teammate only sets off once it's clearly away from it and
           // settles once it's clearly there, so it doesn't shuffle on the spot
           if (!ai.slot) ai.slot = slot.clone(); else ai.slot.lerp(slot, 1 - Math.exp(-dt / 0.35));
@@ -397,7 +409,7 @@ LAB.shelf('party', 'Party', (game) => {
     const g = 24 * game.solid.grav, h = o.p.y - (m.y + 0.6), vy = o.v.y;
     const t = Math.max(0.12, (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * h))) / g);
     const wx = (m.pos.x + m.vel.x * t * 0.6 - o.p.x) / t, wz = (m.pos.z + m.vel.z * t * 0.6 - o.p.z) / t, k = v >= 5 ? 1 : Math.min(1, v * 5 * dt);
-    o.v.x += (wx - o.v.x) * k; o.v.z += (wz - o.v.z) * k;
+    if (!o.labCurve) { o.v.x += (wx - o.v.x) * k; o.v.z += (wz - o.v.z) * k; }   // a curve steers itself onto the catcher (Throws); the magnet only fixes its height
     if (mg('magnetUp', 0) && vy < 0) { const want = (0.5 * g * t * t - h) / t; o.v.y += (want - o.v.y) * k; }   // on the way down, arrive at chest height
   }
 

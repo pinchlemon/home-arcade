@@ -270,6 +270,8 @@ LAB.shelf('map', 'Map', (game) => {
     }
     im.frustumCulled = false; im.name = 'grass'; root.add(im);
   }
+  // how far from the middle the field goes on the map in play (0: the Void, no edge), for shelves that place things
+  LAB.arenaR = () => (dome() && root ? root.userData.R : LAB.astral && LAB.astral.R ? LAB.astral.R() : 0);
   LAB.grassFlat = (x, z, r) => GR.uFlat.value.set(x, z, r || 0);   // the catch ring presses the grass flat under it (0 lets it go)
   // what pushes the grass aside this frame
   function pushers() {
