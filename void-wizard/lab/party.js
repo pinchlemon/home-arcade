@@ -229,6 +229,21 @@ LAB.shelf('party', 'Party', (game) => {
     const lim = Math.max(3, R - 4), r = Math.hypot(p.x, p.z); if (r > lim) { p.x *= lim / r; p.z *= lim / r; }
     return p;
   }
+  // Formation: where Surround puts this teammate, measured from the demon (or its empty spot) and your side of it
+  function formSlot(W, D, you, K) {
+    const { k: i, n, yours } = formSpot(W, D, you), ring = K + get('formDist', 2.5), f = formPick;
+    const side = i % 2 ? -1 : 1, row = Math.floor(i / 2) + 1, half = Math.max(1, Math.ceil(n / 2));
+    if (f === 3) {   // WALL: a line across between the demon and you, you in the middle
+      const gap = get('formGap', 2.6), px = -Math.sin(yours), pz = Math.cos(yours);
+      slot.set(D.pos.x + Math.cos(yours) * ring + px * side * row * gap, 0, D.pos.z + Math.sin(yours) * ring + pz * side * row * gap);
+    } else {
+      const a2 = f === 1 ? yours + side * row * (Math.PI / 2) / half   // ARC: a half circle on your side
+        : f === 2 ? yours + side * (Math.PI * 0.62 + (row - 1) * 0.32)   // PINCER: two groups, either side of it
+        : yours + (i + 1) * Math.PI * 2 / (n + 1);   // RING: all the way round, evenly
+      slot.set(D.pos.x + Math.cos(a2) * ring, 0, D.pos.z + Math.sin(a2) * ring);
+    }
+    keepIn(slot);
+  }
   function think(W, dt) {
     const o = game.orb, D = game.demon, you = game.you, live = D.alive && !D.dying;
     const ai = W.labAI || (W.labAI = { hold: 0, decided: false, shoot: false, goal: 0.5, to: null });
@@ -276,11 +291,12 @@ LAB.shelf('party', 'Party', (game) => {
         const others = game.ALL.filter(w => w !== you && !(o.state === 'held' && o.holder === w));
         const i = Math.max(0, others.indexOf(W)), n = others.length;
         let cx = anchor.x, cz = anchor.z, base;
-        if (!live && order === 'surround') {   // no demon to surround (waiting for Start, no dummy): the formation goes round you
-          const team = game.ALL.filter((w) => w !== you), n = team.length, i2 = Math.max(0, team.indexOf(W)), r = 3 + get('formDist', 2.5);
-          const a2 = (form && form.ang || 0) + (i2 + 1) * Math.PI * 2 / (n + 1);
-          target = keepIn(slot.set(you.pos.x + Math.cos(a2) * r, 0, you.pos.z + Math.sin(a2) * r)); arrive = 0.5; run = hd(W.pos, slot) > 5;
-          W.faceTarget = you.pos;
+        if (!live && order === 'surround') {   // no demon out (waiting for Start): the formation goes round where it stands, the dummy's spot
+          formSlot(W, D, you, K);
+          if (!ai.slot) ai.slot = slot.clone(); else ai.slot.lerp(slot, 1 - Math.exp(-dt / 0.35));
+          const sd2 = hd(W.pos, ai.slot); if (sd2 > 1.6) ai.moving = true; else if (sd2 < 0.6) ai.moving = false;
+          if (ai.moving) { target = ai.slot; arrive = 0.5; run = sd2 > 5; }
+          W.faceTarget = D.pos;
         } else if (!live) {   // no demon: follow you like the buddy does, walking up only once you've got away, and keep apart
           const d = hd(W.pos, you.pos);
           if (d > S * 1.3 || (ai.closing && d > S * 0.75)) { ai.closing = true; target = you.pos; arrive = S * 0.7; run = d > S * 2; }
@@ -294,19 +310,7 @@ LAB.shelf('party', 'Party', (game) => {
           // left and right of the line to the demon, alternating, the later ones a little further back
           const side = i % 2 ? -1 : 1, row = Math.floor(i / 2), ang = base + side * (Math.PI / 2 + row * 0.55);
           slot.set(cx + Math.cos(ang) * S, 0, cz + Math.sin(ang) * S);
-          if (order === 'surround') {   // Formation: where Surround puts everyone, measured from the demon and your side of it
-            const { k: i, n, yours } = formSpot(W, D, you), ring = K + get('formDist', 2.5), f = formPick;
-            const side = i % 2 ? -1 : 1, row = Math.floor(i / 2) + 1, half = Math.max(1, Math.ceil(n / 2));
-            if (f === 3) {   // WALL: a line across between the demon and you, you in the middle
-              const gap = get('formGap', 2.6), px = -Math.sin(yours), pz = Math.cos(yours);
-              slot.set(D.pos.x + Math.cos(yours) * ring + px * side * row * gap, 0, D.pos.z + Math.sin(yours) * ring + pz * side * row * gap);
-            } else {
-              const a2 = f === 1 ? yours + side * row * (Math.PI / 2) / half   // ARC: a half circle on your side
-                : f === 2 ? yours + side * (Math.PI * 0.62 + (row - 1) * 0.32)   // PINCER: two groups, either side of it
-                : yours + (i + 1) * Math.PI * 2 / (n + 1);   // RING: all the way round, evenly
-              slot.set(D.pos.x + Math.cos(a2) * ring, 0, D.pos.z + Math.sin(a2) * ring);
-            }
-          }
+          if (order === 'surround') formSlot(W, D, you, K);
           const sd = game.demonNearest(slot); if (sd.d < K + 2) { const ax = slot.x - sd.x, az = slot.z - sd.z, ad = Math.hypot(ax, az) || 1; slot.x += ax / ad * (K + 2 - sd.d); slot.z += az / ad * (K + 2 - sd.d); }
           keepIn(slot);
           // the spot follows the swaying demon smoothly, and a teammate only sets off once it's clearly away from it and
