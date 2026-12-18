@@ -55,10 +55,7 @@ LAB.shelf('throws', 'Throws', (game) => {
       if (o.state !== 'air' || o.last !== pend.W) pend = null;
       else if (++pend.n >= 2) { start(pend.k); pend = null; }
     }
-    if (cur) {
-      if (o.state !== 'air' || o.touched || cur.t <= 0) cur = null;
-      else { const h = Math.min(dt, cur.t); o.v.x += cur.ax * h; o.v.z += cur.az * h; cur.t -= dt; }
-    }
+    if (cur) steer(dt);
   }, 'lab');
   function sweep() {   // how far round the stick went (radians, + clockwise), over the last Curve window, pushed well out
     const now = performance.now() / 1000, win = get('curveTime', 0.5);
@@ -81,17 +78,34 @@ LAB.shelf('throws', 'Throws', (game) => {
   function start(k) {
     const o = game.orb, sp = Math.hypot(o.v.x, o.v.z); if (sp < 2) return;
     const dx = o.v.x / sp, dz = o.v.z / sp, rx = -dz, rz = dx;   // the way it's going, and its right
-    // how long until it gets there: to its catcher (a pass), to the demon (a shot), else up and back down to knee height
-    const g = game.G * game.solid.grav, h = Math.max(0, o.p.y - 0.5);
-    let Tf = Math.max(0.25, (o.v.y + Math.sqrt(Math.max(0, o.v.y * o.v.y + 2 * g * h))) / Math.max(1, g));
-    const tgt = o.labTo && o.labTo.pos ? o.labTo.pos : o.labShotAt && game.demon.alive ? game.demonAim(game.you).pos : null;
-    if (tgt) { const along = (tgt.x - o.p.x) * dx + (tgt.z - o.p.z) * dz; if (along > 1) Tf = Math.max(0.2, along / sp); }
+    // where it has to end up: a pass on its catcher (wherever they've run to by then), a shot on the demon, else where
+    // the throw would have come down (knee height) without the curve
+    const g = game.G * game.solid.grav, R = o.labTo && o.labTo.pos && !o.labShotAt ? o.labTo : null;
+    let fixed = null;
+    if (!R) {
+      if (o.labShotAt && game.demon.alive) { const a = game.demonAim(game.you).pos; fixed = { x: a.x, y: a.y, z: a.z }; }
+      else { const h = Math.max(0, o.p.y - 0.5), Tf = Math.max(0.25, (o.v.y + Math.sqrt(Math.max(0, o.v.y * o.v.y + 2 * g * h))) / Math.max(1, g)); fixed = { x: o.p.x + o.v.x * Tf, y: 0.5, z: o.p.z + o.v.z * Tf }; }
+    }
     const th = Math.abs(k) * get('curveAngle', 30) * Math.PI / 180, side = Math.sign(k), c = Math.cos(th), sn = Math.sin(th);
-    // leave off to the other side, a little faster (so it still arrives on time), then bend back across
+    // leave off to the other side, a little faster (so it still arrives on time); steer() then bends it back in
     const v2 = sp / c; o.v.x = (dx * c - rx * sn * side) * v2; o.v.z = (dz * c - rz * sn * side) * v2;
-    const a = 2 * sp * Math.tan(th) / Tf; cur = { ax: rx * side * a, az: rz * side * a, t: Tf };
+    cur = { R, fixed };
     o.labCurve = true; o.w.set(0, -side * 18, 0);
     game.popup(side > 0 ? 'CURVE ›' : '‹ CURVE', o.p, '#ffffff', false);
+  }
+  // Each frame: how long until it comes down to the target's height, and the steady sideways (and along) push that puts
+  // it on the target just then. Worked out again every frame, so it lands on the catcher even if they move, the pass
+  // was led (Passing's Lead) or the pass magnet nudged it; the first frames give the same bend as a fixed push.
+  function steer(dt) {
+    const o = game.orb;
+    if (o.state !== 'air' || o.touched || (cur.R && (cur.R.downT > 0 || !game.ALL.includes(cur.R)))) { cur = null; return; }
+    const g = game.G * game.solid.grav, ty = cur.R ? (cur.R.y || 0) + 1.0 : cur.fixed.y;
+    const disc = o.v.y * o.v.y + 2 * g * (o.p.y - ty); if (disc < 0) { cur = null; return; }   // it can't reach that height: let it fly
+    const T = (o.v.y + Math.sqrt(disc)) / g; if (T < 0.06) { cur = null; return; }
+    const tx = cur.R ? cur.R.pos.x + cur.R.vel.x * T * 0.6 : cur.fixed.x, tz = cur.R ? cur.R.pos.z + cur.R.vel.z * T * 0.6 : cur.fixed.z;
+    let ax = 2 * (tx - o.p.x - o.v.x * T) / (T * T), az = 2 * (tz - o.p.z - o.v.z * T) / (T * T);
+    const am = Math.hypot(ax, az), cap = 160; if (am > cap) { ax *= cap / am; az *= cap / am; }   // no snapping in the last moment
+    const h = Math.min(dt, T); o.v.x += ax * h; o.v.z += az * h;
   }
   window.FEATURES.on('throw', () => { game.orb.labCurve = false; cur = null; }, 'lab');   // (registered after: each throw starts plain, then the one above may curve it)
   return [
