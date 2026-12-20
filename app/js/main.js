@@ -284,12 +284,6 @@ function frame(ms) {
   }
   lastT = t;
   requestAnimationFrame(frame);
-// the launch: the Blender cutscene (cutscene.js) or the older pixel launch (launch.js), as picked in Settings › Display › Motion
-function playLaunch(preview) {
-  if (app.settings.launchStyle === 'PIXELS') launch.play({ root, input, preview, tabSolids: () => SECTIONS.map((s, i) => root.querySelector(`[data-solid="tab${i}"]`)).filter(Boolean) });
-  else cutscene.play({ input, preview });
-}
-if (launch.shouldPlay(app)) playLaunch(false);
 }
 input.onConnection(() => { if (!app.overlay) render(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else if (!app.overlay) render(); });
@@ -306,6 +300,17 @@ function checkVersion() {
   }).catch(() => {});
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+
+// A JavaScript error shows as a toast, so a bug that only happens on the phone can be seen (and screenshotted)
+let lastErr = '';
+function showError(msg, file, line) {
+  const where = file ? ' (' + String(file).split('/').pop().split('?')[0] + (line ? ':' + line : '') + ')' : '';
+  const text = 'Error: ' + (msg || 'unknown') + where;
+  if (text === lastErr) return; lastErr = text; setTimeout(() => { if (lastErr === text) lastErr = ''; }, 5000);
+  try { app.toast(text); } catch (e) {}
+}
+addEventListener('error', (e) => { if (e.error || e.message) showError(e.message || String(e.error), e.filename, e.lineno); });
+addEventListener('unhandledrejection', (e) => { const r = e.reason; showError(r && r.message ? r.message : String(r)); });
 
 iconFx.init({ enabled: () => !app.settings.reduceMotion });
 backdrop.init({ settings: () => app.settings, color: () => (SECTIONS[app.ui.tab] || {}).color || '#ffffff', active: () => !app.overlay });

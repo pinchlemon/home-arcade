@@ -53,17 +53,22 @@ export function apply(doc, ops) {
 }
 
 // ---------------------------------------------------------------- the list on the site
-const remote = {};   // board -> doc | 'loading' | 'failed'
+const remote = {}, failedAt = {};   // board -> doc | 'loading' | 'failed'
+// A failed load is tried again after a while or once the phone is back online, never straight away:
+// the redraw that follows a failure would ask again at once and loop (offline, the Lab redrew without end and taps were lost).
+const RETRY_MS = 30000;
+addEventListener('online', () => { for (const b in remote) if (remote[b] === 'failed') failedAt[b] = 0; });
 function fetchRemote(b, onLoad) {
   if (remote[b] && remote[b] !== 'failed') return;
+  if (remote[b] === 'failed' && Date.now() - (failedAt[b] || 0) < RETRY_MS) return;
   remote[b] = 'loading';
   fetch('../' + dirOf(b) + '/refs.json', { cache: 'no-cache' })
     .then(r => (r.ok && (r.headers.get('content-type') || '').indexOf('html') < 0 ? r.json() : r.status === 404 ? empty() : Promise.reject(new Error(r.status))))
     .then(d => { remote[b] = d && d.items ? d : empty(); })
-    .catch(() => { remote[b] = navigator.onLine ? empty() : 'failed'; })
+    .catch(() => { remote[b] = navigator.onLine ? empty() : 'failed'; if (remote[b] === 'failed') failedAt[b] = Date.now(); })
     .then(() => { if (onLoad) onLoad(); });
 }
-export const forget = (b) => { delete remote[b]; };
+export const forget = (b) => { delete remote[b]; delete failedAt[b]; };
 
 // what the board looks like on this phone now (null while loading)
 export function view(b, onLoad) {
