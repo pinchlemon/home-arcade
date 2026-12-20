@@ -74,7 +74,7 @@ export default {
         + cyc('rainColor', 'Colour', 'Tab colour or white', ['TAB', 'WHITE']) + cyc('panels', 'Panels', 'See-through panels', PANELS);
     } else {
       title = 'Display'; sub = 'Build ' + buildDate(CODE_BUILD) + (navigator.onLine ? '' : ' · offline');
-      a = plateBtn('reset', 'Update', A(() => { app.toast('Updating…'); setTimeout(hardUpdate, 400); }));
+      a = plateBtn('reset', 'Update', A(() => { if (!navigator.onLine) { app.toast('Offline'); return; } app.toast('Updating…'); setTimeout(hardUpdate, 400); }));
       b = plateBtn('reset', 'Reset', A(() => put({ reduceMotion: false, launchAnim: true, launchStyle: 'CUTSCENE', dots: true, textSize: 'NORMAL', spriteBg: 'CHECKER' })));
       // one row for both motion settings, so this page stays at four rows (more is cut off on the phone)
       // the launch is the Blender cutscene or the older pixel one; no launch; or reduced motion (no launch, no wobbling)
